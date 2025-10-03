@@ -251,7 +251,7 @@ if [[ -e /etc/os-release ]]; then
             cd /home/ubuntu
             echo "@reboot cd /home/ubuntu/GuudeVR-MiddlewareServer && npm run start" > mycron
             crontab mycron
-            git clone https://oauth2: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@github.com/foxytocin/fuels-Web.git
+            git clone https://oauth2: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@github.com/foxytocin/GuudeVR.git
             cd /home/ubuntu/GuudeVR-MiddlewareServer
             git checkout main
             cd /home/ubuntu/GuudeVR-MiddlewareServer
