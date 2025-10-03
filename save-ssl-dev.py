@@ -1,7 +1,7 @@
 import subprocess
 import os
 
-ip_address = '141.100.233.97'
+ip_address = 'SERVER_IP_REDACTED'
 subfix = 'dev'
 
 # Get the path of the current script
