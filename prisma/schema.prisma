@@ -1,0 +1,85 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Image {
+  id                  Int      @id @default(autoincrement())
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  token               String   @unique
+  canvasId            String   @default("undefined")
+  creator             String
+  playerNetId         String   @default("undefined")
+  visionDescription   String?  @db.Text
+  prompt              String?  @db.Text
+  negativePrompt      String?  @db.Text
+  stylePrompt         String?  @db.Text
+  negativeStylePrompt String?  @db.Text
+  spokenText          String?  @db.Text
+  finalPrompt         String?  @db.Text
+  finalNegativePrompt String?  @db.Text
+  imageBase64Bytes    Bytes
+  mood                Float    @default(0)
+  perspective         Float    @default(0)
+  fuelsId             String?
+  lesson              Lesson?  @relation(fields: [lessonId], references: [id])
+  lessonId            Int?
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  name      String
+  email     String   @unique
+  password  String
+  admin     Boolean  @default(false)
+  teacher   Boolean  @default(false)
+  fuelsId   String?
+  forename  String?
+  surename  String?
+  lessons   Lesson[]
+}
+
+model Lesson {
+  id          Int      @id @default(autoincrement())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  name        String
+  description String?
+  user        User     @relation(fields: [userId], references: [id])
+  userId      Int
+  images      Image[]
+  lessonId    String   @unique
+  access      Access?  @relation(fields: [accessId], references: [id])
+  accessId    Int?
+}
+
+model Access {
+  id              Int      @id @default(autoincrement())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  name            String
+  startDate       DateTime
+  endDate         DateTime
+  token           String   @unique
+  allowedSessions Int      @default(-1)
+  usageCount      Int      @default(0)
+  defaultRoom     String   @default("Lobby")
+  monday          Boolean  @default(true)
+  tuesday         Boolean  @default(true)
+  wednesday       Boolean  @default(true)
+  thursday        Boolean  @default(true)
+  friday          Boolean  @default(true)
+  saturday        Boolean  @default(true)
+  sunday          Boolean  @default(true)
+  lessons         Lesson[]
+}
