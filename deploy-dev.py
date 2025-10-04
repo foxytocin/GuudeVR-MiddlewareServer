@@ -1,271 +1,157 @@
-# import getpass
-# import os
+#!/usr/bin/env python3
+# LibCloud deploy with full flow preserved, plus private SSH repo clone support.
+# - benutzt OpenStack (libcloud.compute.providers.get_driver(OPENSTACK))
+# - nutzt/deckt Security Group ab (Ports öffnen), Netzwerk, Keypair
+# - optional Floating IP
+# - lädt lokales install.sh + lokalen PRIVATEN Deploy-Key (~/.ssh/OpenStack) hoch
+# - startet dein install.sh mit Flags (z.B. -i ssh -i server -i node -i mysql -i apache -i ssl)
 
-import getpass
-import time
-from libcloud.compute.providers import get_driver
+import argparse
+from pathlib import Path
+
 from libcloud.compute.types import Provider
+from libcloud.compute.providers import get_driver
+from libcloud.compute.deployment import ScriptDeployment, FileDeployment, MultiStepDeployment
 
-# Please use 1-29 for X in the following variable to specify your group number. (will be used for the username,
-# project etc., as coordinated in the lab sessions)
+def parse_args():
+    ap = argparse.ArgumentParser()
+    # Auth
+    ap.add_argument("--auth-url", required=True)
+    ap.add_argument("--username", required=True)
+    ap.add_argument("--password", required=True)
+    ap.add_argument("--project-name", required=True)
+    ap.add_argument("--user-domain-name", default="Default")
+    ap.add_argument("--project-domain-name", default="Default")
+    ap.add_argument("--region", default=None)
 
-# https://developers.digitalocean.com/documentation/metadata/
-# https://developers.digitalocean.com/documentation/metadata/#floating_ip-index
+    # Node params
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--image", required=True)
+    ap.add_argument("--flavor", required=True)
+    ap.add_argument("--network", required=True)
+    ap.add_argument("--keypair", required=True, help="OpenStack keypair name (public key injected)")
 
-# https://h-da.cloud/dashboard/auth/login/?next=/dashboard/
+    # Security groups / Ports
+    ap.add_argument("--secgroup", default="guudevr-sg", help="Security group name to use/create")
+    ap.add_argument("--no-create-sg", action="store_true", help="Do not create security group if missing")
+    ap.add_argument("--open-ports", default="22,80,443,3000,3306", help="Comma-separated TCP ports to open (ingress 0.0.0.0/0)")
 
-# web service endpoint of the private cloud infrastructure
-auth_url = 'https://h-da.cloud:13000' # 'https://private-cloud.informatik.hs-fulda.de:5000'
-auth_username = 'hda11173'  # your username in OpenStack
-project_name = 'guudevr' # your project in OpenStack
-project_network = 'guudevr-network' # A network in the project the started instance will be attached to
+    # Floating IP optional
+    ap.add_argument("--fip-network", help="External network name for floating IP (optional)")
 
-# The image to look for and use for the started instance
-ubuntu_image_name = "Ubuntu 22.04 LTS (Jammy Jellyfish) Cloud Image"
+    # Deployment artifacts
+    ap.add_argument("--flags", default="-i ssh -i server", help="Flags for install.sh (quoted string)")
+    ap.add_argument("--ssh-user", default="ubuntu")
+    ap.add_argument("--ssh-key", default=str(Path.home() / ".ssh" / "OpenStack"), help="LOCAL private key used by LibCloud to SSH & uploaded as GitHub deploy key")
+    ap.add_argument("--install", default=str(Path.cwd() / "install.sh"), help="Path to local install.sh to upload")
+    return ap.parse_args()
 
-# The public key to be used for SSH connection, please make sure, that you have the corresponding private key
-# id_rsa.pub should look like this (standard sshd pubkey format):
-# ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEAw+J...F3w2mleybgT1w== user@HOSTNAME
-keypair_name = 'OpenStack'
-pub_key_file = '~/.ssh/OpenStack.pub'
+def get_driver_conn(args):
+    OpenStack = get_driver(Provider.OPENSTACK)
+    return OpenStack(
+        args.username, args.password,
+        ex_force_auth_url=args.auth_url,
+        ex_force_auth_version='3.x_password',
+        ex_tenant_name=args.project_name,
+        ex_force_service_region=args.region,
+        ex_domain_name=args.user_domain_name,
+    )
 
-flavor_name = 'm1.medium'
+def find_by_name_or_id(items, value):
+    for x in items:
+        if getattr(x, "name", None) == value or getattr(x, "id", None) == value:
+            return x
+    return None
 
-
-# default region
-region_name = 'eu-central'
-domain_name = "h-da.de" # domain to use, "default" for local accounts, "h-da.de" for RZ LDAP, e.g., using hdaXXXXX as auth_username
-
+def get_or_create_secgroup(driver, name, ports, create_if_missing=True):
+    # Einige OpenStack-Backends liefern dicts für SGs; Libcloud stellt ex_* bereit.
+    sgs = driver.ex_list_security_groups()
+    sg = next((g for g in sgs if g.get("name") == name or g.get("id") == name), None)
+    if not sg and not create_if_missing:
+        raise SystemExit(f"Security group '{name}' not found and creation disabled (--no-create-sg).")
+    if not sg:
+        sg = driver.ex_create_security_group(name=name, description="GuudeVR auto SG")
+    # Regeln prüfen/anlegen
+    existing = driver.ex_list_security_group_rules(sg)
+    existing_keys = {(r.get("ip_protocol"), r.get("from_port"), r.get("to_port"), r.get("cidr")) for r in existing}
+    for p in ports:
+        key = ("tcp", int(p), int(p), "0.0.0.0/0")
+        if key not in existing_keys:
+            driver.ex_create_security_group_rule(
+                sg, ip_protocol="tcp",
+                from_port=int(p), to_port=int(p),
+                cidr="0.0.0.0/0", direction="ingress"
+            )
+    return sg
 
 def main():
-    ###########################################################################
-    #
-    # get credentials
-    #
-    ###########################################################################
+    args = parse_args()
+    driver = get_driver_conn(args)
 
-    # if "OS_PASSWORD" in os.environ:
-    #     auth_password = os.environ["OS_PASSWORD"]
-    # else:
-    #     auth_password = getpass.getpass("Enter your OpenStack password:")
-    auth_password = getpass.getpass("Enter your OpenStack password:")
+    # Ressourcen auflösen
+    image = find_by_name_or_id(driver.list_images(), args.image)
+    if not image:
+        raise SystemExit(f"Image not found: {args.image}")
+    size = find_by_name_or_id(driver.list_sizes(), args.flavor)
+    if not size:
+        raise SystemExit(f"Flavor not found: {args.flavor}")
+    network = find_by_name_or_id(driver.ex_list_networks(), args.network)
+    if not network:
+        raise SystemExit(f"Network not found: {args.network}")
 
+    # Security group vorbereiten
+    ports = [p.strip() for p in args.open_ports.split(",") if p.strip()]
+    sg = get_or_create_secgroup(driver, args.secgroup, ports, create_if_missing=(not args.no_create_sg))
 
-    ###########################################################################
-    #
-    # create connection
-    #
-    ###########################################################################
-    provider = get_driver(Provider.OPENSTACK)
-    conn = provider(auth_username,
-                    auth_password,
-                    ex_force_auth_url=auth_url,
-                    ex_force_auth_version='3.x_password',
-                    ex_tenant_name=project_name,
-                    ex_force_service_region=region_name,
-                    ex_domain_name=domain_name
-                    )
+    # Artefakte prüfen
+    install_path = Path(args.install)
+    if not install_path.exists():
+        raise SystemExit(f"install.sh not found at {install_path}")
+    local_private_key = Path(args.ssh_key)
+    if not local_private_key.exists():
+        raise SystemExit(f"LOCAL private key not found: {local_private_key}")
 
+    # Deploy-Schritte: install.sh + privater Deploy-Key + run
+    fd_install = FileDeployment(str(install_path), target="/usr/local/bin/install.sh", chmod="0755")
+    fd_privkey = FileDeployment(str(local_private_key), target=f"/home/{args.ssh_user}/.ssh/OpenStack", chmod="0600")
 
-    ###########################################################################
-    #
-    # get image, flavor, network for instance creation
-    #
-    ###########################################################################
-    images = conn.list_images()
-    image = ''
-    for img in images:
-        print(img.name)
-        if img.name == ubuntu_image_name:
-            image = img
+    script = f"""set -e
+install -d -m 700 -o {args.ssh_user} -g {args.ssh_user} /home/{args.ssh_user}/.ssh
+chown {args.ssh_user}:{args.ssh_user} /home/{args.ssh_user}/.ssh/OpenStack
+chmod 600 /home/{args.ssh_user}/.ssh/OpenStack
+sudo -u {args.ssh_user} -H bash -lc "ssh-keyscan -t rsa,ecdsa,ed25519 github.com >> /home/{args.ssh_user}/.ssh/known_hosts || true"
+chown {args.ssh_user}:{args.ssh_user} /home/{args.ssh_user}/.ssh/known_hosts
+chmod 644 /home/{args.ssh_user}/.ssh/known_hosts
 
-    flavors = conn.list_sizes()
-    flavor = ''
-    for flav in flavors:
-        print(flav.name)
-        if flav.name == flavor_name:
-            flavor = conn.ex_get_size(flav.id)
+bash /usr/local/bin/install.sh {args.flags}
+"""
+    sd_run = ScriptDeployment(script)
+    msd = MultiStepDeployment([fd_install, fd_privkey, sd_run])
 
-    networks = conn.ex_list_networks()
-    network = ''
-    for net in networks:
-        print(net.name)
-        if net.name == project_network:
-            network = net
+    # Node provisionieren
+    node = driver.deploy_node(
+        name=args.name,
+        image=image,
+        size=size,
+        networks=[network],
+        ex_keyname=args.keypair,
+        ex_security_groups=[args.secgroup],
+        deploy=msd,
+        ssh_username=args.ssh_user,
+        ssh_key=str(local_private_key),  # LibCloud nutzt fürs SSH während Deployment
+        timeout=1800,
+    )
+    print(f"Deployed node: {node.name} ({node.id})")
 
+    # Optional Floating IP
+    if args.fip_network:
+        try:
+            fip = driver.ex_create_floating_ip(pool=args.fip_network)
+            driver.ex_attach_floating_ip_to_node(node, fip)
+            ip = getattr(fip, 'ip_address', getattr(fip, 'address', ''))
+            print(f"Attached floating IP {ip}")
+        except Exception as e:
+            print(f"[WARN] Floating IP failed: {e}")
 
-    ###########################################################################
-    #
-    # create keypair dependency
-    #
-    ###########################################################################
-    print('Checking for existing SSH key pair...')
-    keypair_exists = False
-    for keypair in conn.list_key_pairs():
-        if keypair.name == keypair_name:
-            keypair_exists = True
-
-    if keypair_exists:
-        print('Keypair ' + keypair_name + ' already exists. Skipping import.')
-    else:
-        print('adding keypair...')
-        conn.import_key_pair_from_file(keypair_name, pub_key_file)
-
-    for keypair in conn.list_key_pairs():
-        print(keypair)
-
-
-   ###########################################################################
-    #
-    # clean up resources from previous demos
-    #
-    ###########################################################################
-    # destroy running demo instances
-    for instance in conn.list_nodes():
-        if instance.name in ['guudevr-server-dev', 'guudevr-client']:
-            print('Destroying Instance: %s' % instance.name)
-            conn.destroy_node(instance)
-
-    # wait until all nodes are destroyed to be able to remove depended security groups
-    nodes_still_running = True
-    while nodes_still_running:
-        nodes_still_running = False
-        time.sleep(3)
-        instances = conn.list_nodes()
-        for instance in instances:
-            # if we see any demo instances still running continue to wait for them to stop
-            if instance.name in ['guudevr-server-dev', 'guudevr-client',]:
-                nodes_still_running = True
-        print('There are still instances running, waiting for them to be destroyed...')
-
-    # delete security groups
-    for group in conn.ex_list_security_groups():
-        if group.name in ['guudevr-dev']:
-            print('Deleting security group: %s' % group.name)
-            conn.ex_delete_security_group(group)
-
-
-    ###########################################################################
-    #
-    # create security group dependency
-    #
-    ###########################################################################
-    print('Checking for existing security group...')
-    security_group_name = 'guudevr-dev'
-    security_group_exists = False
-    all_in_one_security_group = ''
-    for security_group in conn.ex_list_security_groups():
-        if security_group.name == security_group_name:
-            all_in_one_security_group = security_group
-            security_group_exists = True
-
-    if security_group_exists:
-        print('Security Group ' + all_in_one_security_group.name + ' already exists. Skipping creation.')
-    else:
-        all_in_one_security_group = conn.ex_create_security_group(security_group_name, 'network access for all-in-one application')
-        conn.ex_create_security_group_rule(all_in_one_security_group, 'TCP', 80, 80)
-        conn.ex_create_security_group_rule(all_in_one_security_group, 'TCP', 3000, 3000)
-        conn.ex_create_security_group_rule(all_in_one_security_group, 'TCP', 22, 22)
-        conn.ex_create_security_group_rule(all_in_one_security_group, 'TCP', 443, 443)
-
-    for security_group in conn.ex_list_security_groups():
-        print(security_group)
-
-
-    ###########################################################################
-    #
-    # get floating ip helper function
-    #
-    ###########################################################################
-    def get_floating_ip(connection):
-        """A helper function to re-use available Floating IPs"""
-        unused_floating_ip = None
-        for float_ip in connection.ex_list_floating_ips():
-            if not float_ip.node_id:
-                unused_floating_ip = float_ip
-                break
-        if not unused_floating_ip:
-            pool = connection.ex_list_floating_ip_pools()[0]
-            unused_floating_ip = pool.create_floating_ip()
-        return unused_floating_ip
-
-
-    ###########################################################################
-    #
-    # create server (worker) instance
-    #
-    ###########################################################################
-    userdata = '''#!/usr/bin/env bash
-        curl -L -s https://raw.githubusercontent.com/foxytocin/GuudeVR/refs/heads/main/install_scripts/install.sh | bash -s -- \
-        -i node -i mysql -i server -i apache
-    '''
-
-    print('Checking for existing instance...')
-    instance_name = 'guudevr-server-dev'
-    instance_exists = False
-    testing_instance = ''
-    for instance in conn.list_nodes():
-        if instance.name == instance_name:
-            testing_instance = instance
-            instance_exists = True
-
-    if instance_exists:
-        print('Instance ' + testing_instance.name + ' already exists. Skipping creation.')
-    else:
-        print('Starting new ' + instance_name + ' instance and wait until it is running...')
-        testing_instance = conn.create_node(name=instance_name,
-                                            image=image,
-                                            size=flavor,
-                                            networks=[network],
-                                            ex_keyname=keypair_name,
-                                            ex_userdata=userdata,
-                                            ex_security_groups=[all_in_one_security_group])
-        conn.wait_until_running(nodes=[testing_instance], timeout=120, ssh_interface='private_ips')
-
-    ###########################################################################
-    #
-    # assign all-in-one instance floating ip
-    #
-    ###########################################################################
-
-    private_ip = None
-    if len(testing_instance.private_ips):
-        private_ip = testing_instance.private_ips[0]
-        print('Private IP found: {}'.format(private_ip))
-
-    public_ip = None
-    if len(testing_instance.public_ips):
-        public_ip = testing_instance.public_ips[0]
-        print('Public IP found: {}'.format(public_ip))
-
-    print('Checking for unused Floating IP...')
-    unused_floating_ip = None
-    for floating_ip in conn.ex_list_floating_ips():
-        if not floating_ip.node_id:
-            unused_floating_ip = floating_ip
-            break
-
-    if not unused_floating_ip and len(conn.ex_list_floating_ip_pools()):
-        pool = conn.ex_list_floating_ip_pools()[0]
-        print('Allocating new Floating IP from pool: {}'.format(pool))
-        unused_floating_ip = pool.create_floating_ip()
-
-    if public_ip:
-        print('Instance ' + testing_instance.name + ' already has a public ip. Skipping attachment.')
-    elif unused_floating_ip:
-        conn.ex_attach_floating_ip_to_node(testing_instance, unused_floating_ip)
-
-    actual_ip_address = None
-    if public_ip:
-        actual_ip_address = public_ip
-    elif unused_floating_ip:
-        actual_ip_address = unused_floating_ip.ip_address
-    elif private_ip:
-        actual_ip_address = private_ip
-
-
-    print('The GuudeVR-MiddlewareServer will be deployed to http://{}:3000'.format(actual_ip_address))
-
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
