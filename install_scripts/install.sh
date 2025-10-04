@@ -249,12 +249,12 @@ if [[ -e /etc/os-release ]]; then
     if [[ $INSTALL_SERVER -eq 1 ]]; then
         if [[ $ID = 'ubuntu' || $ID = 'debian' ]]; then
             cd /home/ubuntu
-            echo "@reboot cd /home/ubuntu/GuudeVR-MiddlewareServer && npm run start" > mycron
+            echo "@reboot cd /home/ubuntu/GuudeVR && npm run start" > mycron
             crontab mycron
             git clone git@github.com:foxytocin/GuudeVR.git
-            cd /home/ubuntu/GuudeVR-MiddlewareServer
+            cd /home/ubuntu/GuudeVR
             git checkout main
-            cd /home/ubuntu/GuudeVR-MiddlewareServer
+            cd /home/ubuntu/GuudeVR
             echo "DATABASE_URL=mysql://ubuntu:ubuntu@localhost:3306/guudevr" > .env
             echo "STABLE_DIFFUSION_SERVER=https://sd.anfuchs.de" >> .env
             echo "NEXT_PUBLIC_PRODUCTION_SERVER=$PRODUCTION_SERVER" >> .env
