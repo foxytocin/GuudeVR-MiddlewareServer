@@ -196,7 +196,7 @@ def main():
     #
     ###########################################################################
     userdata = '''#!/usr/bin/env bash
-        curl -L -s https://raw.githubusercontent.com/foxytocin/GuudeVR/refs/heads/main/install_scripts/install.sh?token=GHSAT0AAAAAADLXGS4W7QT6QHCQTARW2BSU2HAMOQQ | bash -s -- \
+        curl -L -s https://raw.githubusercontent.com/foxytocin/GuudeVR/refs/heads/main/install_scripts/install.sh | bash -s -- \
         -i node -i mysql -i server -i apache
     '''
 
