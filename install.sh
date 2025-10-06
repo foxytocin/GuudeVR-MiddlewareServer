@@ -16,9 +16,9 @@ mkdir -p "$(dirname "$LOG_FILE")"
 touch "$LOG_FILE" || true
 chmod 644 "$LOG_FILE" || true
 
-log(){ echo "[INFO] $(date -Is) $*" | tee -a "$LOG_FILE"; }
-warn(){ echo "[WARN] $(date -Is) $*" | tee -a "$LOG_FILE" >&2; }
-die(){ echo "[ERROR] $(date -Is) $*" | tee -a "$LOG_FILE" >&2; exit 1; }
+log(){ echo "[INFO] $(date -Is) $*"; }
+warn(){ echo "[WARN] $(date -Is) $*" >&2; }
+die(){ echo "[ERROR] $(date -Is) $*" >&2; exit 1; }
 
 # Optional: vollständiger Shell-Trace mit Zeitstempeln ins Log
 export PS4='+ $(date -Is) [${BASH_SOURCE##*/}:${LINENO}] '
@@ -265,7 +265,7 @@ EOF
   # Build
   as_ubuntu "set -e; cd '${TARGET_DIR}'; npm i"
   as_ubuntu "cd '${TARGET_DIR}'; npx prisma generate"
-  # as_ubuntu "cd '${TARGET_DIR}'; npx prisma db push --accept-data-loss"
+  as_ubuntu "cd '${TARGET_DIR}'; npx prisma db push --accept-data-loss"
   as_ubuntu "cd '${TARGET_DIR}'; npx prisma db seed"
   as_ubuntu "cd '${TARGET_DIR}'; npm run build"
   as_ubuntu "cd '${TARGET_DIR}'; npm run restore || true"
@@ -311,8 +311,10 @@ main(){
   [[ $INSTALL_NODE   -eq 1 ]] && do_node
   [[ $INSTALL_MYSQL  -eq 1 ]] && do_mysql
   [[ $INSTALL_APACHE -eq 1 ]] && do_apache
-  [[ $REQUEST_CERTIFICATE -eq 1 ]] && do_ssl
   [[ $INSTALL_SERVER -eq 1 ]] && do_server
+  if [[ $REQUEST_CERTIFICATE -eq 1 ]]; then
+    do_ssl || warn "SSL: Zertifikat konnte nicht ausgestellt werden (siehe /var/log/letsencrypt/letsencrypt.log)"
+  fi
   log "System-Setup abgeschlossen."
 }
 

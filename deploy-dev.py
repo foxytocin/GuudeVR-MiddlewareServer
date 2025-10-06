@@ -14,7 +14,6 @@ import socket
 
 from libcloud.compute.types import Provider
 from libcloud.compute.providers import get_driver
-from libcloud.compute.deployment import ScriptDeployment, FileDeployment, MultiStepDeployment
 from libcloud.compute.ssh import ParamikoSSHClient
 
 # -----------------------------------------------------------------------------
@@ -51,6 +50,8 @@ CONFIG = {
         "ssh_key_private_local": str(Path.home() / ".ssh" / "OpenStack"),  # privater Key zum DEPLYEN
         "install_script_local":  str(Path(__file__).with_name("install.sh")),
         "remote_log": "/var/log/guudevr-install.log",
+        # SSL vorerst deaktiviert (Let's Encrypt Rate-Limit)
+        "install_flags": ["python", "node", "mysql", "apache", "server"],
     },
 }
 
@@ -104,15 +105,30 @@ def _val(obj, *keys):
 def _pool_name(pool):
     return getattr(pool, "name", None) or _val(pool, "name") or str(pool)
 
+def _upload_file(client, local_path, remote_path, mode="wb", chmod=None):
+    path = Path(local_path)
+    data = path.read_bytes() if "b" in mode else path.read_text()
+    return client.put(remote_path, contents=data, chmod=chmod, mode=mode)
+
+def _run_checked(client, cmd, desc=None):
+    out, err, status = client.run(cmd)
+    if status != 0:
+        message = desc or cmd
+        raise RuntimeError(
+            f"Remote command fehlgeschlagen ({message}, exit={status}): {err or out}"
+        )
+    return out, err
+
 def _connect_ssh(ip, ssh_user, keyfile):
     try:
         client = ParamikoSSHClient(
             hostname=ip,
             port=22,
             username=ssh_user,
-            key=keyfile,
+            key_files=keyfile,
             timeout=20,
         )
+        client.connect()
         # Test: einmal `uname -a` absetzen
         out, err, status = client.run("uname -a")
         if status != 0:
@@ -336,33 +352,52 @@ def _wait_for_ssh(host, port=22, timeout=300, poll=3):
     raise TimeoutError(f"SSH auf {host}:{port} nicht erreichbar.")
 
 # --------------- Deployment (ohne deploy_node) ---------------
-def _upload_and_run(ip, ssh_user, local_key_path, install_local, remote_log):
+def _upload_and_run(ip, ssh_user, local_key_path, install_local, remote_log, install_flags=None):
     remote_home = f"/home/{ssh_user}"
     client = _connect_ssh(ip, ssh_user, local_key_path)
 
     # .ssh vorbereiten
-    client.run(f"mkdir -p {remote_home}/.ssh && chmod 700 {remote_home}/.ssh")
+    _run_checked(
+        client,
+        f"mkdir -p {remote_home}/.ssh && chmod 700 {remote_home}/.ssh",
+        desc=".ssh vorbereiten",
+    )
 
     # PRIVATEN Key hochladen (wie von dir gewünscht)
-    client.put(local_key_path, f"{remote_home}/.ssh/id_rsa")
-    client.run(f"chmod 600 {remote_home}/.ssh/id_rsa && chown {ssh_user}:{ssh_user} {remote_home}/.ssh/id_rsa")
+    remote_key_path = f"{remote_home}/.ssh/OpenStack"
+    _upload_file(client, local_key_path, remote_key_path, mode="wb", chmod=0o600)
+    _run_checked(
+        client,
+        f"chmod 600 {remote_key_path}",
+        desc="Berechtigungen privater Schlüssel",
+    )
 
     # install.sh hochladen + ausführen
-    client.put(install_local, f"{remote_home}/install.sh")
-    client.run(f"chmod +x {remote_home}/install.sh && chown {ssh_user}:{ssh_user} {remote_home}/install.sh")
+    _upload_file(client, install_local, f"{remote_home}/install.sh", mode="w")
+    _run_checked(
+        client,
+        f"chmod +x {remote_home}/install.sh",
+        desc="install.sh ausführbar machen",
+    )
 
     # Log-Verzeichnis + Start
-    run_script = f"""#!/bin/bash
-set -euo pipefail
-sudo mkdir -p /var/log
-sudo chown {ssh_user}:{ssh_user} /var/log
-sudo bash -lc '{remote_home}/install.sh' |& sudo tee -a {remote_log}
-"""
-    # MultiStepDeployment wiederverwenden, damit Exitcodes sauber gehandhabt werden
-    msd = MultiStepDeployment([
-        ScriptDeployment(run_script)
-    ])
-    msd.run(client)
+    remote_log_dir = Path(remote_log).parent.as_posix()
+    flags = install_flags or []
+    flags_str = "".join(f" -i {flag}" for flag in flags)
+
+    run_cmd = (
+        "sudo bash -lc 'set -euo pipefail; "
+        f"mkdir -p {remote_log_dir}; "
+        f"touch {remote_log}; "
+        f"chown {ssh_user}:{ssh_user} {remote_log}; "
+        f"{remote_home}/install.sh{flags_str}'"
+    )
+
+    out, err = _run_checked(client, run_cmd, desc="install.sh ausführen")
+    if out and out.strip():
+        info(f"install.sh stdout (erste 500 Zeichen): {out.strip()[:500]}")
+    if err and err.strip():
+        warn(f"install.sh stderr (erste 500 Zeichen): {err.strip()[:500]}")
 
 def main():
     ts("OpenStack-Driver initialisieren …")
@@ -439,7 +474,14 @@ def main():
         warn(f"Lokales install.sh nicht gefunden: {install_local}")
 
     _wait_for_ssh(ssh_target, 22, timeout=600, poll=5)
-    _upload_and_run(ssh_target, d["ssh_user"], str(priv_key_local), str(install_local), remote_log)
+    _upload_and_run(
+        ssh_target,
+        d["ssh_user"],
+        str(priv_key_local),
+        str(install_local),
+        remote_log,
+        install_flags=d.get("install_flags"),
+    )
 
     ts("Deployment abgeschlossen.")
     ts(f"Server-Log ansehen: sudo tail -F {remote_log}")
