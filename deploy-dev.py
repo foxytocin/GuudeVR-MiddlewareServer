@@ -10,10 +10,12 @@
 from pathlib import Path
 from datetime import datetime
 import time
+import socket
 
 from libcloud.compute.types import Provider
 from libcloud.compute.providers import get_driver
 from libcloud.compute.deployment import ScriptDeployment, FileDeployment, MultiStepDeployment
+from libcloud.compute.ssh import ParamikoSSHClient
 
 # -----------------------------------------------------------------------------
 # Konfiguration (hart verdrahtet für Demo/CI-Jobs); in echten Projekten aus ENV
@@ -102,6 +104,23 @@ def _val(obj, *keys):
 def _pool_name(pool):
     return getattr(pool, "name", None) or _val(pool, "name") or str(pool)
 
+def _connect_ssh(ip, ssh_user, keyfile):
+    try:
+        client = ParamikoSSHClient(
+            hostname=ip,
+            port=22,
+            username=ssh_user,
+            key=keyfile,
+            timeout=20,
+        )
+        # Test: einmal `uname -a` absetzen
+        out, err, status = client.run("uname -a")
+        if status != 0:
+            raise RuntimeError(f"SSH-Befehl fehlgeschlagen: {err}")
+        return client
+    except Exception as e:
+        raise SystemExit(f"SSH-Login mit {keyfile} auf {ip} fehlgeschlagen: {e}")
+    
 # ---------------- Security Group ---------------
 def _ensure_secgroup_and_rules(drv, name, open_ports, create_if_missing=True):
     try:
@@ -262,28 +281,34 @@ def _ensure_fip_attached(driver, node, preferred_pools=None, retries=10, sleep_s
     if not fip:
         fip = _allocate_fip(driver, preferred_pools=preferred_pools)
 
-    ip_str = _val(fip, "ip_address", "floating_ip_address", "address")
+    ip_addr = _val(fip, "ip_address", "floating_ip_address", "address")
     last_err = None
     for _ in range(retries):
         try:
+            # Attach versuchen
             try:
-                return driver.ex_attach_floating_ip_to_node(node, fip)
+                driver.ex_attach_floating_ip_to_node(node, fip)
             except TypeError:
-                return driver.ex_attach_floating_ip_to_node(node, ip_str)
+                driver.ex_attach_floating_ip_to_node(node, ip_addr)
+
+            # Nach dem Attach warten, bis die IP wirklich am Node hängt
+            for _ in range(10):
+                node = driver.ex_get_node_details(node)
+                all_pub = list(getattr(node, "public_ips", []) or [])
+                if ip_addr and ip_addr in all_pub:
+                    return fip
+                time.sleep(2)
+            return fip  # notfalls zurück, auch wenn noch nicht sichtbar
         except Exception as e:
             msg = str(e)
-            if "network is not ready" in msg or "Port" in msg:
-                last_err = e
-                time.sleep(sleep_s)
-                continue
             if "already has a floating IP" in msg or "Cannot associate floating IP" in msg:
                 exist = _node_current_fip(driver, node)
                 if exist:
-                    info(f"Floating IP war bereits zugewiesen: {_val(exist,'ip_address','floating_ip_address','address')}")
                     return exist
             last_err = e
             time.sleep(sleep_s)
     raise last_err
+
 
 # --------------- Node lifecycle ---------------
 def _delete_existing_node_by_name(drv, name):
@@ -305,14 +330,15 @@ def _wait_for_ssh(host, port=22, timeout=300, poll=3):
         try:
             with socket.create_connection((host, port), timeout=5):
                 return
-        except Exception:
+        except Exception as e:
+            warn(f"SSH noch nicht erreichbar: {e}")
             time.sleep(poll)
-    raise TimeoutError("SSH nicht erreichbar.")
+    raise TimeoutError(f"SSH auf {host}:{port} nicht erreichbar.")
 
 # --------------- Deployment (ohne deploy_node) ---------------
 def _upload_and_run(ip, ssh_user, local_key_path, install_local, remote_log):
     remote_home = f"/home/{ssh_user}"
-    client = ParamikoSSHClient(hostname=ip, port=22, username=ssh_user, key=local_key_path, timeout=30)
+    client = _connect_ssh(ip, ssh_user, local_key_path)
 
     # .ssh vorbereiten
     client.run(f"mkdir -p {remote_home}/.ssh && chmod 700 {remote_home}/.ssh")
@@ -383,6 +409,13 @@ def main():
                 sleep_s=CONFIG["floating_ip"].get("attach_sleep_s", 3),
             )
             public_ip = _val(fip, "ip_address", "floating_ip_address", "address")
+            if not public_ip:
+                # noch mal node fragen
+                node = drv.ex_get_node_details(node)
+                if node.public_ips:
+                    public_ip = node.public_ips[0]
+            if not public_ip:
+                raise SystemExit("Floating IP konnte zugewiesen werden, aber keine Adresse sichtbar.")
             ts(f"Floating IP zugewiesen: {public_ip}")
         except Exception as e:
             raise SystemExit(f"Floating IP konnte nicht zugewiesen werden: {e}")
