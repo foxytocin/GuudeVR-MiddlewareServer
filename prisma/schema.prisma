@@ -83,3 +83,27 @@ model Access {
   sunday          Boolean  @default(true)
   lessons         Lesson[]
 }
+
+model Story {
+  id         Int         @id @default(autoincrement())
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  token      String      @unique
+  title      String
+  subtitle   String
+  storyItems StoryItem[]
+}
+
+model StoryItem {
+  id                            Int      @id @default(autoincrement())
+  createdAt                     DateTime @default(now())
+  updatedAt                     DateTime @updatedAt
+  orderNumber                   Int
+  instructionText               String   @db.Text
+  successText                   String   @db.Text
+  errorText                     String   @db.Text
+  helpText                      String   @db.Text
+  talkToAssistantExpectedResult String   @db.Text
+  story                         Story    @relation(fields: [storyId], references: [id])
+  storyId                       Int
+}

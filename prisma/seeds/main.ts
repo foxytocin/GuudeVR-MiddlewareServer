@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { seedStory } from './story';
 import { hash } from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -18,6 +19,9 @@ async function main() {
             teacher: false,
         },
     });
+
+    // Seed demo story with 10 story items
+    await seedStory(prisma);
 
     const end = new Date();
     console.log(`Seeding completed: ${end.getTime() - start.getTime()}ms`);
