@@ -133,7 +133,7 @@ export default function StoryPage({ params }: PageProps) {
 
     return (
         <main className="mx-auto max-w-4xl p-6 space-y-8 relative">
-            {/* Overlay bei aktivem Edit */}
+            {/* Overlay bei aktivem Edit: blockiert Interaktion mit der Seite */}
             {editingItemId && <div className="fixed inset-0 z-40 bg-black/40 transition-opacity" />}
 
             <header className="group relative">
@@ -523,7 +523,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
         return null;
     }
 
-    const liEditingClasses = editing ? 'relative z-50 ring-2 ring-blue-400 shadow-xl bg-white' : '';
+    const liEditingClasses = editing ? 'relative ring-2 ring-blue-400 bg-white' : '';
     const baseClasses = 'rounded border p-5 bg-white shadow-sm relative';
 
     return (
@@ -633,20 +633,53 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                 </>
             )}
 
+            {/* Modal editing: zentriertes Pop-up, blockiert Interaktion durch das globale Overlay oben */}
             {editing && (
-                <div className="space-y-4">
-                    <EditableField label="Instruction" value={form.instructionText} onChange={(v) => setForm((f) => ({ ...f, instructionText: v }))} />
-                    <EditableField label="Expected Result" value={form.talkToAssistantExpectedResult} onChange={(v) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: v }))} />
-                    <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
-                    <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
-                    <EditableField label="Error" value={form.errorText} onChange={(v) => setForm((f) => ({ ...f, errorText: v }))} />
-                </div>
-            )}
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    {/* Klick auf diese Fläche kann optional das Edit abbrechen, hier nicht automatisch um versehentliche Schließungen zu vermeiden */}
+                    <div className="pointer-events-none absolute inset-0" />
+                    <div className="relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-2xl pointer-events-auto">
+                        <div className="flex items-start justify-between mb-4">
+                            <h3 className="text-lg font-semibold">Item bearbeiten</h3>
+                            <div className="flex gap-2">
+                                <button type="button" disabled={!dirty || saving} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                                    {saving ? 'Speichere...' : 'Speichern'}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => {
+                                        setForm({
+                                            instructionText: item.instructionText || '',
+                                            talkToAssistantExpectedResult: item.talkToAssistantExpectedResult || '',
+                                            successText: item.successText || '',
+                                            helpText: item.helpText || '',
+                                            errorText: item.errorText || '',
+                                        });
+                                        setEditingItemId(null);
+                                    }}
+                                    className="text-xs rounded bg-gray-100 px-3 py-1 text-gray-600 hover:bg-gray-200 transition"
+                                >
+                                    Abbrechen
+                                </button>
+                            </div>
+                        </div>
 
-            {item.createdAt && (
-                <div className="mt-4 text-[10px] text-gray-400">
-                    Created: {new Date(item.createdAt).toLocaleString()}
-                    {dirty && editing && <span className="ml-2 text-yellow-600">Änderungen nicht gespeichert</span>}
+                        <div className="space-y-4">
+                            <EditableField label="Instruction" value={form.instructionText} onChange={(v) => setForm((f) => ({ ...f, instructionText: v }))} />
+                            <EditableField label="Expected Result" value={form.talkToAssistantExpectedResult} onChange={(v) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: v }))} />
+                            <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
+                            <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
+                            <EditableField label="Error" value={form.errorText} onChange={(v) => setForm((f) => ({ ...f, errorText: v }))} />
+                        </div>
+
+                        {item.createdAt && (
+                            <div className="mt-4 text-[10px] text-gray-400">
+                                Created: {new Date(item.createdAt).toLocaleString()}
+                                {dirty && <span className="ml-2 text-yellow-600">Änderungen nicht gespeichert</span>}
+                            </div>
+                        )}
+                    </div>
                 </div>
             )}
         </li>
