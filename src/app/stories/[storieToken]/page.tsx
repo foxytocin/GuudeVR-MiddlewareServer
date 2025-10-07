@@ -136,13 +136,188 @@ export default function StoryPage({ params }: PageProps) {
             {/* Overlay bei aktivem Edit */}
             {editingItemId && <div className="fixed inset-0 z-40 bg-black/40 transition-opacity" />}
 
-            <header>
-                <h1 className="text-3xl font-semibold">{story.title}</h1>
-                {story.subtitle && <p className="mt-2 text-gray-600">{story.subtitle}</p>}
-                <div className="mt-3 text-xs text-gray-400">
-                    {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
-                    {story.updatedAt && <span className="ml-3">Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
-                </div>
+            <header className="group relative">
+                {/* Display mode */}
+                {editingItemId !== -1 && (
+                    <>
+                        <h1 className="text-3xl font-semibold">{story.title}</h1>
+                        {story.subtitle && <p className="mt-2 text-gray-600">{story.subtitle}</p>}
+                        <div className="mt-3 text-xs text-gray-400">
+                            {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
+                            {story.updatedAt && <span className="ml-3">Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
+                        </div>
+
+                        {/* Hover actions: appear when header is hovered */}
+                        <div className="absolute right-0 top-0 opacity-0 group-hover:opacity-100 transition flex gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setEditingItemId(-1)}
+                                disabled={creating || (editingItemId !== null && editingItemId !== -1)}
+                                className={`text-xs rounded px-2 py-1 transition ${creating || (editingItemId !== null && editingItemId !== -1) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
+                            >
+                                Bearbeiten
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (document.getElementById('delete-modal-story')) return;
+                                    const overlay = document.createElement('div');
+                                    overlay.id = 'delete-modal-story';
+                                    overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 opacity-0 transition-opacity duration-200';
+
+                                    overlay.innerHTML = `
+                                        <div class="w-full max-w-sm rounded-lg bg-white shadow-lg border border-gray-200 transform opacity-0 scale-95 transition-all duration-200 ease-out">
+                                            <div class="px-5 pt-4 pb-3 border-b border-gray-100">
+                                                <h2 class="text-sm font-semibold text-gray-800">Story löschen</h2>
+                                            </div>
+                                            <div class="px-5 py-4 text-sm text-gray-600 space-y-3">
+                                                <p>Soll diese Story wirklich gelöscht werden? Dieser Vorgang ist permanent.</p>
+                                                <div class="rounded bg-gray-50 px-3 py-2 text:[11px] text-gray-500">
+                                                    ID: ${story.id}<br/>
+                                                    Title: ${String(story.title).slice(0, 60)}
+                                                </div>
+                                            </div>
+                                            <div class="px-5 py-4 flex items-center justify-end gap-2 border-t border-gray-100">
+                                                <button data-cancel class="text-xs rounded bg-gray-100 px-3 h-8 text-gray-600 hover:bg-gray-200 transition">Abbrechen</button>
+                                                <button data-confirm class="text-xs rounded bg-red-600 px-3 h-8 text-white hover:bg-red-700 transition">Löschen</button>
+                                            </div>
+                                        </div>
+                                    `;
+
+                                    const modal = overlay.firstElementChild as HTMLDivElement;
+
+                                    function animateIn() {
+                                        requestAnimationFrame(() => {
+                                            overlay.classList.remove('opacity-0');
+                                            overlay.classList.add('opacity-100');
+                                            modal.classList.remove('opacity-0', 'scale-95');
+                                            modal.classList.add('opacity-100', 'scale-100');
+                                        });
+                                    }
+
+                                    function animateOut(onDone: () => void) {
+                                        overlay.classList.add('opacity-0');
+                                        modal.classList.add('opacity-0', 'scale-95');
+                                        modal.addEventListener(
+                                            'transitionend',
+                                            (e) => {
+                                                if (e.target === modal) onDone();
+                                            },
+                                            { once: true }
+                                        );
+                                    }
+
+                                    const cancel = () => {
+                                        animateOut(() => overlay.remove());
+                                    };
+
+                                    const confirm = async () => {
+                                        const confirmBtn = overlay.querySelector('[data-confirm]') as HTMLButtonElement | null;
+                                        if (confirmBtn) {
+                                            confirmBtn.disabled = true;
+                                            confirmBtn.innerText = 'Lösche...';
+                                        }
+                                        try {
+                                            const res = await fetch(`/api/stories/${story.id}`, { method: 'DELETE' });
+                                            if (!res.ok) throw new Error('Löschen fehlgeschlagen');
+                                            // navigate away after deletion
+                                            router.push('/');
+                                        } catch (e: any) {
+                                            alert(e.message || 'Fehler beim Löschen');
+                                            if (confirmBtn) {
+                                                confirmBtn.disabled = false;
+                                                confirmBtn.innerText = 'Löschen';
+                                            }
+                                        } finally {
+                                            animateOut(() => overlay.remove());
+                                        }
+                                    };
+
+                                    overlay.addEventListener('click', (e) => {
+                                        if (e.target === overlay) cancel();
+                                    });
+                                    overlay.querySelector('[data-cancel]')?.addEventListener('click', cancel);
+                                    overlay.querySelector('[data-confirm]')?.addEventListener('click', confirm);
+
+                                    document.body.appendChild(overlay);
+                                    animateIn();
+                                }}
+                                className="text-xs rounded px-2 py-1 bg-red-100 text-red-600 hover:bg-red-200 transition"
+                            >
+                                Löschen
+                            </button>
+                        </div>
+                    </>
+                )}
+
+                {/* Edit mode for story (uses editingItemId === -1) */}
+                {editingItemId === -1 && (
+                    <div className="space-y-3 z-50 relative">
+                        <div className="flex items-start justify-between gap-4">
+                            <textarea id="story-title-input" defaultValue={story.title || ''} placeholder="Story Title..." className="w-full text-3xl font-semibold rounded border border-gray-300 p-2 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                            <div className="flex flex-col gap-2 ml-3">
+                                <button
+                                    id="story-save-btn"
+                                    type="button"
+                                    onClick={async () => {
+                                        const saveBtn = document.getElementById('story-save-btn') as HTMLButtonElement | null;
+                                        if (saveBtn) {
+                                            saveBtn.disabled = true;
+                                            saveBtn.innerText = 'Speichere...';
+                                        }
+                                        try {
+                                            const titleEl = document.getElementById('story-title-input') as HTMLTextAreaElement | null;
+                                            const subtitleEl = document.getElementById('story-subtitle-input') as HTMLTextAreaElement | null;
+                                            const payload: any = {};
+                                            if (titleEl) payload.title = titleEl.value;
+                                            if (subtitleEl) payload.subtitle = subtitleEl.value;
+                                            const res = await fetch(`/api/stories/${story.id}`, {
+                                                method: 'PUT',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify(payload),
+                                            });
+                                            if (!res.ok) throw new Error('Speichern fehlgeschlagen');
+                                            const updated = await res.json();
+                                            setStory((prev) => (prev ? { ...prev, ...updated } : prev));
+                                            setEditingItemId(null);
+                                        } catch (e: any) {
+                                            alert(e.message || 'Fehler beim Speichern');
+                                            if (saveBtn) {
+                                                saveBtn.disabled = false;
+                                                saveBtn.innerText = 'Speichern';
+                                            }
+                                        }
+                                    }}
+                                    className="text-xs rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700 transition"
+                                >
+                                    Speichern
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        // reset inputs to story values and exit edit mode
+                                        const titleEl = document.getElementById('story-title-input') as HTMLTextAreaElement | null;
+                                        const subtitleEl = document.getElementById('story-subtitle-input') as HTMLTextAreaElement | null;
+                                        if (titleEl) titleEl.value = story.title || '';
+                                        if (subtitleEl) subtitleEl.value = story.subtitle || '';
+                                        setEditingItemId(null);
+                                    }}
+                                    className="text-xs rounded bg-gray-100 px-3 py-1 text-gray-600 hover:bg-gray-200 transition"
+                                >
+                                    Abbrechen
+                                </button>
+                            </div>
+                        </div>
+
+                        <textarea id="story-subtitle-input" defaultValue={story.subtitle || ''} placeholder="Story Untertitel..." className="w-full rounded border border-gray-300 p-2 resize-y text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+
+                        <div className="mt-1 text-xs text-gray-400">
+                            {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
+                            {story.updatedAt && <span className="ml-3">Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
+                        </div>
+                    </div>
+                )}
             </header>
 
             <section>
