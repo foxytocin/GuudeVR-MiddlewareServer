@@ -1,12 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Story } from '@prisma/client';
 import Link from 'next/link';
 
 export default function StoriesPage() {
     const [stories, setStories] = useState<Story[]>([]);
     const [loading, setLoading] = useState(true);
+    const [title, setTitle] = useState('');
+    const [subtitle, setSubtitle] = useState('');
+    const [token, setToken] = useState('');
+    const [creating, setCreating] = useState(false);
+    const [createError, setCreateError] = useState<string | null>(null);
+    const [createSaving, setCreateSaving] = useState(false);
+    const [tokenAvailable, setTokenAvailable] = useState<boolean | null>(null);
+    const [tokenChecking, setTokenChecking] = useState(false);
 
     useEffect(() => {
         async function fetchStories() {
@@ -23,10 +31,166 @@ export default function StoriesPage() {
         fetchStories();
     }, []);
 
+    function generateToken(len = 6) {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let out = '';
+        for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+    }
+
+    useEffect(() => {
+        if (creating) {
+            // Initial Token generieren, wenn noch leer
+            setToken((prev) => (prev ? prev : generateToken(6)));
+        } else {
+            // Reset bei Abbruch
+            setToken('');
+            setTokenAvailable(null);
+            setTokenChecking(false);
+        }
+    }, [creating]);
+
+    // Debounce Token-Check
+    useEffect(() => {
+        const t = token.toUpperCase().trim();
+        if (!creating) return;
+        if (!t) {
+            setTokenAvailable(null);
+            return;
+        }
+        const valid = /^[A-Z0-9]{6}$/.test(t);
+        if (!valid) {
+            setTokenAvailable(false);
+            return;
+        }
+        setTokenChecking(true);
+        const handle = setTimeout(async () => {
+            try {
+                const res = await fetch(`/api/stories/check-token/${t}`);
+                const data = await res.json();
+                setTokenAvailable(Boolean(data?.available));
+            } catch {
+                setTokenAvailable(false);
+            } finally {
+                setTokenChecking(false);
+            }
+        }, 300);
+        return () => clearTimeout(handle);
+    }, [token, creating]);
+
+    async function handleCreateStory() {
+        setCreateError(null);
+        setCreateSaving(true);
+        try {
+            const res = await fetch('/api/stories', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, subtitle, token: token.toUpperCase().trim() }),
+            });
+            if (res.status === 409) throw new Error('Token bereits vergeben');
+            if (!res.ok) throw new Error('Erstellen fehlgeschlagen');
+            const created: Story = await res.json();
+            setTitle('');
+            setSubtitle('');
+            setToken('');
+            // navigate to new story
+            window.location.href = `/stories/${created.token}`;
+        } catch (e: any) {
+            setCreateError(e.message || 'Fehler beim Erstellen');
+        } finally {
+            setCreateSaving(false);
+        }
+    }
+
     return (
         <>
             <h1>Stories</h1>
             <p>Welcome to the Stories page!</p>
+            <div className="mb-6 p-4 border border-gray-200 rounded-lg bg-white">
+                {!creating ? (
+                    <button
+                        className="text-sm rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 transition"
+                        onClick={() => setCreating(true)}
+                    >
+                        Neue Story anlegen
+                    </button>
+                ) : (
+                    <div className="space-y-2">
+                        <div className="text-sm font-semibold">Neue Story</div>
+                        <input
+                            type="text"
+                            className="w-full rounded border border-gray-300 p-2 text-sm"
+                            placeholder="Titel"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                        />
+                        <input
+                            type="text"
+                            className="w-full rounded border border-gray-300 p-2 text-sm"
+                            placeholder="Untertitel"
+                            value={subtitle}
+                            onChange={(e) => setSubtitle(e.target.value)}
+                        />
+                        <div>
+                            <label className="block text-xs text-gray-600 mb-1">Token</label>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="text"
+                                    className="flex-1 rounded border border-gray-300 p-2 text-sm tracking-wider uppercase"
+                                    placeholder="TOKEN"
+                                    value={token}
+                                    maxLength={6}
+                                    onChange={(e) => setToken(e.target.value.toUpperCase())}
+                                />
+                                <button
+                                    type="button"
+                                    className="text-xs rounded bg-gray-100 px-3 py-2 text-gray-700 hover:bg-gray-200 transition"
+                                    onClick={() => setToken(generateToken(6))}
+                                >
+                                    Neu
+                                </button>
+                            </div>
+                            <div className="mt-1 text-xs">
+                                {tokenChecking && <span className="text-gray-500">Prüfe Verfügbarkeit...</span>}
+                                {!tokenChecking && token && token.length === 6 && tokenAvailable === true && (
+                                    <span className="text-green-600">Token ist verfügbar</span>
+                                )}
+                                {!tokenChecking && token && token.length !== 6 && (
+                                    <span className="text-red-600">Token muss genau 6 Zeichen haben</span>
+                                )}
+                                {!tokenChecking && token && token.length === 6 && tokenAvailable === false && (
+                                    <span className="text-red-600">Token nicht verfügbar</span>
+                                )}
+                            </div>
+                        </div>
+                        {createError && <div className="text-xs text-red-600">{createError}</div>}
+                        <div className="flex items-center gap-2">
+                            <button
+                                disabled={
+                                    createSaving ||
+                                    !title ||
+                                    !subtitle ||
+                                    !token ||
+                                    token.length !== 6 ||
+                                    tokenAvailable === false ||
+                                    tokenChecking
+                                }
+                                onClick={handleCreateStory}
+                                className="text-xs rounded bg-green-600 px-3 py-1 text-white disabled:opacity-50 hover:bg-green-700 transition"
+                            >
+                                {createSaving ? 'Speichere...' : 'Speichern'}
+                            </button>
+                            <button
+                                disabled={createSaving}
+                                onClick={() => { setCreating(false); setCreateError(null); setTitle(''); setSubtitle(''); setToken(''); }}
+                                className="text-xs rounded bg-gray-100 px-3 py-1 text-gray-700 hover:bg-gray-200 transition"
+                            >
+                                Abbrechen
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
             {loading ? (
                 <p>Loading...</p>
             ) : (

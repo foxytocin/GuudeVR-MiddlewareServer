@@ -222,7 +222,7 @@ export default function StoryPage({ params }: PageProps) {
                                             const res = await fetch(`/api/stories/${story.id}`, { method: 'DELETE' });
                                             if (!res.ok) throw new Error('Löschen fehlgeschlagen');
                                             // navigate away after deletion
-                                            router.push('/');
+                                            router.push('/stories');
                                         } catch (e: any) {
                                             alert(e.message || 'Fehler beim Löschen');
                                             if (confirmBtn) {
