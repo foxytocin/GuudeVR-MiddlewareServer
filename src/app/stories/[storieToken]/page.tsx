@@ -17,6 +17,9 @@ export default function StoryPage({ params }: PageProps) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Zentraler Edit-Status (welches Item wird editiert)
+    const [editingItemId, setEditingItemId] = useState<number | null>(null);
+
     // States für neues Item
     const emptyItemForm = {
         instructionText: '',
@@ -29,6 +32,15 @@ export default function StoryPage({ params }: PageProps) {
     const [newItemForm, setNewItemForm] = useState(emptyItemForm);
     const [createSaving, setCreateSaving] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
+
+    // Falls ein Edit beginnt, Erstellvorgang abbrechen
+    useEffect(() => {
+        if (editingItemId) {
+            setCreating(false);
+            setNewItemForm(emptyItemForm);
+            setCreateError(null);
+        }
+    }, [editingItemId]);
 
     useEffect(() => {
         let cancelled = false;
@@ -120,7 +132,10 @@ export default function StoryPage({ params }: PageProps) {
     }
 
     return (
-        <main className="mx-auto max-w-4xl p-6 space-y-8">
+        <main className="mx-auto max-w-4xl p-6 space-y-8 relative">
+            {/* Overlay bei aktivem Edit */}
+            {editingItemId && <div className="fixed inset-0 z-40 bg-black/40 transition-opacity" />}
+
             <header>
                 <h1 className="text-3xl font-semibold">{story.title}</h1>
                 {story.subtitle && <p className="mt-2 text-gray-600">{story.subtitle}</p>}
@@ -133,12 +148,13 @@ export default function StoryPage({ params }: PageProps) {
             <section>
                 <h2 className="text-xl font-medium mb-4">Items</h2>
                 {(!story.storyItems || story.storyItems.length === 0) && <p className="text-sm text-gray-500">No items in this story.</p>}
-                <ol className="space-y-4 mb-20">
+                <ol className="space-y-4 mb-20 relative">
                     {story.storyItems.map((item: StoryItem) => {
-                        return <StoryItemCard key={item.id} item={item} />;
+                        return <StoryItemCard key={item.id} item={item} editingItemId={editingItemId} setEditingItemId={setEditingItemId} creating={creating} />;
                     })}
 
-                    {!creating && (
+                    {/* Neues Item nur, wenn kein Edit aktiv */}
+                    {!editingItemId && !creating && (
                         <li>
                             <button type="button" onClick={() => setCreating(true)} className="w-full rounded border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600 transition">
                                 + Neues Item hinzufügen
@@ -146,7 +162,9 @@ export default function StoryPage({ params }: PageProps) {
                         </li>
                     )}
 
-                    {creating && (
+                    {editingItemId && <li className="text-xs text-center text-gray-400 italic">Speichern oder Abbrechen des aktuellen Items, um ein neues hinzuzufügen.</li>}
+
+                    {!editingItemId && creating && (
                         <li className="rounded border p-5 bg-white shadow-sm relative">
                             <div className="mb-3 flex items-center justify-between">
                                 <span className="text-[11px] rounded bg-blue-100 px-2 py-0.5 text-blue-600">Neues Item</span>
@@ -186,12 +204,14 @@ export default function StoryPage({ params }: PageProps) {
     );
 }
 
-function StoryItemCard({ item }: { item: StoryItem }) {
+function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { item: StoryItem; editingItemId: number | null; setEditingItemId: (id: number | null) => void; creating: boolean }) {
     const [showFeedback, setShowFeedback] = useState(false);
-    const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const editing = editingItemId === item.id;
+    const anotherEditing = editingItemId !== null && !editing;
 
     const [form, setForm] = useState({
         instructionText: item.instructionText || '',
@@ -202,14 +222,17 @@ function StoryItemCard({ item }: { item: StoryItem }) {
     });
 
     useEffect(() => {
-        setForm({
-            instructionText: item.instructionText || '',
-            talkToAssistantExpectedResult: item.talkToAssistantExpectedResult || '',
-            successText: item.successText || '',
-            helpText: item.helpText || '',
-            errorText: item.errorText || '',
-        });
-    }, [item.id, item.instructionText, item.talkToAssistantExpectedResult, item.successText, item.helpText, item.errorText]);
+        if (!editing) {
+            // Beim Verlassen (z.B. Cancel von außen) Formular zurücksetzen
+            setForm({
+                instructionText: item.instructionText || '',
+                talkToAssistantExpectedResult: item.talkToAssistantExpectedResult || '',
+                successText: item.successText || '',
+                helpText: item.helpText || '',
+                errorText: item.errorText || '',
+            });
+        }
+    }, [editing, item.id, item.instructionText, item.talkToAssistantExpectedResult, item.successText, item.helpText, item.errorText]);
 
     const hasFeedback = !!((editing ? form.successText : item.successText) || (editing ? form.helpText : item.helpText) || (editing ? form.errorText : item.errorText));
 
@@ -230,7 +253,7 @@ function StoryItemCard({ item }: { item: StoryItem }) {
             (item as any).successText = form.successText;
             (item as any).helpText = form.helpText;
             (item as any).errorText = form.errorText;
-            setEditing(false);
+            setEditingItemId(null);
         } catch (e: any) {
             setError(e.message || 'Fehler');
         } finally {
@@ -301,6 +324,7 @@ function StoryItemCard({ item }: { item: StoryItem }) {
             try {
                 const res = await fetch(`/api/story-items/${item.id}`, { method: 'DELETE' });
                 if (!res.ok) throw new Error('Löschen fehlgeschlagen');
+                if (editing) setEditingItemId(null);
                 (item as any)._deleted = true;
             } catch (e: any) {
                 setError(e.message || 'Fehler');
@@ -324,14 +348,22 @@ function StoryItemCard({ item }: { item: StoryItem }) {
         return null;
     }
 
+    const liEditingClasses = editing ? 'relative z-50 ring-2 ring-blue-400 shadow-xl bg-white' : '';
+    const baseClasses = 'rounded border p-5 bg-white shadow-sm relative';
+
     return (
-        <li className="rounded border p-5 bg-white shadow-sm relative">
+        <li className={`${baseClasses} ${liEditingClasses}`}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <span className="text-[11px] rounded bg-gray-100 px-2 py-0.5 text-gray-500">Order {item.orderNumber}</span>
 
                 <div className="flex items-center gap-2">
                     {!editing && (
-                        <button type="button" onClick={() => setEditing(true)} className="text-xs rounded bg-blue-100 px-2 py-1 text-blue-600 hover:bg-blue-200 transition">
+                        <button
+                            type="button"
+                            disabled={anotherEditing || creating}
+                            onClick={() => setEditingItemId(item.id)}
+                            className={`text-xs rounded px-2 py-1 transition ${anotherEditing || creating ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
+                        >
                             Bearbeiten
                         </button>
                     )}
@@ -352,7 +384,7 @@ function StoryItemCard({ item }: { item: StoryItem }) {
                                         helpText: item.helpText || '',
                                         errorText: item.errorText || '',
                                     });
-                                    setEditing(false);
+                                    setEditingItemId(null);
                                 }}
                                 className="text-xs rounded bg-gray-100 px-2 py-1 text-gray-600 hover:bg-gray-200 transition"
                             >
@@ -366,7 +398,14 @@ function StoryItemCard({ item }: { item: StoryItem }) {
                     </button>
 
                     {!editing && hasFeedback && (
-                        <button type="button" onClick={() => setShowFeedback((v) => !v)} className="text-xs rounded bg-gray-100 px-2 py-1 text-gray-600 hover:bg-gray-200 transition" aria-expanded={showFeedback} aria-controls={`feedback-${item.id}`}>
+                        <button
+                            type="button"
+                            disabled={anotherEditing}
+                            onClick={() => setShowFeedback((v) => !v)}
+                            className={`text-xs rounded px-2 py-1 transition ${anotherEditing ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                            aria-expanded={showFeedback}
+                            aria-controls={`feedback-${item.id}`}
+                        >
                             {showFeedback ? 'Feedback verbergen' : 'Feedback anzeigen'}
                         </button>
                     )}
