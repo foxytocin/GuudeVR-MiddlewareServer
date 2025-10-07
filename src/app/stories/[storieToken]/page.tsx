@@ -413,8 +413,15 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
 
     const dirty = form.instructionText !== (item.instructionText || '') || form.talkToAssistantExpectedResult !== (item.talkToAssistantExpectedResult || '') || form.successText !== (item.successText || '') || form.helpText !== (item.helpText || '') || form.errorText !== (item.errorText || '');
 
+    // Pflichtfeld-Validierung: Instruction und Expected Result müssen gesetzt sein
+    const requiredMissing = form.instructionText.trim() === '' || form.talkToAssistantExpectedResult.trim() === '';
+
     async function handleSave() {
         setError(null);
+        if (requiredMissing) {
+            setError('Instruction und Expected Result sind Pflichtfelder.');
+            return;
+        }
         setSaving(true);
         try {
             const res = await fetch(`/api/story-items/${item.id}`, {
@@ -545,7 +552,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
 
                     {editing && (
                         <>
-                            <button type="button" disabled={!dirty || saving} onClick={handleSave} className={`text-xs rounded px-2 py-1 transition ${dirty ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                            <button type="button" disabled={!dirty || saving || requiredMissing} onClick={handleSave} className={`text-xs rounded px-2 py-1 transition ${dirty && !requiredMissing ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
                                 {saving ? 'Speichere...' : 'Speichern'}
                             </button>
                             <button
@@ -591,24 +598,28 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
 
             {!editing && (
                 <>
-                    {item.instructionText && (
-                        <div className="mt-2 rounded border border-indigo-200 bg-indigo-50 p-3">
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600 mb-1">Instruction</div>
-                            <p className="text-sm text-indigo-900 whitespace-pre-line">{item.instructionText}</p>
+                    {item.instructionText ? (
+                        <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-3">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-1">Instruction</div>
+                            <p className="text-sm text-slate-800 whitespace-pre-line">{item.instructionText}</p>
                         </div>
+                    ) : (
+                        <div className="mt-2 rounded border border-slate-100 bg-slate-50 p-3 text-sm text-slate-400">Keine Instruction angegeben.</div>
                     )}
 
-                    {item.talkToAssistantExpectedResult && (
-                        <div className="mt-2 rounded border border-purple-200 bg-purple-50 p-3">
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-purple-600 mb-1">Expected Result</div>
-                            <p className="text-sm text-purple-900 whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
+                    {item.talkToAssistantExpectedResult ? (
+                        <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-3">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-700 mb-1">Expected Result</div>
+                            <p className="text-sm text-amber-900 whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
                         </div>
+                    ) : (
+                        <div className="mt-2 rounded border border-amber-100 bg-amber-50 p-3 text-sm text-amber-500">Kein Expected Result angegeben.</div>
                     )}
 
                     {hasFeedback && (
                         <div id={`feedback-${item.id}`} className={`overflow-hidden transition-[max-height,opacity] duration-300 ease-in-out ${showFeedback ? 'max-h-[500px] opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
                             <div className="rounded border border-gray-200 bg-gray-50 p-4 space-y-2">
-                                <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Feedback</div>
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Feedback</div>
                                 {item.successText && (
                                     <p className="text-sm">
                                         <span className="font-medium text-green-600">Success: </span>
@@ -617,7 +628,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                                 )}
                                 {item.helpText && (
                                     <p className="text-sm">
-                                        <span className="font-medium text-blue-600">Help: </span>
+                                        <span className="font-medium text-emerald-600">Help: </span>
                                         <span className="text-gray-700 whitespace-pre-line">{item.helpText}</span>
                                     </p>
                                 )}
@@ -642,7 +653,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                         <div className="flex items-start justify-between mb-4">
                             <h3 className="text-lg font-semibold">Item bearbeiten</h3>
                             <div className="flex gap-2">
-                                <button type="button" disabled={!dirty || saving} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                                <button type="button" disabled={!dirty || saving || requiredMissing} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty && !requiredMissing ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
                                     {saving ? 'Speichere...' : 'Speichern'}
                                 </button>
                                 <button
@@ -665,9 +676,39 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                             </div>
                         </div>
 
+                        {/* Zeige Validierungs-Hinweis, wenn Pflichtfelder fehlen */}
+                        {requiredMissing && <div className="mb-3 text-xs text-red-600">Instruction und Expected Result sind Pflichtfelder.</div>}
+
                         <div className="space-y-4">
-                            <EditableField label="Instruction" value={form.instructionText} onChange={(v) => setForm((f) => ({ ...f, instructionText: v }))} />
-                            <EditableField label="Expected Result" value={form.talkToAssistantExpectedResult} onChange={(v) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: v }))} />
+                            {/* Markiere Pflichtfelder mit * im Label */}
+                            <div>
+                                <div className="flex items-baseline justify-between">
+                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-600 mb-1">
+                                        Instruction <span className="text-red-600">*</span>
+                                    </div>
+                                </div>
+                                <textarea
+                                    className={`w-full rounded border ${form.instructionText.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[70px] focus:outline-none focus:ring-2 focus:ring-blue-200`}
+                                    value={form.instructionText}
+                                    onChange={(e) => setForm((f) => ({ ...f, instructionText: e.target.value }))}
+                                    placeholder="Instruction eingeben..."
+                                />
+                            </div>
+
+                            <div>
+                                <div className="flex items-baseline justify-between">
+                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-600 mb-1">
+                                        Expected Result <span className="text-red-600">*</span>
+                                    </div>
+                                </div>
+                                <textarea
+                                    className={`w-full rounded border ${form.talkToAssistantExpectedResult.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[70px] focus:outline-none focus:ring-2 focus:ring-amber-200`}
+                                    value={form.talkToAssistantExpectedResult}
+                                    onChange={(e) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: e.target.value }))}
+                                    placeholder="Expected Result eingeben..."
+                                />
+                            </div>
+
                             <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
                             <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
                             <EditableField label="Error" value={form.errorText} onChange={(v) => setForm((f) => ({ ...f, errorText: v }))} />
