@@ -4,15 +4,16 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Story, StoryItem } from '@prisma/client';
 
+type StoryWithItems = Story & { storyItems: StoryItem[] };
+
 type PageProps = {
     params: { storieToken: string };
 };
 
 export default function StoryPage({ params }: PageProps) {
-    const { storieToken } = params;
     const router = useRouter();
-
-    const [story, setStory] = useState<Story | null>(null);
+    const { storieToken } = params;
+    const [story, setStory] = useState<StoryWithItems | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -28,9 +29,7 @@ export default function StoryPage({ params }: PageProps) {
                     return;
                 }
                 if (!res.ok) throw new Error('Failed to load story');
-                const data: Story = await res.json();
-
-                console.log(data);
+                const data: StoryWithItems = await res.json();
 
                 if (!cancelled) setStory(data);
             } catch (e: any) {
@@ -90,7 +89,6 @@ export default function StoryPage({ params }: PageProps) {
                     {story.storyItems.map((item: StoryItem) => (
                         <li key={item.id} className="rounded border p-5 bg-white shadow-sm">
                             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                <span className="font-semibold text-gray-800">{item.title || item.subtitle || `Item #${item.orderNumber}`}</span>
                                 <span className="text-[11px] rounded bg-gray-100 px-2 py-0.5 text-gray-500">Order {item.orderNumber}</span>
                             </div>
 
