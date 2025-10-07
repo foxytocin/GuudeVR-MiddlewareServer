@@ -1,16 +1,15 @@
 'use server';
 
-import { NextResponse, NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAllStories } from '@/actions/prisma-lesson-handler';
 
 export async function GET(request: NextRequest) {
-    try {
-        const stories = await getAllStories();
-
-        if (!stories) return NextResponse.json({ error: 'No stories found' });
-
-        return NextResponse.json(stories);
-    } catch (err) {
-        return NextResponse.json({ error: 'No lesson data found for id ' });
-    }
+  try {
+    const stories = await getAllStories();
+    return NextResponse.json(stories ?? []);
+  } catch (e: any) {
+    const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Laden';
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
 }
+
