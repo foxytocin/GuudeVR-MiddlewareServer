@@ -17,6 +17,19 @@ export default function StoryPage({ params }: PageProps) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // States für neues Item
+    const emptyItemForm = {
+        instructionText: '',
+        talkToAssistantExpectedResult: '',
+        successText: '',
+        helpText: '',
+        errorText: '',
+    };
+    const [creating, setCreating] = useState(false);
+    const [newItemForm, setNewItemForm] = useState(emptyItemForm);
+    const [createSaving, setCreateSaving] = useState(false);
+    const [createError, setCreateError] = useState<string | null>(null);
+
     useEffect(() => {
         let cancelled = false;
         async function load() {
@@ -30,7 +43,6 @@ export default function StoryPage({ params }: PageProps) {
                 }
                 if (!res.ok) throw new Error('Failed to load story');
                 const data: StoryWithItems = await res.json();
-
                 if (!cancelled) setStory(data);
             } catch (e: any) {
                 if (!cancelled) setError(e.message || 'Error');
@@ -43,6 +55,42 @@ export default function StoryPage({ params }: PageProps) {
             cancelled = true;
         };
     }, [storieToken]);
+
+    async function handleCreateNewItem() {
+        if (!story) return;
+        setCreateError(null);
+        setCreateSaving(true);
+        try {
+            const nextOrder = story.storyItems.length > 0 ? Math.max(...story.storyItems.map((si) => si.orderNumber ?? 0)) + 1 : 1;
+
+            const res = await fetch('/api/story-items', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    storyId: story.id,
+                    orderNumber: nextOrder,
+                    ...newItemForm,
+                }),
+            });
+            if (!res.ok) throw new Error('Erstellen fehlgeschlagen');
+            const created: StoryItem = await res.json();
+
+            setStory((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          storyItems: [...prev.storyItems, created].sort((a, b) => (a.orderNumber ?? 0) - (b.orderNumber ?? 0)),
+                      }
+                    : prev
+            );
+            setNewItemForm(emptyItemForm);
+            setCreating(false);
+        } catch (e: any) {
+            setCreateError(e.message || 'Fehler');
+        } finally {
+            setCreateSaving(false);
+        }
+    }
 
     if (loading) {
         return (
@@ -85,10 +133,53 @@ export default function StoryPage({ params }: PageProps) {
             <section>
                 <h2 className="text-xl font-medium mb-4">Items</h2>
                 {(!story.storyItems || story.storyItems.length === 0) && <p className="text-sm text-gray-500">No items in this story.</p>}
-                <ol className="space-y-4">
+                <ol className="space-y-4 mb-20">
                     {story.storyItems.map((item: StoryItem) => {
                         return <StoryItemCard key={item.id} item={item} />;
                     })}
+
+                    {!creating && (
+                        <li>
+                            <button type="button" onClick={() => setCreating(true)} className="w-full rounded border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600 transition">
+                                + Neues Item hinzufügen
+                            </button>
+                        </li>
+                    )}
+
+                    {creating && (
+                        <li className="rounded border p-5 bg-white shadow-sm relative">
+                            <div className="mb-3 flex items-center justify-between">
+                                <span className="text-[11px] rounded bg-blue-100 px-2 py-0.5 text-blue-600">Neues Item</span>
+                                <div className="flex gap-2">
+                                    <button type="button" disabled={createSaving} onClick={handleCreateNewItem} className="text-xs rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700 transition disabled:opacity-50">
+                                        {createSaving ? 'Speichere...' : 'Speichern'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={createSaving}
+                                        onClick={() => {
+                                            setNewItemForm(emptyItemForm);
+                                            setCreating(false);
+                                            setCreateError(null);
+                                        }}
+                                        className="text-xs rounded bg-gray-100 px-3 py-1 text-gray-600 hover:bg-gray-200 transition"
+                                    >
+                                        Abbrechen
+                                    </button>
+                                </div>
+                            </div>
+
+                            {createError && <div className="mb-3 text-xs text-red-600">{createError}</div>}
+
+                            <div className="space-y-4">
+                                <EditableField label="Instruction" value={newItemForm.instructionText} onChange={(v) => setNewItemForm((f) => ({ ...f, instructionText: v }))} />
+                                <EditableField label="Expected Result" value={newItemForm.talkToAssistantExpectedResult} onChange={(v) => setNewItemForm((f) => ({ ...f, talkToAssistantExpectedResult: v }))} />
+                                <EditableField label="Success" value={newItemForm.successText} onChange={(v) => setNewItemForm((f) => ({ ...f, successText: v }))} />
+                                <EditableField label="Help" value={newItemForm.helpText} onChange={(v) => setNewItemForm((f) => ({ ...f, helpText: v }))} />
+                                <EditableField label="Error" value={newItemForm.errorText} onChange={(v) => setNewItemForm((f) => ({ ...f, errorText: v }))} />
+                            </div>
+                        </li>
+                    )}
                 </ol>
             </section>
         </main>
@@ -111,7 +202,6 @@ function StoryItemCard({ item }: { item: StoryItem }) {
     });
 
     useEffect(() => {
-        // Falls das Item extern neu geladen wird
         setForm({
             instructionText: item.instructionText || '',
             talkToAssistantExpectedResult: item.talkToAssistantExpectedResult || '',
@@ -135,8 +225,6 @@ function StoryItemCard({ item }: { item: StoryItem }) {
                 body: JSON.stringify(form),
             });
             if (!res.ok) throw new Error('Speichern fehlgeschlagen');
-            // Optional: aktualisierte Daten holen
-            // Für jetzt lokal übernehmen:
             (item as any).instructionText = form.instructionText;
             (item as any).talkToAssistantExpectedResult = form.talkToAssistantExpectedResult;
             (item as any).successText = form.successText;
@@ -150,10 +238,8 @@ function StoryItemCard({ item }: { item: StoryItem }) {
         }
     }
 
-    // Custom modal with enter/leave animation (fade + scale)
     function handleDelete() {
         if (document.getElementById(`delete-modal-${item.id}`)) return;
-
         const overlay = document.createElement('div');
         overlay.id = `delete-modal-${item.id}`;
         overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 opacity-0 transition-opacity duration-200';
@@ -165,7 +251,7 @@ function StoryItemCard({ item }: { item: StoryItem }) {
                 </div>
                 <div class="px-5 py-4 text-sm text-gray-600 space-y-3">
                     <p>Soll dieses Story-Item wirklich gelöscht werden?</p>
-                    <div class="rounded bg-gray-50 px-3 py-2 text-[11px] text-gray-500">
+                    <div class="rounded bg-gray-50 px-3 py-2 text:[11px] text-gray-500">
                         ID: ${item.id}<br/>
                         Order: ${item.orderNumber ?? '-'}
                     </div>
@@ -362,5 +448,4 @@ function EditableField({ label, value, onChange }: { label: string; value: strin
     );
 }
 
-// Still force dynamic if you rely on live data
 export const dynamic = 'force-dynamic';
