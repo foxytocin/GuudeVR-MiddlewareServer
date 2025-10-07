@@ -344,7 +344,14 @@ export default function StoryPage({ params }: PageProps) {
                             <div className="mb-3 flex items-center justify-between">
                                 <span className="text-[11px] rounded bg-blue-100 px-2 py-0.5 text-blue-600">Neues Item</span>
                                 <div className="flex gap-2">
-                                    <button type="button" disabled={createSaving} onClick={handleCreateNewItem} className="text-xs rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700 transition disabled:opacity-50">
+                                    <button
+                                        type="button"
+                                        disabled={createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === ''}
+                                        onClick={handleCreateNewItem}
+                                        className={`text-xs rounded px-3 py-1 transition ${
+                                            createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '' ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'
+                                        } disabled:opacity-50`}
+                                    >
                                         {createSaving ? 'Speichere...' : 'Speichern'}
                                     </button>
                                     <button
@@ -363,6 +370,8 @@ export default function StoryPage({ params }: PageProps) {
                             </div>
 
                             {createError && <div className="mb-3 text-xs text-red-600">{createError}</div>}
+
+                            {(newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '') && <div className="mb-3 text-xs text-red-600">Instruction und Expected Result sind Pflichtfelder.</div>}
 
                             <div className="space-y-4">
                                 <EditableField label="Instruction" value={newItemForm.instructionText} onChange={(v) => setNewItemForm((f) => ({ ...f, instructionText: v }))} />
@@ -531,11 +540,11 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
     }
 
     const liEditingClasses = editing ? 'relative ring-2 ring-blue-400 bg-white' : '';
-    const baseClasses = 'rounded border p-5 bg-white shadow-sm relative';
+    const baseClasses = 'rounded border p-2 bg-white shadow-sm relative';
 
     return (
         <li className={`${baseClasses} ${liEditingClasses}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span className="text-[11px] rounded bg-gray-100 px-2 py-0.5 text-gray-500">Order {item.orderNumber}</span>
 
                 <div className="flex items-center gap-2">
