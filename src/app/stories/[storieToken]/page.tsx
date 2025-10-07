@@ -86,57 +86,279 @@ export default function StoryPage({ params }: PageProps) {
                 <h2 className="text-xl font-medium mb-4">Items</h2>
                 {(!story.storyItems || story.storyItems.length === 0) && <p className="text-sm text-gray-500">No items in this story.</p>}
                 <ol className="space-y-4">
-                    {story.storyItems.map((item: StoryItem) => (
-                        <li key={item.id} className="rounded border p-5 bg-white shadow-sm">
-                            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                <span className="text-[11px] rounded bg-gray-100 px-2 py-0.5 text-gray-500">Order {item.orderNumber}</span>
-                            </div>
-
-                            {/* Instruction & Expected Result (highlighted, back-to-back) */}
-                            {item.instructionText && (
-                                <div className="mt-2 rounded border border-indigo-200 bg-indigo-50 p-3">
-                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600 mb-1">Instruction</div>
-                                    <p className="text-sm text-indigo-900 whitespace-pre-line">{item.instructionText}</p>
-                                </div>
-                            )}
-                            {item.talkToAssistantExpectedResult && (
-                                <div className="mt-2 rounded border border-purple-200 bg-purple-50 p-3">
-                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-purple-600 mb-1">Expected Result</div>
-                                    <p className="text-sm text-purple-900 whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
-                                </div>
-                            )}
-
-                            {/* Grouped feedback block */}
-                            {(item.successText || item.helpText || item.errorText) && (
-                                <div className="mt-4 rounded border border-gray-200 bg-gray-50 p-4 space-y-2">
-                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Feedback</div>
-                                    {item.successText && (
-                                        <p className="text-sm">
-                                            <span className="font-medium text-green-600">Success: </span>
-                                            <span className="text-gray-700 whitespace-pre-line">{item.successText}</span>
-                                        </p>
-                                    )}
-                                    {item.helpText && (
-                                        <p className="text-sm">
-                                            <span className="font-medium text-blue-600">Help: </span>
-                                            <span className="text-gray-700 whitespace-pre-line">{item.helpText}</span>
-                                        </p>
-                                    )}
-                                    {item.errorText && (
-                                        <p className="text-sm">
-                                            <span className="font-medium text-red-600">Error: </span>
-                                            <span className="text-gray-700 whitespace-pre-line">{item.errorText}</span>
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-
-                            {item.createdAt && <div className="mt-4 text-[10px] text-gray-400">Created: {new Date(item.createdAt).toLocaleString()}</div>}
-                        </li>
-                    ))}
+                    {story.storyItems.map((item: StoryItem) => {
+                        return <StoryItemCard key={item.id} item={item} />;
+                    })}
                 </ol>
             </section>
         </main>
+    );
+}
+
+function StoryItemCard({ item }: { item: StoryItem }) {
+    const [showFeedback, setShowFeedback] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const [form, setForm] = useState({
+        instructionText: item.instructionText || '',
+        talkToAssistantExpectedResult: item.talkToAssistantExpectedResult || '',
+        successText: item.successText || '',
+        helpText: item.helpText || '',
+        errorText: item.errorText || '',
+    });
+
+    useEffect(() => {
+        // Falls das Item extern neu geladen wird
+        setForm({
+            instructionText: item.instructionText || '',
+            talkToAssistantExpectedResult: item.talkToAssistantExpectedResult || '',
+            successText: item.successText || '',
+            helpText: item.helpText || '',
+            errorText: item.errorText || '',
+        });
+    }, [item.id, item.instructionText, item.talkToAssistantExpectedResult, item.successText, item.helpText, item.errorText]);
+
+    const hasFeedback = !!((editing ? form.successText : item.successText) || (editing ? form.helpText : item.helpText) || (editing ? form.errorText : item.errorText));
+
+    const dirty = form.instructionText !== (item.instructionText || '') || form.talkToAssistantExpectedResult !== (item.talkToAssistantExpectedResult || '') || form.successText !== (item.successText || '') || form.helpText !== (item.helpText || '') || form.errorText !== (item.errorText || '');
+
+    async function handleSave() {
+        setError(null);
+        setSaving(true);
+        try {
+            const res = await fetch(`/api/story-items/${item.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(form),
+            });
+            if (!res.ok) throw new Error('Speichern fehlgeschlagen');
+            // Optional: aktualisierte Daten holen
+            // Für jetzt lokal übernehmen:
+            (item as any).instructionText = form.instructionText;
+            (item as any).talkToAssistantExpectedResult = form.talkToAssistantExpectedResult;
+            (item as any).successText = form.successText;
+            (item as any).helpText = form.helpText;
+            (item as any).errorText = form.errorText;
+            setEditing(false);
+        } catch (e: any) {
+            setError(e.message || 'Fehler');
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    // Custom modal with enter/leave animation (fade + scale)
+    function handleDelete() {
+        if (document.getElementById(`delete-modal-${item.id}`)) return;
+
+        const overlay = document.createElement('div');
+        overlay.id = `delete-modal-${item.id}`;
+        overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 opacity-0 transition-opacity duration-200';
+
+        overlay.innerHTML = `
+            <div class="w-full max-w-sm rounded-lg bg-white shadow-lg border border-gray-200 transform opacity-0 scale-95 transition-all duration-200 ease-out">
+                <div class="px-5 pt-4 pb-3 border-b border-gray-100">
+                    <h2 class="text-sm font-semibold text-gray-800">Item löschen</h2>
+                </div>
+                <div class="px-5 py-4 text-sm text-gray-600 space-y-3">
+                    <p>Soll dieses Story-Item wirklich gelöscht werden?</p>
+                    <div class="rounded bg-gray-50 px-3 py-2 text-[11px] text-gray-500">
+                        ID: ${item.id}<br/>
+                        Order: ${item.orderNumber ?? '-'}
+                    </div>
+                </div>
+                <div class="px-5 py-4 flex items-center justify-end gap-2 border-t border-gray-100">
+                    <button data-cancel class="text-xs rounded bg-gray-100 px-3 h-8 text-gray-600 hover:bg-gray-200 transition">Abbrechen</button>
+                    <button data-confirm class="text-xs rounded bg-red-600 px-3 h-8 text-white hover:bg-red-700 transition">Löschen</button>
+                </div>
+            </div>
+        `;
+
+        const modal = overlay.firstElementChild as HTMLDivElement;
+
+        function animateIn() {
+            requestAnimationFrame(() => {
+                overlay.classList.remove('opacity-0');
+                overlay.classList.add('opacity-100');
+                modal.classList.remove('opacity-0', 'scale-95');
+                modal.classList.add('opacity-100', 'scale-100');
+            });
+        }
+
+        function animateOut(onDone: () => void) {
+            overlay.classList.add('opacity-0');
+            modal.classList.add('opacity-0', 'scale-95');
+            modal.addEventListener(
+                'transitionend',
+                (e) => {
+                    if (e.target === modal) onDone();
+                },
+                { once: true }
+            );
+        }
+
+        const cancel = () => {
+            animateOut(() => overlay.remove());
+        };
+
+        const confirm = async () => {
+            const confirmBtn = overlay.querySelector('[data-confirm]') as HTMLButtonElement | null;
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.innerText = 'Lösche...';
+            }
+            setError(null);
+            setDeleting(true);
+            try {
+                const res = await fetch(`/api/story-items/${item.id}`, { method: 'DELETE' });
+                if (!res.ok) throw new Error('Löschen fehlgeschlagen');
+                (item as any)._deleted = true;
+            } catch (e: any) {
+                setError(e.message || 'Fehler');
+            } finally {
+                setDeleting(false);
+                animateOut(() => overlay.remove());
+            }
+        };
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) cancel();
+        });
+        overlay.querySelector('[data-cancel]')?.addEventListener('click', cancel);
+        overlay.querySelector('[data-confirm]')?.addEventListener('click', confirm);
+
+        document.body.appendChild(overlay);
+        animateIn();
+    }
+
+    if ((item as any)._deleted) {
+        return null;
+    }
+
+    return (
+        <li className="rounded border p-5 bg-white shadow-sm relative">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span className="text-[11px] rounded bg-gray-100 px-2 py-0.5 text-gray-500">Order {item.orderNumber}</span>
+
+                <div className="flex items-center gap-2">
+                    {!editing && (
+                        <button type="button" onClick={() => setEditing(true)} className="text-xs rounded bg-blue-100 px-2 py-1 text-blue-600 hover:bg-blue-200 transition">
+                            Bearbeiten
+                        </button>
+                    )}
+
+                    {editing && (
+                        <>
+                            <button type="button" disabled={!dirty || saving} onClick={handleSave} className={`text-xs rounded px-2 py-1 transition ${dirty ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                                {saving ? 'Speichere...' : 'Speichern'}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => {
+                                    setForm({
+                                        instructionText: item.instructionText || '',
+                                        talkToAssistantExpectedResult: item.talkToAssistantExpectedResult || '',
+                                        successText: item.successText || '',
+                                        helpText: item.helpText || '',
+                                        errorText: item.errorText || '',
+                                    });
+                                    setEditing(false);
+                                }}
+                                className="text-xs rounded bg-gray-100 px-2 py-1 text-gray-600 hover:bg-gray-200 transition"
+                            >
+                                Abbrechen
+                            </button>
+                        </>
+                    )}
+
+                    <button type="button" disabled={deleting || saving} onClick={handleDelete} className="text-xs rounded bg-red-100 px-2 py-1 text-red-600 hover:bg-red-200 transition disabled:opacity-50">
+                        {deleting ? 'Lösche...' : 'Löschen'}
+                    </button>
+
+                    {!editing && hasFeedback && (
+                        <button type="button" onClick={() => setShowFeedback((v) => !v)} className="text-xs rounded bg-gray-100 px-2 py-1 text-gray-600 hover:bg-gray-200 transition" aria-expanded={showFeedback} aria-controls={`feedback-${item.id}`}>
+                            {showFeedback ? 'Feedback verbergen' : 'Feedback anzeigen'}
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {error && <div className="mb-3 text-xs text-red-600">{error}</div>}
+
+            {!editing && (
+                <>
+                    {item.instructionText && (
+                        <div className="mt-2 rounded border border-indigo-200 bg-indigo-50 p-3">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600 mb-1">Instruction</div>
+                            <p className="text-sm text-indigo-900 whitespace-pre-line">{item.instructionText}</p>
+                        </div>
+                    )}
+
+                    {item.talkToAssistantExpectedResult && (
+                        <div className="mt-2 rounded border border-purple-200 bg-purple-50 p-3">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-purple-600 mb-1">Expected Result</div>
+                            <p className="text-sm text-purple-900 whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
+                        </div>
+                    )}
+
+                    {hasFeedback && (
+                        <div id={`feedback-${item.id}`} className={`overflow-hidden transition-[max-height,opacity] duration-300 ease-in-out ${showFeedback ? 'max-h-[500px] opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
+                            <div className="rounded border border-gray-200 bg-gray-50 p-4 space-y-2">
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Feedback</div>
+                                {item.successText && (
+                                    <p className="text-sm">
+                                        <span className="font-medium text-green-600">Success: </span>
+                                        <span className="text-gray-700 whitespace-pre-line">{item.successText}</span>
+                                    </p>
+                                )}
+                                {item.helpText && (
+                                    <p className="text-sm">
+                                        <span className="font-medium text-blue-600">Help: </span>
+                                        <span className="text-gray-700 whitespace-pre-line">{item.helpText}</span>
+                                    </p>
+                                )}
+                                {item.errorText && (
+                                    <p className="text-sm">
+                                        <span className="font-medium text-red-600">Error: </span>
+                                        <span className="text-gray-700 whitespace-pre-line">{item.errorText}</span>
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </>
+            )}
+
+            {editing && (
+                <div className="space-y-4">
+                    <EditableField label="Instruction" value={form.instructionText} onChange={(v) => setForm((f) => ({ ...f, instructionText: v }))} />
+                    <EditableField label="Expected Result" value={form.talkToAssistantExpectedResult} onChange={(v) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: v }))} />
+                    <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
+                    <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
+                    <EditableField label="Error" value={form.errorText} onChange={(v) => setForm((f) => ({ ...f, errorText: v }))} />
+                </div>
+            )}
+
+            {item.createdAt && (
+                <div className="mt-4 text-[10px] text-gray-400">
+                    Created: {new Date(item.createdAt).toLocaleString()}
+                    {dirty && editing && <span className="ml-2 text-yellow-600">Änderungen nicht gespeichert</span>}
+                </div>
+            )}
+        </li>
+    );
+}
+
+function EditableField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+    return (
+        <div>
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 mb-1">{label}</div>
+            <textarea className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[70px] focus:outline-none focus:ring-2 focus:ring-blue-500" value={value} onChange={(e) => onChange(e.target.value)} placeholder={`${label} eingeben...`} />
+        </div>
     );
 }
 
