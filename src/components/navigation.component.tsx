@@ -12,7 +12,8 @@ import Link from 'next/link';
 import ImageLogo from '@/images/guudevr-logo.png';
 import ImageFox from '@/images/fox.png';
 
-const production = process.env.NEXT_PUBLIC_PRODUCTION_SERVER === 'true';
+//const production = process.env.NEXT_PUBLIC_PRODUCTION_SERVER === 'true';
+const production = true;
 
 function classNames(...classes: any) {
     return classes.filter(Boolean).join(' ');
@@ -37,7 +38,7 @@ export default function Navigation({ user }: any) {
 
     return (
         <>
-            {/* <div className={production ? 'hidden' : 'fixed top-0 w-full text-center bg-yellow-500 z-10'}>Development Server</div> */}
+            <div className={production ? 'hidden' : 'fixed top-0 w-full text-center bg-yellow-500 z-10'}>Development Server</div>
             <header className="fixed top-0 w-screen z-10">
                 <Disclosure as="nav" className={`${production ? '' : 'mt-6 '}bg-gray-800`}>
                     {({ open, close }) => (
