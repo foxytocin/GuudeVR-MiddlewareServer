@@ -38,6 +38,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   const data: any = {};
   if (typeof body.title === 'string') data.title = body.title;
   if (typeof body.subtitle === 'string') data.subtitle = body.subtitle;
+  if (typeof body.onboardingRequired === 'boolean') data.onboardingRequired = body.onboardingRequired;
 
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: 'Keine gültigen Felder zum Aktualisieren' }, { status: 400 });
@@ -71,4 +72,3 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
-

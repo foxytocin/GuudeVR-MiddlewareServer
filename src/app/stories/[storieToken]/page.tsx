@@ -16,9 +16,11 @@ export default function StoryPage({ params }: PageProps) {
     const [story, setStory] = useState<StoryWithItems | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [onboardingSaving, setOnboardingSaving] = useState<boolean>(false);
 
     // Zentraler Edit-Status (welches Item wird editiert)
     const [editingItemId, setEditingItemId] = useState<number | null>(null);
+    const [editOnboardingRequired, setEditOnboardingRequired] = useState<boolean>(false);
 
     // States für neues Item
     const emptyItemForm = {
@@ -151,7 +153,36 @@ export default function StoryPage({ params }: PageProps) {
                         <div className="absolute right-0 top-0 opacity-0 group-hover:opacity-100 transition flex gap-2">
                             <button
                                 type="button"
-                                onClick={() => setEditingItemId(-1)}
+                                onClick={async () => {
+                                    if (!story || onboardingSaving) return;
+                                    setOnboardingSaving(true);
+                                    try {
+                                        const res = await fetch(`/api/stories/${story.id}`, {
+                                            method: 'PUT',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ onboardingRequired: !story.onboardingRequired }),
+                                        });
+                                        if (!res.ok) throw new Error('Speichern fehlgeschlagen');
+                                        const updated = await res.json();
+                                        setStory((prev) => (prev ? { ...prev, ...updated } : prev));
+                                    } catch (e: any) {
+                                        alert(e.message || 'Fehler beim Speichern');
+                                    } finally {
+                                        setOnboardingSaving(false);
+                                    }
+                                }}
+                                disabled={creating || (editingItemId !== null && editingItemId !== -1) || onboardingSaving}
+                                className={`text-xs rounded px-2 py-1 transition ${creating || (editingItemId !== null && editingItemId !== -1) || onboardingSaving ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'}`}
+                            >
+                                {onboardingSaving ? 'Wechsle...' : story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setEditingItemId(-1);
+                                    // initialize edit toggle state when entering edit mode
+                                    setEditOnboardingRequired(!!story.onboardingRequired);
+                                }}
                                 disabled={creating || (editingItemId !== null && editingItemId !== -1)}
                                 className={`text-xs rounded px-2 py-1 transition ${creating || (editingItemId !== null && editingItemId !== -1) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
                             >
@@ -258,6 +289,13 @@ export default function StoryPage({ params }: PageProps) {
                             <textarea id="story-title-input" defaultValue={story.title || ''} placeholder="Story Title..." className="w-full text-3xl font-semibold rounded border border-gray-300 p-2 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" />
                             <div className="flex flex-col gap-2 ml-3">
                                 <button
+                                    type="button"
+                                    onClick={() => setEditOnboardingRequired((v) => !v)}
+                                    className={`text-xs rounded px-3 py-1 transition ${editOnboardingRequired ? 'bg-amber-600 text-white hover:bg-amber-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+                                >
+                                    {editOnboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
+                                </button>
+                                <button
                                     id="story-save-btn"
                                     type="button"
                                     onClick={async () => {
@@ -272,6 +310,7 @@ export default function StoryPage({ params }: PageProps) {
                                             const payload: any = {};
                                             if (titleEl) payload.title = titleEl.value;
                                             if (subtitleEl) payload.subtitle = subtitleEl.value;
+                                            payload.onboardingRequired = !!editOnboardingRequired;
                                             const res = await fetch(`/api/stories/${story.id}`, {
                                                 method: 'PUT',
                                                 headers: { 'Content-Type': 'application/json' },

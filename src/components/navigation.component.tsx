@@ -20,7 +20,7 @@ function classNames(...classes: any) {
 
 const navigation = [
     { name: 'Home', href: '/' },
-    { name: 'Admin', href: '/admin' },
+    // { name: 'Admin', href: '/admin' },
     { name: 'Stories', href: '/stories' },
     // { name: 'Grid', href: '/images' },
     // { name: 'Timeline', href: '/timeline' },

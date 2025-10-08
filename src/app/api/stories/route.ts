@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
 
   const title = typeof body?.title === 'string' ? body.title.trim() : '';
   const subtitle = typeof body?.subtitle === 'string' ? body.subtitle.trim() : '';
+  const onboardingRequired = typeof body?.onboardingRequired === 'boolean' ? body.onboardingRequired : false;
   let token = typeof body?.token === 'string' ? body.token.trim().toUpperCase() : '';
 
   if (!title) {
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const created = await MyPrismaClient().story.create({
-      data: { token, title, subtitle },
+      data: { token, title, subtitle, onboardingRequired },
     });
     return NextResponse.json(created, { status: 201 });
   } catch (e: any) {
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
       for (let i = 0; i < 5; i++) {
         try {
           const created = await MyPrismaClient().story.create({
-            data: { token: generateToken(6), title, subtitle },
+            data: { token: generateToken(6), title, subtitle, onboardingRequired },
           });
           return NextResponse.json(created, { status: 201 });
         } catch (e2: any) {

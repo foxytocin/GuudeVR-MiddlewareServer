@@ -91,6 +91,7 @@ model Story {
   token      String      @unique
   title      String
   subtitle   String
+  onboardingRequired Boolean    @default(false)
   storyItems StoryItem[]
 }
 
