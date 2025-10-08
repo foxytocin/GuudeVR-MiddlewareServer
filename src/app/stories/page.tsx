@@ -174,14 +174,14 @@ export default function StoriesPage() {
                                             setToken('');
                                         }, 200);
                                     }}
-                                    className="text-xs rounded bg-gray-100 px-3 py-1 text-gray-700 hover:bg-gray-200 transition"
+                                    className="text-xs rounded bg-gray-100 px-3 py-2 text-gray-700 hover:bg-gray-200 transition"
                                 >
                                     Abbrechen
                                 </button>
                                 <button
                                     disabled={createSaving || !title || !subtitle || !token || token.length !== 6 || tokenAvailable === false || tokenChecking}
                                     onClick={handleCreateStory}
-                                    className="text-xs rounded bg-green-600 px-3 py-1 text-white disabled:opacity-50 hover:bg-green-700 transition"
+                                    className="text-xs rounded bg-green-600 px-3 py-2 text-white disabled:opacity-50 hover:bg-green-700 transition"
                                 >
                                     {createSaving ? 'Speichere...' : 'Speichern'}
                                 </button>
