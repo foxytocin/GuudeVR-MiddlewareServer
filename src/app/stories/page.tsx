@@ -119,7 +119,7 @@ export default function StoriesPage() {
                         <div className="text-sm font-semibold">Neue Story</div>
                         <input type="text" className="w-full rounded border border-gray-300 p-2 text-sm" placeholder="Titel der Story" value={title} onChange={(e) => setTitle(e.target.value)} />
                         <input type="text" className="w-full rounded border border-gray-300 p-2 text-sm" placeholder="Untertitel der Story" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2 gap-3 pt-4">
                             <div>
                                 <div className="block text-xs text-gray-600">Zugangstoken für die Story</div>
                                 <div className="flex items-center gap-2">
@@ -179,7 +179,7 @@ export default function StoriesPage() {
                                         <p className="m-0 text-md text-gray-500">{story.subtitle}</p>
                                         <span className={`text-xs text-center text-gray-500 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                                     </div>
-                                    <span className="border border-gray-200 rounded px-2 py-2 whitespace-nowrap font-mono text-2xl text-gray-700 bg-blue-100 text-center">{story.token}</span>
+                                    <span className="border border-gray-200 rounded px-4 py-2 whitespace-nowrap font-mono text-2xl text-gray-700 bg-blue-100 text-center">{story.token}</span>
                                 </div>
                             </Link>
                         </li>
