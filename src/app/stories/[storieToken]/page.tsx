@@ -143,7 +143,8 @@ export default function StoryPage({ params }: PageProps) {
                 {editingItemId !== -1 && (
                     <>
                         <h1 className="text-3xl font-semibold">{story.title}</h1>
-                        {story.subtitle && <p className="mt-2 text-gray-600">{story.subtitle}</p>}
+                        {story.subtitle && <p className="text-gray-600">{story.subtitle}</p>}
+                        <span className={`text-xs text-center text-gray-500 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                         <div className="mt-3 text-xs text-gray-400">
                             {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
                             {story.updatedAt && <span className="ml-3">Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
@@ -151,31 +152,6 @@ export default function StoryPage({ params }: PageProps) {
 
                         {/* Hover actions: appear when header is hovered */}
                         <div className="absolute right-0 top-0 opacity-0 group-hover:opacity-100 transition flex gap-2">
-                            <button
-                                type="button"
-                                onClick={async () => {
-                                    if (!story || onboardingSaving) return;
-                                    setOnboardingSaving(true);
-                                    try {
-                                        const res = await fetch(`/api/stories/${story.id}`, {
-                                            method: 'PUT',
-                                            headers: { 'Content-Type': 'application/json' },
-                                            body: JSON.stringify({ onboardingRequired: !story.onboardingRequired }),
-                                        });
-                                        if (!res.ok) throw new Error('Speichern fehlgeschlagen');
-                                        const updated = await res.json();
-                                        setStory((prev) => (prev ? { ...prev, ...updated } : prev));
-                                    } catch (e: any) {
-                                        alert(e.message || 'Fehler beim Speichern');
-                                    } finally {
-                                        setOnboardingSaving(false);
-                                    }
-                                }}
-                                disabled={creating || (editingItemId !== null && editingItemId !== -1) || onboardingSaving}
-                                className={`text-xs rounded px-2 py-1 transition ${creating || (editingItemId !== null && editingItemId !== -1) || onboardingSaving ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'}`}
-                            >
-                                {onboardingSaving ? 'Wechsle...' : story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
-                            </button>
                             <button
                                 type="button"
                                 onClick={() => {
