@@ -16,7 +16,6 @@ export default function StoryPage({ params }: PageProps) {
     const [story, setStory] = useState<StoryWithItems | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [onboardingSaving, setOnboardingSaving] = useState<boolean>(false);
 
     // Zentraler Edit-Status (welches Item wird editiert)
     const [editingItemId, setEditingItemId] = useState<number | null>(null);
@@ -621,7 +620,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                     {item.instructionText ? (
                         <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-3">
                             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-1">Instruction</div>
-                            <p className="text-sm whitespace-pre-line">{item.instructionText}</p>
+                            <p className="text-sm text-black whitespace-pre-line">{item.instructionText}</p>
                         </div>
                     ) : (
                         <div className="mt-2 rounded border border-slate-100 bg-slate-50 p-3 text-sm text-slate-400">Keine Instruction angegeben.</div>
@@ -630,7 +629,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                     {item.talkToAssistantExpectedResult ? (
                         <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-3">
                             <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-700 mb-1">Expected Result</div>
-                            <p className="text-sm whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
+                            <p className="text-sm text-black whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
                         </div>
                     ) : (
                         <div className="mt-2 rounded border border-amber-100 bg-amber-50 p-3 text-sm text-amber-500">Kein Expected Result angegeben.</div>
@@ -643,19 +642,19 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                                 {item.successText && (
                                     <p className="text-sm">
                                         <span className="font-medium text-green-600">Success: </span>
-                                        <span className="whitespace-pre-line">{item.successText}</span>
+                                        <span className="text-black whitespace-pre-line">{item.successText}</span>
                                     </p>
                                 )}
                                 {item.helpText && (
                                     <p className="text-sm">
                                         <span className="font-medium text-emerald-600">Help: </span>
-                                        <span className="whitespace-pre-line">{item.helpText}</span>
+                                        <span className="text-black whitespace-pre-line">{item.helpText}</span>
                                     </p>
                                 )}
                                 {item.errorText && (
                                     <p className="text-sm">
                                         <span className="font-medium text-red-600">Error: </span>
-                                        <span className="whitespace-pre-line">{item.errorText}</span>
+                                        <span className="text-black whitespace-pre-line">{item.errorText}</span>
                                     </p>
                                 )}
                             </div>
