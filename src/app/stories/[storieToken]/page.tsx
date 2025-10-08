@@ -33,6 +33,8 @@ export default function StoryPage({ params }: PageProps) {
     const [newItemForm, setNewItemForm] = useState(emptyItemForm);
     const [createSaving, setCreateSaving] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
+    const [kiLoading, setKiLoading] = useState(false);
+    const [kiError, setKiError] = useState<string | null>(null);
 
     // Falls ein Edit beginnt, Erstellvorgang abbrechen
     useEffect(() => {
@@ -102,6 +104,54 @@ export default function StoryPage({ params }: PageProps) {
             setCreateError(e.message || 'Fehler');
         } finally {
             setCreateSaving(false);
+        }
+    }
+
+    async function handleGenerateByAI() {
+        if (!story || kiLoading) return;
+        setKiError(null);
+        setKiLoading(true);
+        try {
+            const payload = {
+                story: {
+                    title: story.title,
+                    subtitle: story.subtitle,
+                    onboardingRequired: story.onboardingRequired,
+                    items: (story.storyItems || []).map((it) => ({
+                        orderNumber: it.orderNumber,
+                        instructionText: it.instructionText,
+                        successText: it.successText,
+                        errorText: it.errorText,
+                        helpText: it.helpText,
+                        talkToAssistantExpectedResult: it.talkToAssistantExpectedResult,
+                    })),
+                },
+            };
+
+            const res = await fetch('/api/story-items/suggest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err?.error || 'KI-Vorschlag fehlgeschlagen');
+            }
+            const data = await res.json();
+            const sug = data?.suggestion;
+            if (!sug) throw new Error('Kein Vorschlag erhalten');
+
+            setNewItemForm({
+                instructionText: String(sug.instructionText || ''),
+                talkToAssistantExpectedResult: String(sug.talkToAssistantExpectedResult || ''),
+                successText: String(sug.successText || ''),
+                helpText: String(sug.helpText || ''),
+                errorText: String(sug.errorText || ''),
+            });
+        } catch (e: any) {
+            setKiError(e.message || 'Fehler bei der KI-Erstellung');
+        } finally {
+            setKiLoading(false);
         }
     }
 
@@ -356,6 +406,14 @@ export default function StoryPage({ params }: PageProps) {
                                 <div className="flex gap-2">
                                     <button
                                         type="button"
+                                        disabled={createSaving || kiLoading}
+                                        onClick={handleGenerateByAI}
+                                        className={`text-xs rounded px-3 py-1 transition ${createSaving || kiLoading ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                                    >
+                                        {kiLoading ? 'KI erstellt…' : 'KI-Vorschlag'}
+                                    </button>
+                                    <button
+                                        type="button"
                                         disabled={createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === ''}
                                         onClick={handleCreateNewItem}
                                         className={`text-xs rounded px-3 py-1 transition ${
@@ -380,6 +438,7 @@ export default function StoryPage({ params }: PageProps) {
                             </div>
 
                             {createError && <div className="mb-3 text-xs text-red-600">{createError}</div>}
+                            {kiError && <div className="mb-3 text-xs text-red-600">{kiError}</div>}
 
                             {(newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '') && <div className="mb-3 text-xs text-red-600">Instruction und Expected Result sind Pflichtfelder.</div>}
 
