@@ -185,9 +185,9 @@ export default function StoryPage({ params }: PageProps) {
     return (
         <main className="mx-auto max-w-6xl p-6 space-y-8 relative">
             {/* Overlay bei aktivem Edit: blockiert Interaktion mit der Seite */}
-            {editingItemId && <div className="fixed inset-0 z-40 bg-black/40 transition-opacity" />}
+            {editingItemId && <div className="fixed top-[50px] inset-0 z-40 bg-black/40 transition-opacity" />}
 
-            <header className="group relative">
+            <div className="group sticky top-[60px] z-30 py-4 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/75">
                 {/* Display mode */}
                 {editingItemId !== -1 && (
                     <>
@@ -200,13 +200,122 @@ export default function StoryPage({ params }: PageProps) {
                         </div>
 
                         {/* Hover actions: appear when header is hovered */}
-                        <div className="absolute right-0 top-0 opacity-0 group-hover:opacity-100 transition flex gap-2">
+                        <div className="absolute right-0 top-6 opacity-0 group-hover:opacity-100 transition flex gap-2">
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setEditingItemId(-1);
-                                    // initialize edit toggle state when entering edit mode
-                                    setEditOnboardingRequired(!!story.onboardingRequired);
+                                    if (document.getElementById('edit-modal-story')) return;
+                                    const overlay = document.createElement('div');
+                                    overlay.id = 'edit-modal-story';
+                                    overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 opacity-0 transition-opacity duration-200';
+
+                                    const titleVal = String(story.title || '');
+                                    const subtitleVal = String(story.subtitle || '');
+                                    const onboarding = !!story.onboardingRequired;
+
+                                    overlay.innerHTML = `
+                                        <div class="w-full max-w-2xl rounded-lg bg-white shadow-lg border border-gray-200 transform opacity-0 scale-95 transition-all duration-200 ease-out">
+                                            <div class="px-5 pt-4 pb-3 border-b border-gray-100">
+                                                <h2 class="text-sm font-semibold text-gray-800">Story bearbeiten</h2>
+                                            </div>
+                                            <div class="px-5 py-4 text-sm text-gray-700 space-y-4">
+                                                <div>
+                                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-gray-600 mb-1">Titel</div>
+                                                    <textarea id="edit-story-title" class="w-full rounded border border-gray-300 p-2 text-sm resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200">${titleVal.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
+                                                </div>
+                                                <div>
+                                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-gray-600 mb-1">Untertitel</div>
+                                                    <textarea id="edit-story-subtitle" class="w-full rounded border border-gray-300 p-2 text-sm resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200">${subtitleVal.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
+                                                </div>
+                                                <div class="flex items-center gap-2">
+                                                    <button id="edit-onboarding-toggle" class="text-xs rounded px-3 py-1 ${onboarding ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'} transition">
+                                                        ${onboarding ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
+                                                    </button>
+                                                    <span class="text-[11px] text-gray-500">Onboarding-Einstellung umschalten</span>
+                                                </div>
+                                            </div>
+                                            <div class="px-5 py-4 flex items-center justify-end gap-2 border-t border-gray-100">
+                                                <button data-cancel class="text-xs rounded bg-gray-100 px-3 h-8 text-gray-600 hover:bg-gray-200 transition">Abbrechen</button>
+                                                <button data-confirm class="text-xs rounded bg-green-600 px-3 h-8 text-white hover:bg-green-700 transition">Speichern</button>
+                                            </div>
+                                        </div>
+                                    `;
+
+                                    const modal = overlay.firstElementChild as HTMLDivElement;
+                                    let onboardingActive = onboarding;
+
+                                    function animateIn() {
+                                        requestAnimationFrame(() => {
+                                            overlay.classList.remove('opacity-0');
+                                            overlay.classList.add('opacity-100');
+                                            modal.classList.remove('opacity-0', 'scale-95');
+                                            modal.classList.add('opacity-100', 'scale-100');
+                                        });
+                                    }
+
+                                    function animateOut(onDone: () => void) {
+                                        overlay.classList.add('opacity-0');
+                                        modal.classList.add('opacity-0', 'scale-95');
+                                        modal.addEventListener(
+                                            'transitionend',
+                                            (e) => {
+                                                if (e.target === modal) onDone();
+                                            },
+                                            { once: true }
+                                        );
+                                    }
+
+                                    const toggleBtn = overlay.querySelector('#edit-onboarding-toggle') as HTMLButtonElement | null;
+                                    if (toggleBtn) {
+                                        toggleBtn.addEventListener('click', () => {
+                                            onboardingActive = !onboardingActive;
+                                            toggleBtn.className = `text-xs rounded px-3 py-1 transition ${onboardingActive ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'}`;
+                                            toggleBtn.textContent = onboardingActive ? 'Onboarding Pflicht' : 'Ohne Onboarding';
+                                        });
+                                    }
+
+                                    const cancel = () => animateOut(() => overlay.remove());
+
+                                    const confirm = async () => {
+                                        const confirmBtn = overlay.querySelector('[data-confirm]') as HTMLButtonElement | null;
+                                        if (confirmBtn) {
+                                            confirmBtn.disabled = true;
+                                            confirmBtn.textContent = 'Speichere...';
+                                        }
+                                        try {
+                                            const titleEl = overlay.querySelector('#edit-story-title') as HTMLTextAreaElement | null;
+                                            const subtitleEl = overlay.querySelector('#edit-story-subtitle') as HTMLTextAreaElement | null;
+                                            const payload: any = {
+                                                onboardingRequired: !!onboardingActive,
+                                            };
+                                            if (titleEl) payload.title = titleEl.value;
+                                            if (subtitleEl) payload.subtitle = subtitleEl.value;
+                                            const res = await fetch(`/api/stories/${story.id}`, {
+                                                method: 'PUT',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify(payload),
+                                            });
+                                            if (!res.ok) throw new Error('Speichern fehlgeschlagen');
+                                            const updated = await res.json();
+                                            setStory((prev) => (prev ? { ...prev, ...updated } : prev));
+                                            animateOut(() => overlay.remove());
+                                        } catch (e: any) {
+                                            alert(e.message || 'Fehler beim Speichern');
+                                            if (confirmBtn) {
+                                                confirmBtn.disabled = false;
+                                                confirmBtn.textContent = 'Speichern';
+                                            }
+                                        }
+                                    };
+
+                                    overlay.addEventListener('click', (e) => {
+                                        if (e.target === overlay) cancel();
+                                    });
+                                    overlay.querySelector('[data-cancel]')?.addEventListener('click', cancel);
+                                    overlay.querySelector('[data-confirm]')?.addEventListener('click', confirm);
+
+                                    document.body.appendChild(overlay);
+                                    animateIn();
                                 }}
                                 disabled={creating || (editingItemId !== null && editingItemId !== -1)}
                                 className={`text-xs rounded px-2 py-1 transition ${creating || (editingItemId !== null && editingItemId !== -1) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
@@ -378,7 +487,7 @@ export default function StoryPage({ params }: PageProps) {
                         </div>
                     </div>
                 )}
-            </header>
+            </div>
 
             <section>
                 <h2 className="text-xl font-medium mb-4">Items</h2>
@@ -404,12 +513,7 @@ export default function StoryPage({ params }: PageProps) {
                             <div className="mb-3 flex items-center justify-between">
                                 <span className="text-[11px] rounded bg-blue-100 px-2 py-0.5 text-blue-600">Neues Item</span>
                                 <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        disabled={createSaving || kiLoading}
-                                        onClick={handleGenerateByAI}
-                                        className={`text-xs rounded px-3 py-1 transition ${createSaving || kiLoading ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
-                                    >
+                                    <button type="button" disabled={createSaving || kiLoading} onClick={handleGenerateByAI} className={`text-xs rounded px-3 py-1 transition ${createSaving || kiLoading ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
                                         {kiLoading ? 'KI erstellt…' : 'KI-Vorschlag'}
                                     </button>
                                     <button
@@ -462,6 +566,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [modalIn, setModalIn] = useState(false);
 
     const editing = editingItemId === item.id;
     const anotherEditing = editingItemId !== null && !editing;
@@ -484,6 +589,10 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                 helpText: item.helpText || '',
                 errorText: item.errorText || '',
             });
+            setModalIn(false);
+        } else {
+            // trigger animate-in auf Mount
+            requestAnimationFrame(() => setModalIn(true));
         }
     }, [editing, item.id, item.instructionText, item.talkToAssistantExpectedResult, item.successText, item.helpText, item.errorText]);
 
@@ -513,7 +622,9 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
             (item as any).successText = form.successText;
             (item as any).helpText = form.helpText;
             (item as any).errorText = form.errorText;
-            setEditingItemId(null);
+            // animate out, dann schließen
+            setModalIn(false);
+            window.setTimeout(() => setEditingItemId(null), 200);
         } catch (e: any) {
             setError(e.message || 'Fehler');
         } finally {
@@ -612,7 +723,16 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
     const baseClasses = 'rounded border p-2 bg-white shadow-sm relative';
 
     return (
-        <li className={`${baseClasses} ${liEditingClasses}`}>
+        <li
+            className={`${baseClasses} ${liEditingClasses} ${!editing && hasFeedback ? 'cursor-pointer' : ''}`}
+            aria-expanded={showFeedback}
+            onClick={(e) => {
+                if (editing || anotherEditing) return;
+                const target = e.target as HTMLElement;
+                if (target.closest('button, a, input, textarea, select, label, [role="button"]')) return;
+                if (hasFeedback) setShowFeedback((v) => !v);
+            }}
+        >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span className="text-[11px] rounded bg-gray-100 px-2 py-0.5 text-gray-500">Order {item.orderNumber}</span>
 
@@ -653,22 +773,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                         </>
                     )}
 
-                    <button type="button" disabled={deleting || saving} onClick={handleDelete} className="text-xs rounded bg-red-100 px-2 py-1 text-red-600 hover:bg-red-200 transition disabled:opacity-50">
-                        {deleting ? 'Lösche...' : 'Löschen'}
-                    </button>
-
-                    {!editing && hasFeedback && (
-                        <button
-                            type="button"
-                            disabled={anotherEditing}
-                            onClick={() => setShowFeedback((v) => !v)}
-                            className={`text-xs rounded px-2 py-1 transition ${anotherEditing ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                            aria-expanded={showFeedback}
-                            aria-controls={`feedback-${item.id}`}
-                        >
-                            {showFeedback ? 'Feedback verbergen' : 'Feedback anzeigen'}
-                        </button>
-                    )}
+                    {/* Feedback-Toggle-Button entfernt – Toggle erfolgt per Klick auf das Item */}
                 </div>
             </div>
 
@@ -724,15 +829,28 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
 
             {/* Modal editing: zentriertes Pop-up, blockiert Interaktion durch das globale Overlay oben */}
             {editing && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                    {/* Klick auf diese Fläche kann optional das Edit abbrechen, hier nicht automatisch um versehentliche Schließungen zu vermeiden */}
-                    <div className="pointer-events-none absolute inset-0" />
-                    <div className="relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-2xl pointer-events-auto">
+                <div
+                    className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 ${modalIn ? 'opacity-100 bg-black/40' : 'opacity-0 bg-black/0'}`}
+                    onClick={() => {
+                        // overlay click -> animate out und schließen
+                        setModalIn(false);
+                        window.setTimeout(() => setEditingItemId(null), 200);
+                    }}
+                >
+                    <div className={`relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-2xl transform transition-all duration-200 ease-out ${modalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`} onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-start justify-between mb-4">
                             <h3 className="text-lg font-semibold">Item bearbeiten</h3>
                             <div className="flex gap-2">
-                                <button type="button" disabled={!dirty || saving || requiredMissing} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty && !requiredMissing ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
-                                    {saving ? 'Speichere...' : 'Speichern'}
+                                <button
+                                    type="button"
+                                    disabled={deleting || saving}
+                                    onClick={() => {
+                                        // Optional: Modal offen lassen; Bestätigungsdialog erscheint darüber.
+                                        handleDelete();
+                                    }}
+                                    className="text-xs rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700 transition disabled:opacity-50"
+                                >
+                                    {deleting ? 'Lösche...' : 'Löschen'}
                                 </button>
                                 <button
                                     type="button"
@@ -745,11 +863,15 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                                             helpText: item.helpText || '',
                                             errorText: item.errorText || '',
                                         });
-                                        setEditingItemId(null);
+                                        setModalIn(false);
+                                        window.setTimeout(() => setEditingItemId(null), 200);
                                     }}
                                     className="text-xs rounded bg-gray-100 px-3 py-1 text-gray-600 hover:bg-gray-200 transition"
                                 >
                                     Abbrechen
+                                </button>
+                                <button type="button" disabled={!dirty || saving || requiredMissing} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty && !requiredMissing ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                                    {saving ? 'Speichere...' : 'Speichern'}
                                 </button>
                             </div>
                         </div>

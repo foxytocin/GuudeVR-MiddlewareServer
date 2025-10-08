@@ -39,7 +39,7 @@ export default function Navigation({ user }: any) {
     return (
         <>
             <div className={production ? 'hidden' : 'fixed top-0 w-full text-center bg-yellow-500 z-10'}>Development Server</div>
-            <header className="fixed top-0 w-screen z-10">
+            <header className="fixed top-0 w-screen z-50">
                 <Disclosure as="nav" className={`${production ? '' : 'mt-6 '}bg-gray-800`}>
                     {({ open, close }) => (
                         <>
