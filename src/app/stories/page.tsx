@@ -106,7 +106,7 @@ export default function StoriesPage() {
     }
 
     return (
-        <div className="max-w-4xl mx-auto p-4">
+        <div className="max-w-6xl mx-auto p-4">
             <h1>Stories</h1>
             <p>Welcome to the Stories page!</p>
             <div className="mb-6 p-4 border border-gray-200 rounded-lg bg-white">
@@ -176,14 +176,10 @@ export default function StoriesPage() {
                                 <div className="flex items-center justify-between gap-3">
                                     <div className="text-left">
                                         <h2 className="m-0 text-lg font-bold">{story.title}</h2>
-                                        <p className="m-0 text-[0.95rem] text-gray-500">{story.subtitle}</p>
+                                        <p className="m-0 text-md text-gray-500">{story.subtitle}</p>
+                                        <span className={`text-xs text-center text-gray-500 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-2 items-center min-w-[260px]">
-                                        <div className="border border-gray-200 px-3 py-2 whitespace-nowrap font-mono text-sm text-gray-700 bg-blue-100 text-center">{story.token}</div>
-                                        <span className={`text-[10px] rounded px-2 py-2 text-center ${story.onboardingRequired ? 'bg-orange-100 text-orange-700 border border-orange-200' : 'bg-gray-100 text-gray-600 border border-gray-200'}`}>
-                                            {story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
-                                        </span>
-                                    </div>
+                                    <span className="border border-gray-200 rounded px-2 py-2 whitespace-nowrap font-mono text-2xl text-gray-700 bg-blue-100 text-center">{story.token}</span>
                                 </div>
                             </Link>
                         </li>

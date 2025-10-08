@@ -134,7 +134,7 @@ export default function StoryPage({ params }: PageProps) {
     }
 
     return (
-        <main className="mx-auto max-w-4xl p-6 space-y-8 relative">
+        <main className="mx-auto max-w-6xl p-6 space-y-8 relative">
             {/* Overlay bei aktivem Edit: blockiert Interaktion mit der Seite */}
             {editingItemId && <div className="fixed inset-0 z-40 bg-black/40 transition-opacity" />}
 
@@ -288,11 +288,7 @@ export default function StoryPage({ params }: PageProps) {
                         <div className="flex items-start justify-between gap-4">
                             <textarea id="story-title-input" defaultValue={story.title || ''} placeholder="Story Title..." className="w-full text-3xl font-semibold rounded border border-gray-300 p-2 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" />
                             <div className="flex flex-col gap-2 ml-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setEditOnboardingRequired((v) => !v)}
-                                    className={`text-xs rounded px-3 py-1 transition ${editOnboardingRequired ? 'bg-amber-600 text-white hover:bg-amber-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
-                                >
+                                <button type="button" onClick={() => setEditOnboardingRequired((v) => !v)} className={`text-xs rounded px-3 py-1 transition ${editOnboardingRequired ? 'bg-amber-600 text-white hover:bg-amber-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}>
                                     {editOnboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
                                 </button>
                                 <button
