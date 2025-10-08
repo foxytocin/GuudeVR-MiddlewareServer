@@ -114,61 +114,9 @@ export default function StoriesPage() {
             <h1>Stories</h1>
             <p>Welcome to the Stories page!</p>
             <div className="mb-6 p-4 border border-gray-200 rounded-lg bg-white">
-                {!creating ? (
-                    <button className="text-sm rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 transition" onClick={() => setCreating(true)}>
-                        Neue Story anlegen
-                    </button>
-                ) : (
-                    <div className="space-y-2 hidden" aria-hidden="true">
-                        <div className="text-sm font-semibold">Neue Story</div>
-                        <input type="text" className="w-full rounded border border-gray-300 p-2 text-sm" placeholder="Titel der Story" value={title} onChange={(e) => setTitle(e.target.value)} />
-                        <input type="text" className="w-full rounded border border-gray-300 p-2 text-sm" placeholder="Untertitel der Story" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
-                        <div className="grid grid-cols-2 gap-3 pt-4">
-                            <div>
-                                <div className="block text-xs text-gray-600">Zugangstoken für die Story</div>
-                                <div className="flex items-center gap-2">
-                                    <input type="text" className="flex-1 rounded border border-gray-300 p-2 text-sm tracking-wider uppercase" placeholder="TOKEN" value={token} maxLength={6} onChange={(e) => setToken(e.target.value.toUpperCase())} />
-                                    <button type="button" className="text-xs rounded bg-gray-100 px-4 py-3 text-gray-700 hover:bg-gray-200 transition" onClick={() => setToken(generateToken(6))}>
-                                        Neu generieren
-                                    </button>
-                                </div>
-                            </div>
-                            <div>
-                                <div className="block text-xs text-gray-600">Onboardings zwingend erforderlich</div>
-                                <div className="flex items-center justify-between border border-gray-200 rounded bg-gray-50">
-                                    <button type="button" onClick={() => setOnboardingRequired((v) => !v)} className={`text-xs rounded px-3 py-3 transition ${onboardingRequired ? 'bg-orange-600 text-white hover:bg-orange-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}>
-                                        {onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="mt-1 text-xs">
-                            {tokenChecking && <span className="text-gray-500">Prüfe Verfügbarkeit...</span>}
-                            {!tokenChecking && token && token.length === 6 && tokenAvailable === true && <span className="text-green-600">Token ist verfügbar</span>}
-                            {!tokenChecking && token && token.length !== 6 && <span className="text-red-600">Token muss genau 6 Zeichen haben</span>}
-                            {!tokenChecking && token && token.length === 6 && tokenAvailable === false && <span className="text-red-600">Token nicht verfügbar</span>}
-                        </div>
-                        {createError && <div className="text-xs text-red-600">{createError}</div>}
-                        <div className="flex items-center gap-2">
-                            <button disabled={createSaving || !title || !subtitle || !token || token.length !== 6 || tokenAvailable === false || tokenChecking} onClick={handleCreateStory} className="text-xs rounded bg-green-600 px-3 py-1 text-white disabled:opacity-50 hover:bg-green-700 transition">
-                                {createSaving ? 'Speichere...' : 'Speichern'}
-                            </button>
-                            <button
-                                disabled={createSaving}
-                                onClick={() => {
-                                    setCreating(false);
-                                    setCreateError(null);
-                                    setTitle('');
-                                    setSubtitle('');
-                                    setToken('');
-                                }}
-                                className="text-xs rounded bg-gray-100 px-3 py-1 text-gray-700 hover:bg-gray-200 transition"
-                            >
-                                Abbrechen
-                            </button>
-                        </div>
-                    </div>
-                )}
+                <button className="text-sm rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 transition" onClick={() => setCreating(true)}>
+                    Neue Story anlegen
+                </button>
             </div>
             {creating && (
                 <div
@@ -178,28 +126,29 @@ export default function StoriesPage() {
                         window.setTimeout(() => setCreating(false), 200);
                     }}
                 >
-                    <div
-                        className={`relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-2xl transform transition-all duration-200 ease-out ${createModalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}
-                        onClick={(e) => e.stopPropagation()}
-                    >
+                    <div className={`relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-2xl transform transition-all duration-200 ease-out ${createModalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`} onClick={(e) => e.stopPropagation()}>
                         <div className="text-sm font-semibold mb-3">Neue Story</div>
                         <div className="space-y-2">
-                            <input type="text" className="w-full rounded border border-gray-300 p-2 text-sm" placeholder="Titel der Story" value={title} onChange={(e) => setTitle(e.target.value)} />
-                            <input type="text" className="w-full rounded border border-gray-300 p-2 text-sm" placeholder="Untertitel der Story" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
+                            <input type="text" className="w-full rounded border border-gray-300 text-sm h-12 px-3" placeholder="Titel der Story" value={title} onChange={(e) => setTitle(e.target.value)} />
+                            <input type="text" className="w-full rounded border border-gray-300 text-sm h-12 px-3" placeholder="Untertitel der Story" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
                             <div className="grid grid-cols-2 gap-3 pt-4">
                                 <div>
                                     <div className="block text-xs text-gray-600">Zugangstoken für die Story</div>
                                     <div className="flex items-center gap-2">
-                                        <input type="text" className="flex-1 rounded border border-gray-300 p-2 text-sm tracking-wider uppercase" placeholder="TOKEN" value={token} maxLength={6} onChange={(e) => setToken(e.target.value.toUpperCase())} />
-                                        <button type="button" className="text-xs rounded bg-gray-100 px-4 py-3 text-gray-700 hover:bg-gray-200 transition" onClick={() => setToken(generateToken(6))}>
+                                        <input type="text" className="flex-1 rounded border border-gray-300 text-sm tracking-wider uppercase h-12 px-3" placeholder="TOKEN" value={token} maxLength={6} onChange={(e) => setToken(e.target.value.toUpperCase())} />
+                                        <button type="button" className="inline-flex items-center justify-center text-xs rounded bg-gray-100 h-12 px-4 text-gray-700 hover:bg-gray-200 transition" onClick={() => setToken(generateToken(6))}>
                                             Neu generieren
                                         </button>
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="block text-xs text-gray-600">Onboardings zwingend erforderlich</div>
-                                    <div className="flex items-center justify-between border border-gray-200 rounded bg-gray-50">
-                                        <button type="button" onClick={() => setOnboardingRequired((v) => !v)} className={`text-xs rounded px-3 py-3 transition ${onboardingRequired ? 'bg-orange-600 text-white hover:bg-orange-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}>
+                                    <div className="block text-xs text-gray-600">Onboarding erforderlich?</div>
+                                    <div className="flex items-center h-12">
+                                        <button
+                                            type="button"
+                                            onClick={() => setOnboardingRequired((v) => !v)}
+                                            className={`inline-flex items-center justify-center text-xs rounded h-12 px-4 transition ${onboardingRequired ? 'bg-orange-600 text-white hover:bg-orange-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+                                        >
                                             {onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
                                         </button>
                                     </div>
