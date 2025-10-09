@@ -1,9 +1,13 @@
-'use server';
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const runtime = 'nodejs';
 
 import { NextResponse, NextRequest } from 'next/server';
+import { unstable_noStore as noStore } from 'next/cache';
 import { getStoryByToken } from '@/actions/prisma-lesson-handler';
 
 export async function GET(request: NextRequest, { params }: { params: { token: string } }) {
+    noStore();
     const token = params.token;
 
     try {

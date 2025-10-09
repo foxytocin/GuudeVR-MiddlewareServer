@@ -1,9 +1,13 @@
-'use server';
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
+import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+  noStore();
   const idNum = Number(params.id);
   if (!Number.isFinite(idNum)) {
     return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });

@@ -1,7 +1,13 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const runtime = 'nodejs';
+
 import { NextRequest, NextResponse } from 'next/server';
+import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+    noStore();
     const idNum = Number(params.id);
     if (!Number.isFinite(idNum)) {
         return new NextResponse('Bad Request', { status: 400 });
@@ -34,6 +40,6 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const blob = new Blob([copy.buffer], { type: mime });
     return new Response(blob, {
         status: 200,
-        headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable' },
+        headers: { 'Content-Type': mime, 'Cache-Control': 'no-store' },
     });
 }
