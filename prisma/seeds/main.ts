@@ -8,6 +8,9 @@ async function main() {
     const start = new Date();
     console.log('Seeding database...');
 
+    // Optional: full wipe before seeding to start from a clean slate
+    await clearDatabase();
+
     const admin = await prisma.user.upsert({
         where: { email: 'admin@guudevr.de' },
         update: {},
@@ -36,3 +39,27 @@ main()
         await prisma.$disconnect();
         process.exit(1);
     });
+
+/**
+ * Deletes all application data in a safe order to satisfy FK constraints.
+ * Intended for development seeding only.
+ */
+async function clearDatabase() {
+    console.log('Clearing database before seed...');
+    try {
+        // Delete children before parents to respect relations
+        const delStoryItems = await prisma.storyItem.deleteMany({});
+        const delStories = await prisma.story.deleteMany({});
+        const delImages = await prisma.image.deleteMany({});
+        const delLessons = await prisma.lesson.deleteMany({});
+        const delAccess = await prisma.access.deleteMany({});
+        const delUsers = await prisma.user.deleteMany({});
+
+        console.log(
+            `Deleted: storyItems=${delStoryItems.count}, stories=${delStories.count}, images=${delImages.count}, lessons=${delLessons.count}, access=${delAccess.count}, users=${delUsers.count}`
+        );
+    } catch (err) {
+        console.warn('Database clear encountered an issue:', err);
+        throw err;
+    }
+}
