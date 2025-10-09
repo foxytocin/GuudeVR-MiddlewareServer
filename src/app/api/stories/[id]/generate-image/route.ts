@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 import { generateOpenAIImageBase64 } from '@/actions/openai-images';
+import { compressBase64 } from '@/utils/image-compress';
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
     const idNum = Number(params.id);
@@ -53,8 +54,17 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         const base64 = await generateOpenAIImageBase64(textAnswer, { size, quality, style, model: modelParam });
         if (!base64) return NextResponse.json({ error: 'Bildgenerierung fehlgeschlagen' }, { status: 500 });
 
-        const mime = 'image/png';
-        const bytes = Buffer.from(base64, 'base64');
+        // Output format/quality can be configured via query or env
+        const fmtParam = (qp.get('fmt') || process.env.STORY_IMAGE_FMT || 'webp').toLowerCase();
+        const outQuality = Number(qp.get('q') || process.env.STORY_IMAGE_QUALITY || '70');
+        const maxEdge = Number(qp.get('max') || process.env.STORY_IMAGE_MAX || '1024');
+        const target = fmtParam === 'jpeg' || fmtParam === 'jpg' ? 'jpeg' : fmtParam === 'png' ? 'png' : 'webp';
+        const { bytes, mime } = await compressBase64(base64, {
+            target,
+            quality: Number.isFinite(outQuality) ? outQuality : 70,
+            maxWidth: Number.isFinite(maxEdge) ? maxEdge : 1024,
+            maxHeight: Number.isFinite(maxEdge) ? maxEdge : 1024,
+        });
 
         const updated = await MyPrismaClient().story.update({
             where: { id: idNum },
