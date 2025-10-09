@@ -197,17 +197,18 @@ export default function StoriesPage() {
                     {stories.map((story: Story) => (
                         <li
                             key={story.id}
-                            className="relative border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow"
+                            className="relative border-[1px] border-gray-400 rounded-lg overflow-hidden hover:shadow-md transition brightness-110 hover:brightness-100"
                             style={{ backgroundImage: `url(/api/stories/${story.id}/image)`, backgroundSize: 'cover', backgroundPosition: 'center' }}
                         >
                             <Link href={`/stories/${story.token}`} className="block no-underline hover:no-underline" style={{ textDecoration: 'none' }}>
-                                <div className="px-4 py-3 bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 flex items-center justify-between gap-3">
+                                <div className="absolute inset-0 w-full h-full bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 z-0" />
+                                <div className="relative px-4 py-3 flex items-center justify-between gap-3 z-10">
                                     <div className="text-left">
-                                        <h2 className="m-0 text-lg font-bold">{story.title}</h2>
+                                        <h2 className="m-0 text-lg text-blue-950 font-bold">{story.title}</h2>
                                         <p className="m-0 text-md text-slate-700">{story.subtitle}</p>
                                         <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                                     </div>
-                                    <span className="border border-gray-200 rounded px-4 py-2 whitespace-nowrap font-mono text-2xl text-gray-700 bg-blue-100 text-center">{story.token}</span>
+                                    <span className="border-[1px] border-gray-400 rounded px-4 py-2 whitespace-nowrap font-mono text-2xl text-gray-700 bg-blue-100 text-center">{story.token}</span>
                                 </div>
                             </Link>
                         </li>
