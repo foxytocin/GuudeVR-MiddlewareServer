@@ -39,6 +39,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   if (typeof body.title === 'string') data.title = body.title;
   if (typeof body.subtitle === 'string') data.subtitle = body.subtitle;
   if (typeof body.onboardingRequired === 'boolean') data.onboardingRequired = body.onboardingRequired;
+  if (typeof body.description === 'string') data.description = body.description;
 
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: 'Keine gültigen Felder zum Aktualisieren' }, { status: 400 });

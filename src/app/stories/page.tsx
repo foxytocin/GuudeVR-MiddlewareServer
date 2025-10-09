@@ -195,9 +195,13 @@ export default function StoriesPage() {
             ) : (
                 <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(500px, 1fr))', gap: '0.5rem', listStyle: 'none', padding: 0, margin: 0 }}>
                     {stories.map((story: Story) => (
-                        <li key={story.id} className="border border-gray-200 rounded-lg px-4 py-3 bg-white flex items-center justify-between gap-3 hover:shadow-md transition-shadow">
-                            <Link href={`/stories/${story.token}`} className="flex-1 text-current no-underline hover:no-underline" style={{ textDecoration: 'none' }}>
-                                <div className="flex items-center justify-between gap-3">
+                        <li
+                            key={story.id}
+                            className="relative border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow"
+                            style={{ backgroundImage: `url(/api/stories/${story.id}/image)`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                        >
+                            <Link href={`/stories/${story.token}`} className="block no-underline hover:no-underline" style={{ textDecoration: 'none' }}>
+                                <div className="px-4 py-3 bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 flex items-center justify-between gap-3">
                                     <div className="text-left">
                                         <h2 className="m-0 text-lg font-bold">{story.title}</h2>
                                         <p className="m-0 text-md text-slate-700">{story.subtitle}</p>

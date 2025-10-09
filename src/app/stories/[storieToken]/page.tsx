@@ -194,6 +194,41 @@ export default function StoryPage({ params }: PageProps) {
                     <>
                         <h1 className="text-3xl font-semibold">{story.title}</h1>
                         {story.subtitle && <p className="text-slate-700">{story.subtitle}</p>}
+                        {(story as any).imageBase64Bytes && (
+                            <div className="mt-3">
+                                <img src={`/api/stories/${story.id}/image`} alt="Story Bild" className="w-full h-48 object-cover rounded" />
+                            </div>
+                        )}
+                        {(story as any).description ? (
+                            <div className="mt-3 flex items-start justify-between gap-3">
+                                <p className="flex-1 text-slate-700 whitespace-pre-line">{(story as any).description}</p>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        if (!((story as any).description || '').trim()) return;
+                                        try {
+                                            const btn = document.getElementById('gen-story-image-btn') as HTMLButtonElement | null;
+                                            if (btn) { btn.disabled = true; btn.innerText = 'Erzeuge Bild...'; }
+                                            const res = await fetch(`/api/stories/${story.id}/generate-image`, { method: 'POST' });
+                                            if (!res.ok) throw new Error('Generierung fehlgeschlagen');
+                                            router.refresh();
+                                        } catch (e: any) {
+                                            alert(e.message || 'Fehler bei der Bildgenerierung');
+                                        } finally {
+                                            const btn = document.getElementById('gen-story-image-btn') as HTMLButtonElement | null;
+                                            if (btn) { btn.disabled = false; btn.innerText = 'Bild erstellen'; }
+                                        }
+                                    }}
+                                    id="gen-story-image-btn"
+                                    disabled={!((story as any).description || '').trim()}
+                                    className={`text-xs rounded px-3 py-1 h-fit mt-1 transition ${((story as any).description || '').trim() ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                >
+                                    Bild erstellen
+                                </button>
+                            </div>
+                        ) : (
+                            <p className="mt-3 text-xs text-slate-600">Keine Beschreibung vorhanden. Bearbeite die Story, um eine Beschreibung zu hinterlegen.</p>
+                        )}
                         <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                         <div className="mt-3 text-xs text-slate-600">
                             {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
@@ -227,6 +262,10 @@ export default function StoryPage({ params }: PageProps) {
                                                 <div>
                                                     <div class="text-[11px] font-semibold uppercase tracking-wide text-gray-600 mb-1">Untertitel</div>
                                                     <textarea id="edit-story-subtitle" class="w-full rounded border border-gray-300 p-2 text-sm resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200">${subtitleVal.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
+                                                </div>
+                                                <div>
+                                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-gray-600 mb-1">Beschreibung</div>
+                                                    <textarea id="edit-story-description" class="w-full rounded border border-gray-300 p-2 text-sm resize-y min-h-[90px] focus:outline-none focus:ring-2 focus:ring-blue-200">${String((story as any).description || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
                                                 </div>
                                                 <div class="flex items-center gap-2">
                                                     <button id="edit-onboarding-toggle" class="text-xs rounded px-3 py-1 ${onboarding ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'} transition">
@@ -286,11 +325,13 @@ export default function StoryPage({ params }: PageProps) {
                                         try {
                                             const titleEl = overlay.querySelector('#edit-story-title') as HTMLTextAreaElement | null;
                                             const subtitleEl = overlay.querySelector('#edit-story-subtitle') as HTMLTextAreaElement | null;
+                                            const descEl = overlay.querySelector('#edit-story-description') as HTMLTextAreaElement | null;
                                             const payload: any = {
                                                 onboardingRequired: !!onboardingActive,
                                             };
                                             if (titleEl) payload.title = titleEl.value;
                                             if (subtitleEl) payload.subtitle = subtitleEl.value;
+                                            if (descEl) payload.description = descEl.value;
                                             const res = await fetch(`/api/stories/${story.id}`, {
                                                 method: 'PUT',
                                                 headers: { 'Content-Type': 'application/json' },
