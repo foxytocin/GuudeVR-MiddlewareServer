@@ -142,7 +142,7 @@ export default function StoriesPage() {
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="block text-xs text-gray-600">Onboarding erforderlich?</div>
+                                    <div className="block text-xs text-slate-700">Onboarding erforderlich?</div>
                                     <div className="flex items-center h-12">
                                         <button
                                             type="button"
@@ -155,7 +155,7 @@ export default function StoriesPage() {
                                 </div>
                             </div>
                             <div className="mt-1 text-xs">
-                                {tokenChecking && <span className="text-gray-500">Prüfe Verfügbarkeit...</span>}
+                                {tokenChecking && <span className="text-slate-600">Prüfe Verfügbarkeit...</span>}
                                 {!tokenChecking && token && token.length === 6 && tokenAvailable === true && <span className="text-green-600">Token ist verfügbar</span>}
                                 {!tokenChecking && token && token.length !== 6 && <span className="text-red-600">Token muss genau 6 Zeichen haben</span>}
                                 {!tokenChecking && token && token.length === 6 && tokenAvailable === false && <span className="text-red-600">Token nicht verfügbar</span>}
@@ -196,12 +196,12 @@ export default function StoriesPage() {
                 <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(500px, 1fr))', gap: '0.5rem', listStyle: 'none', padding: 0, margin: 0 }}>
                     {stories.map((story: Story) => (
                         <li key={story.id} className="border border-gray-200 rounded-lg px-4 py-3 bg-white flex items-center justify-between gap-3 hover:shadow-md transition-shadow">
-                            <Link href={`/stories/${story.token}`} className="flex-1 text-current">
+                            <Link href={`/stories/${story.token}`} className="flex-1 text-current no-underline hover:no-underline" style={{ textDecoration: 'none' }}>
                                 <div className="flex items-center justify-between gap-3">
                                     <div className="text-left">
                                         <h2 className="m-0 text-lg font-bold">{story.title}</h2>
-                                        <p className="m-0 text-md text-gray-500">{story.subtitle}</p>
-                                        <span className={`text-xs text-center text-gray-500 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
+                                        <p className="m-0 text-md text-slate-700">{story.subtitle}</p>
+                                        <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                                     </div>
                                     <span className="border border-gray-200 rounded px-4 py-2 whitespace-nowrap font-mono text-2xl text-gray-700 bg-blue-100 text-center">{story.token}</span>
                                 </div>

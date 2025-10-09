@@ -158,7 +158,7 @@ export default function StoryPage({ params }: PageProps) {
     if (loading) {
         return (
             <main className="mx-auto max-w-4xl p-6">
-                <p className="text-sm text-gray-500">Loading story...</p>
+                <p className="text-sm text-slate-700">Loading story...</p>
             </main>
         );
     }
@@ -177,7 +177,7 @@ export default function StoryPage({ params }: PageProps) {
     if (!story) {
         return (
             <main className="mx-auto max-w-4xl p-6">
-                <p className="text-sm text-gray-500">Story not found.</p>
+                <p className="text-sm text-slate-700">Story not found.</p>
             </main>
         );
     }
@@ -232,7 +232,7 @@ export default function StoryPage({ params }: PageProps) {
                                                     <button id="edit-onboarding-toggle" class="text-xs rounded px-3 py-1 ${onboarding ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'} transition">
                                                         ${onboarding ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
                                                     </button>
-                                                    <span class="text-[11px] text-gray-500">Onboarding-Einstellung umschalten</span>
+                                                    <span class="text-xs text-slate-700">Onboarding-Einstellung umschalten</span>
                                                 </div>
                                             </div>
                                             <div class="px-5 py-4 flex items-center justify-end gap-2 border-t border-gray-100">
@@ -339,7 +339,7 @@ export default function StoryPage({ params }: PageProps) {
                                             </div>
                                             <div class="px-5 py-4 text-sm text-gray-600 space-y-3">
                                                 <p>Soll diese Story wirklich gelöscht werden? Dieser Vorgang ist permanent.</p>
-                                                <div class="rounded bg-gray-50 px-3 py-2 text:[11px] text-gray-500">
+                                                <div class="rounded bg-gray-50 px-3 py-2 text-xs text-slate-700">
                                                     ID: ${story.id}<br/>
                                                     Title: ${String(story.title).slice(0, 60)}
                                                 </div>
@@ -501,7 +501,7 @@ export default function StoryPage({ params }: PageProps) {
                     {/* Neues Item nur, wenn kein Edit aktiv */}
                     {!editingItemId && !creating && (
                         <li>
-                            <button type="button" onClick={() => setCreating(true)} className="w-full rounded border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600 transition">
+                            <button type="button" onClick={() => setCreating(true)} className="w-full rounded border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-slate-700 hover:border-blue-400 hover:text-blue-600 transition">
                                 + Neues Item hinzufügen
                             </button>
                         </li>
@@ -647,7 +647,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                 </div>
                 <div class="px-5 py-4 text-sm text-gray-600 space-y-3">
                     <p>Soll dieses Story-Item wirklich gelöscht werden?</p>
-                    <div class="rounded bg-gray-50 px-3 py-2 text:[11px] text-gray-500">
+                    <div class="rounded bg-gray-50 px-3 py-2 text-xs text-slate-700">
                         ID: ${item.id}<br/>
                         Order: ${item.orderNumber ?? '-'}
                     </div>
@@ -736,7 +736,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
             }}
         >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] rounded bg-gray-100 px-2 py-0.5 text-gray-500">Order {item.orderNumber}</span>
+                <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Order {item.orderNumber}</span>
 
                 <div className="flex items-center gap-2">
                     {!editing && (
@@ -785,7 +785,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                 <>
                     {item.instructionText ? (
                         <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-3">
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-1">Instruction</div>
+                            <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">Instruction</div>
                             <p className="text-sm text-black whitespace-pre-line">{item.instructionText}</p>
                         </div>
                     ) : (
@@ -794,7 +794,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
 
                     {item.talkToAssistantExpectedResult ? (
                         <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-3">
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-700 mb-1">Expected Result</div>
+                            <div className="text-xs font-semibold uppercase tracking-wide text-amber-700 mb-1">Expected Result</div>
                             <p className="text-sm text-black whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
                         </div>
                     ) : (
@@ -804,7 +804,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                     {hasFeedback && (
                         <div id={`feedback-${item.id}`} className={`overflow-hidden transition-[max-height,opacity] duration-300 ease-in-out ${showFeedback ? 'max-h-[500px] opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
                             <div className="rounded border border-gray-200 bg-gray-50 p-4 space-y-2">
-                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Feedback</div>
+                                <div className="text-xs font-semibold uppercase tracking-wide text-slate-700">Feedback</div>
                                 {item.successText && (
                                     <p className="text-sm">
                                         <span className="font-medium text-green-600">Success: </span>
@@ -885,7 +885,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                             {/* Markiere Pflichtfelder mit * im Label */}
                             <div>
                                 <div className="flex items-baseline justify-between">
-                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-600 mb-1">
+                                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">
                                         Instruction <span className="text-red-600">*</span>
                                     </div>
                                 </div>
@@ -899,7 +899,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
 
                             <div>
                                 <div className="flex items-baseline justify-between">
-                                    <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-600 mb-1">
+                                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">
                                         Expected Result <span className="text-red-600">*</span>
                                     </div>
                                 </div>
@@ -917,7 +917,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
                         </div>
 
                         {item.createdAt && (
-                            <div className="mt-4 text-[10px] text-gray-400">
+                            <div className="mt-4 text-xs text-slate-600">
                                 Created: {new Date(item.createdAt).toLocaleString()}
                                 {dirty && <span className="ml-2 text-yellow-600">Änderungen nicht gespeichert</span>}
                             </div>
@@ -932,7 +932,7 @@ function StoryItemCard({ item, editingItemId, setEditingItemId, creating }: { it
 function EditableField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
     return (
         <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 mb-1">{label}</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">{label}</div>
             <textarea className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[70px] focus:outline-none focus:ring-2 focus:ring-blue-500" value={value} onChange={(e) => onChange(e.target.value)} placeholder={`${label} eingeben...`} />
         </div>
     );
