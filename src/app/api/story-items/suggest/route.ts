@@ -15,6 +15,7 @@ type IncomingStoryItem = {
 type IncomingStory = {
     title: string;
     subtitle?: string;
+    description?: string;
     onboardingRequired?: boolean;
     items: IncomingStoryItem[];
 };
@@ -36,6 +37,57 @@ export async function POST(request: NextRequest) {
                 const expect = (it.talkToAssistantExpectedResult || '').replace(/\s+/g, ' ').trim();
                 return `${num}. Instruction: ${instr}\n   Expected: ${expect}`;
             })
+            .join('\n');
+
+        // Simple heuristic: did the last item contain a farewell/closing?
+        const last = story.items[story.items.length - 1];
+        const lastCombined = `${last?.instructionText || ''} ${last?.talkToAssistantExpectedResult || ''}`.toLowerCase();
+        const ended = /auf wiedersehen|tsch[üu]ss|tschus|tsch\u00fcss|verabschied|sch\u00F6nen tag|bis bald|bis dann|danke.*(wiedersehen|tsch|tschau)/i.test(lastCombined);
+
+        // Improved prompt including description and conversational guidance
+        const systemPrompt = [
+            'Du bist ein Assistent, der für eine Lernstory ein passendes NÄCHSTES Story-Item vorschlägt.',
+            'Gib ausschließlich ein valides JSON-Objekt zurück (ohne erklärenden Text, ohne Codeblock-Markdown).',
+            'Sprache: Deutsch.',
+            'Vorgaben zum Stil und Inhalt:',
+            '- instructionText: Formuliere als gesprochene Äußerung einer Person an eine andere (z. B. „Erzähle mir …“, „Beschreibe …“, „Wie würdest du …?“).',
+            '- Fördere ein natürliches Gespräch: offene Fragen, persönliche Meinung möglich, direkte Ansprache.',
+            '- Nur verbale Aufgaben (Fragen, Rechnen, Aufzählen, Beschreiben, Sich-Vorstellen etc.). Keine physischen/technischen Handlungen.',
+            '- talkToAssistantExpectedResult: präzise Beschreibung der erwarteten verbalen Antwort (Inhalt/Struktur/Kriterien).',
+            '- successText: kurz, was eine gute Antwort ausmacht.',
+            '- errorText: typische Fehler/Missverständnisse.',
+            '- helpText: kurzer Hinweis/Beispiel zur Hilfestellung.',
+            '- Rollenspiel-Charakter: Erzeuge einen natürlich wirkenden Dialog zwischen zwei Personen (z. B. Hotelrezeption – Bewerber, Arzt – Patient, Restaurant – Gast, Kino – Freund:innen etc.).',
+            '- Wenn noch keine bisherigen Items vorhanden sind, beginne mit einer höflichen Begrüßung und einer sinnvollen Eröffnungsfrage/Angebot.',
+            '- Wenn die bisherigen Items bereits eine Verabschiedung/Schluss nahelegen, begründe plausibel die Gesprächsaufnahme (z. B. „Mir ist noch etwas eingefallen …“, „Ich hätte noch eine kurze Frage …“).',
+            '- Smalltalk ist erlaubt, solange er zum Thema passt und das Gespräch natürlich macht.',
+            '- Beachte: Du erzeugst nur das NÄCHSTE Item – die gesamte Story soll einen Anfang und ein Ende haben, aber du fokussierst auf den nächsten sinnvollen Schritt.',
+            'Schema des JSON-Objekts:',
+            '{',
+            '  "instructionText": string,',
+            '  "successText": string,',
+            '  "errorText": string,',
+            '  "helpText": string,',
+            '  "talkToAssistantExpectedResult": string',
+            '}',
+            'Beziehe dich auf Titel, Untertitel, Beschreibung (falls vorhanden) und die bisherigen Items. Vermeide Wiederholungen.',
+        ].join('\n');
+
+        const userPrompt2 = [
+            `Story: ${story.title}`,
+            story.subtitle ? `Untertitel: ${story.subtitle}` : undefined,
+            (story as any).description ? `Beschreibung: ${(story as any).description}` : undefined,
+            story.onboardingRequired ? 'Onboarding: erforderlich' : 'Onboarding: nicht erforderlich',
+            '',
+            'Bisherige Items (kompakt):',
+            itemsSummary || '(keine)',
+            '',
+            `Hinweis: Vorherige Verabschiedung erkannt: ${ended ? 'ja' : 'nein'}`,
+            '',
+            'Erzeuge genau EIN weiteres sinnvolles Story-Item, das logisch zum Kontext passt.',
+            'Nutze das oben angegebene JSON-Schema. Keine zusätzlichen Felder, keine Kommentare.',
+        ]
+            .filter(Boolean)
             .join('\n');
 
         const systemContent = [
@@ -68,8 +120,8 @@ export async function POST(request: NextRequest) {
             .join('\n');
 
         const aiRes = await getAnswerFromChatGPT({
-            content: systemContent,
-            prompt: userPrompt,
+            content: systemPrompt,
+            prompt: userPrompt2,
         });
 
         const raw = aiRes?.choices?.[0]?.message?.content ?? '';
@@ -108,4 +160,3 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: err?.message || 'Unexpected error' }, { status: 500 });
     }
 }
-

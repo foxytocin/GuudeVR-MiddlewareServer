@@ -18,13 +18,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         if (!story) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
 
         const hasDescription = !!(story as any).description && String((story as any).description).trim().length > 0;
-        const itemsCount = (story.storyItems || []).length;
-
         if (hasDescription) {
             return NextResponse.json({ error: 'Beschreibung bereits vorhanden' }, { status: 400 });
-        }
-        if (itemsCount <= 5) {
-            return NextResponse.json({ error: 'Mindestens 6 Story-Items erforderlich' }, { status: 400 });
         }
 
         const itemsBrief = (story.storyItems || [])
@@ -36,7 +31,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             .join('\n');
 
         const system = 'Du bist Redakteur:in. Formuliere eine kurze, gut lesbare, deutschsprachige Storybeschreibung (2–4 Sätze). Sie erklärt inhaltlich, worum es geht und was Lernende erwartet. Keine Anführungszeichen, keine Aufzählungen.';
-        const userPrompt = `Story-Titel: ${story.title}\nUntertitel: ${story.subtitle}\nSchritte:\n${itemsBrief}`;
+        const steps = itemsBrief ? `\nSchritte:\n${itemsBrief}` : '';
+        const userPrompt = `Story-Titel: ${story.title}\nUntertitel: ${story.subtitle}${steps}`;
 
         const gpt = await getAnswerFromChatGPT({ content: system, prompt: userPrompt });
         const suggestion: string = (gpt?.choices?.[0]?.message?.content || gpt?.data?.choices?.[0]?.message?.content || '').toString().trim();

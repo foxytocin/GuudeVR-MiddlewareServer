@@ -117,6 +117,7 @@ export default function StoryPage({ params }: PageProps) {
                 story: {
                     title: story.title,
                     subtitle: story.subtitle,
+                    description: (story as any).description,
                     onboardingRequired: story.onboardingRequired,
                     items: (story.storyItems || []).map((it) => ({
                         orderNumber: it.orderNumber,
@@ -240,53 +241,47 @@ export default function StoryPage({ params }: PageProps) {
                                     </button>
                                 </div>
                             ) : (
-                                <div className="mt-3">
-                                    {Array.isArray(story.storyItems) && story.storyItems.length > 5 ? (
-                                        <div className="flex items-start justify-between gap-3">
-                                            <p className="flex-1 text-xs text-slate-600">Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis der vorhandenen Items vorschlagen lassen.</p>
-                                            <button
-                                                type="button"
-                                                id="suggest-description-btn"
-                                                onClick={async () => {
-                                                    try {
-                                                        const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
-                                                        if (btn) {
-                                                            btn.disabled = true;
-                                                            btn.innerText = 'Vorschlag wird erstellt...';
-                                                        }
-                                                        const res = await fetch(`/api/stories/${story.id}/suggest-description`, { method: 'POST' });
-                                                        const data = await res.json();
-                                                        if (!res.ok) throw new Error(data?.error || 'Vorschlag fehlgeschlagen');
-                                                        const suggestion = String(data?.suggestion || '').trim();
-                                                        if (!suggestion) throw new Error('Leerer Vorschlag');
-                                                        // Save immediately
-                                                        const put = await fetch(`/api/stories/${story.id}`, {
-                                                            method: 'PUT',
-                                                            headers: { 'Content-Type': 'application/json' },
-                                                            body: JSON.stringify({ description: suggestion }),
-                                                        });
-                                                        const updated = await put.json();
-                                                        if (!put.ok) throw new Error(updated?.error || 'Speichern fehlgeschlagen');
-                                                        // update local state
-                                                        setStory((prev) => (prev ? ({ ...prev, description: suggestion } as any) : prev));
-                                                    } catch (e: any) {
-                                                        alert(e.message || 'Fehler beim Erstellen der Beschreibung');
-                                                    } finally {
-                                                        const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
-                                                        if (btn) {
-                                                            btn.disabled = false;
-                                                            btn.innerText = 'Beschreibung vorschlagen';
-                                                        }
-                                                    }
-                                                }}
-                                                className="text-xs rounded px-3 py-1 h-fit mt-1 bg-blue-600 text-white hover:bg-blue-700 transition"
-                                            >
-                                                Beschreibung vorschlagen
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <p className="text-xs text-slate-600">Keine Beschreibung vorhanden. Bearbeite die Story, um eine Beschreibung zu hinterlegen.</p>
-                                    )}
+                                <div className="mt-3 flex items-start justify-between gap-3">
+                                    <p className="flex-1 text-xs text-slate-600">Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis von Titel, Untertitel und ggf. vorhandenen Items vorschlagen lassen.</p>
+                                    <button
+                                        type="button"
+                                        id="suggest-description-btn"
+                                        onClick={async () => {
+                                            try {
+                                                const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
+                                                if (btn) {
+                                                    btn.disabled = true;
+                                                    btn.innerText = 'Vorschlag wird erstellt...';
+                                                }
+                                                const res = await fetch(`/api/stories/${story.id}/suggest-description`, { method: 'POST' });
+                                                const data = await res.json();
+                                                if (!res.ok) throw new Error(data?.error || 'Vorschlag fehlgeschlagen');
+                                                const suggestion = String(data?.suggestion || '').trim();
+                                                if (!suggestion) throw new Error('Leerer Vorschlag');
+                                                // Save immediately
+                                                const put = await fetch(`/api/stories/${story.id}`, {
+                                                    method: 'PUT',
+                                                    headers: { 'Content-Type': 'application/json' },
+                                                    body: JSON.stringify({ description: suggestion }),
+                                                });
+                                                const updated = await put.json();
+                                                if (!put.ok) throw new Error(updated?.error || 'Speichern fehlgeschlagen');
+                                                // update local state
+                                                setStory((prev) => (prev ? ({ ...prev, description: suggestion } as any) : prev));
+                                            } catch (e: any) {
+                                                alert(e.message || 'Fehler beim Erstellen der Beschreibung');
+                                            } finally {
+                                                const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
+                                                if (btn) {
+                                                    btn.disabled = false;
+                                                    btn.innerText = 'Beschreibung vorschlagen';
+                                                }
+                                            }
+                                        }}
+                                        className="text-xs rounded px-3 py-1 h-fit mt-1 bg-blue-600 text-white hover:bg-blue-700 transition"
+                                    >
+                                        Beschreibung vorschlagen
+                                    </button>
                                 </div>
                             )}
                             <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
