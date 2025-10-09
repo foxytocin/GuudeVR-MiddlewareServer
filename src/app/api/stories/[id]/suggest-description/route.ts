@@ -1,0 +1,50 @@
+'use server';
+
+import { NextRequest, NextResponse } from 'next/server';
+import MyPrismaClient from '@/utils/prisma-client';
+import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
+
+export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+    const idNum = Number(params.id);
+    if (!Number.isFinite(idNum)) {
+        return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
+    }
+
+    try {
+        const story = await MyPrismaClient().story.findUnique({
+            where: { id: idNum },
+            include: { storyItems: true },
+        });
+        if (!story) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
+
+        const hasDescription = !!(story as any).description && String((story as any).description).trim().length > 0;
+        const itemsCount = (story.storyItems || []).length;
+
+        if (hasDescription) {
+            return NextResponse.json({ error: 'Beschreibung bereits vorhanden' }, { status: 400 });
+        }
+        if (itemsCount <= 5) {
+            return NextResponse.json({ error: 'Mindestens 6 Story-Items erforderlich' }, { status: 400 });
+        }
+
+        const itemsBrief = (story.storyItems || [])
+            .sort((a, b) => (a.orderNumber ?? 0) - (b.orderNumber ?? 0))
+            .map((it) => {
+                const parts = [it.instructionText, it.talkToAssistantExpectedResult].filter(Boolean).map((s) => String(s).trim());
+                return parts.length ? `- Schritt ${it.orderNumber}: ${parts.join(' → ')}` : `- Schritt ${it.orderNumber}`;
+            })
+            .join('\n');
+
+        const system = 'Du bist Redakteur:in. Formuliere eine kurze, gut lesbare, deutschsprachige Storybeschreibung (2–4 Sätze). Sie erklärt inhaltlich, worum es geht und was Lernende erwartet. Keine Anführungszeichen, keine Aufzählungen.';
+        const userPrompt = `Story-Titel: ${story.title}\nUntertitel: ${story.subtitle}\nSchritte:\n${itemsBrief}`;
+
+        const gpt = await getAnswerFromChatGPT({ content: system, prompt: userPrompt });
+        const suggestion: string = (gpt?.choices?.[0]?.message?.content || gpt?.data?.choices?.[0]?.message?.content || '').toString().trim();
+        if (!suggestion) return NextResponse.json({ error: 'Keine Beschreibung generiert' }, { status: 500 });
+
+        return NextResponse.json({ suggestion });
+    } catch (e: any) {
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler bei der Generierung';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
+}
