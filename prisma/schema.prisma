@@ -85,17 +85,17 @@ model Access {
 }
 
 model Story {
-  id         Int         @id @default(autoincrement())
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  token      String      @unique
-  title      String
-  subtitle   String
-  onboardingRequired Boolean    @default(false)
-  description String?    @db.Text
-  imageBase64Bytes Bytes?
-  imageMimeType   String? @default("image/png")
-  storyItems StoryItem[]
+  id                 Int         @id @default(autoincrement())
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  token              String      @unique
+  title              String
+  subtitle           String
+  onboardingRequired Boolean     @default(false)
+  description        String?     @db.Text
+  imageBase64Bytes   Bytes?
+  imageMimeType      String?     @default("image/png")
+  storyItems         StoryItem[]
 }
 
 model StoryItem {

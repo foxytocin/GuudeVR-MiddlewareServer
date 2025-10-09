@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Story } from '@prisma/client';
 import Link from 'next/link';
 
@@ -18,20 +18,29 @@ export default function StoriesPage() {
     const [tokenChecking, setTokenChecking] = useState(false);
     const [onboardingRequired, setOnboardingRequired] = useState<boolean>(false);
 
-    useEffect(() => {
-        async function fetchStories() {
-            try {
-                const res = await fetch('/api/get-all-stories');
-                const data = await res.json();
-                setStories(data);
-            } catch (error) {
-                console.error('Failed to fetch stories:', error);
-            } finally {
-                setLoading(false);
-            }
+    const fetchStories = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await fetch('/api/get-all-stories', { cache: 'no-store' });
+            const data = await res.json();
+            setStories(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error('Failed to fetch stories:', error);
+        } finally {
+            setLoading(false);
         }
-        fetchStories();
     }, []);
+
+    useEffect(() => {
+        fetchStories();
+    }, [fetchStories]);
+
+    // Refresh list when window regains focus (after editing a story)
+    useEffect(() => {
+        const onFocus = () => fetchStories();
+        window.addEventListener('focus', onFocus);
+        return () => window.removeEventListener('focus', onFocus);
+    }, [fetchStories]);
 
     function generateToken(len = 6) {
         const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
