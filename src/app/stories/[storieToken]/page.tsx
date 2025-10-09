@@ -183,18 +183,19 @@ export default function StoryPage({ params }: PageProps) {
     }
 
     return (
-        <main className="mx-auto max-w-6xl p-6 space-y-8 relative">
+        <main className="relative mx-auto max-w-6xl p-6 text-slate-800">
             {/* Overlay bei aktivem Edit: blockiert Interaktion mit der Seite */}
             {editingItemId && <div className="fixed top-[50px] inset-0 z-40 bg-black/40 transition-opacity" />}
 
-            <div className="group sticky top-[60px] z-30 py-4 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/75">
+            <div className="space-y-8">
+            <div className="group sticky top-[60px] z-30 py-4 bg-white backdrop-blur supports-[backdrop-filter]:bg-white/75">
                 {/* Display mode */}
                 {editingItemId !== -1 && (
                     <>
                         <h1 className="text-3xl font-semibold">{story.title}</h1>
-                        {story.subtitle && <p className="text-gray-600">{story.subtitle}</p>}
-                        <span className={`text-xs text-center text-gray-500 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
-                        <div className="mt-3 text-xs text-gray-400">
+                        {story.subtitle && <p className="text-slate-700">{story.subtitle}</p>}
+                        <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
+                        <div className="mt-3 text-xs text-slate-600">
                             {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
                             {story.updatedAt && <span className="ml-3">Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
                         </div>
@@ -479,9 +480,9 @@ export default function StoryPage({ params }: PageProps) {
                             </div>
                         </div>
 
-                        <textarea id="story-subtitle-input" defaultValue={story.subtitle || ''} placeholder="Story Untertitel..." className="w-full rounded border border-gray-300 p-2 resize-y text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <textarea id="story-subtitle-input" defaultValue={story.subtitle || ''} placeholder="Story Untertitel..." className="w-full rounded border border-gray-300 p-2 resize-y text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
 
-                        <div className="mt-1 text-xs text-gray-400">
+                        <div className="mt-1 text-xs text-slate-600">
                             {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
                             {story.updatedAt && <span className="ml-3">Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
                         </div>
@@ -491,7 +492,7 @@ export default function StoryPage({ params }: PageProps) {
 
             <section>
                 <h2 className="text-xl font-medium mb-4">Items</h2>
-                {(!story.storyItems || story.storyItems.length === 0) && <p className="text-sm text-gray-500">No items in this story.</p>}
+                {(!story.storyItems || story.storyItems.length === 0) && <p className="text-sm text-slate-700">No items in this story.</p>}
                 <ol className="space-y-4 mb-20 relative">
                     {story.storyItems.map((item: StoryItem) => {
                         return <StoryItemCard key={item.id} item={item} editingItemId={editingItemId} setEditingItemId={setEditingItemId} creating={creating} />;
@@ -557,6 +558,7 @@ export default function StoryPage({ params }: PageProps) {
                     )}
                 </ol>
             </section>
+            </div>
         </main>
     );
 }

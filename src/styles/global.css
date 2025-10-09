@@ -33,6 +33,9 @@ body {
     font-family: 'Museo';
     line-height: 1.6;
     font-size: 18px;
+    color: #0f172a; /* high-contrast slate-900 */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 * {
