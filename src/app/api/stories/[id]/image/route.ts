@@ -13,7 +13,26 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     }
 
     const mime = story.imageMimeType || 'image/png';
-    return new NextResponse(Buffer.from(story.imageBase64Bytes), {
+    // Convert to a standards-compliant BodyInit (ArrayBuffer/Blob), not Node Buffer
+    const raw: unknown = story.imageBase64Bytes as unknown;
+    let u8: Uint8Array;
+    if (raw instanceof Uint8Array) {
+        u8 = raw;
+    } else if (raw && typeof (raw as any).buffer === 'object' && typeof (raw as any).byteLength === 'number') {
+        const view = raw as ArrayBufferView;
+        u8 = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    } else if (raw instanceof ArrayBuffer) {
+        u8 = new Uint8Array(raw);
+    } else {
+        const buf = Buffer.from(raw as any);
+        u8 = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    }
+    // Ensure the data is backed by a plain ArrayBuffer (not a SharedArrayBuffer) by copying into a new Uint8Array,
+    // then pass the ArrayBuffer to Blob to avoid type incompatibility with SharedArrayBuffer.
+    const copy = new Uint8Array(u8.byteLength);
+    copy.set(u8, 0);
+    const blob = new Blob([copy.buffer], { type: mime });
+    return new Response(blob, {
         status: 200,
         headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable' },
     });
