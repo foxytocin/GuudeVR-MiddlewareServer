@@ -251,7 +251,7 @@ export default function StoriesPage() {
                         <div className="text-sm font-semibold mb-3">Neue Story</div>
                         <div className="space-y-2">
                             <div className="space-y-1">
-                                <div className="text-xs text-gray-600 font-medium">Titel *</div>
+                                <div className="text-xs text-gray-600 font-medium">Titel</div>
                                 <input
                                     type="text"
                                     required
@@ -266,7 +266,7 @@ export default function StoriesPage() {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <div className="text-xs text-gray-600 font-medium">Untertitel *</div>
+                                <div className="text-xs text-gray-600 font-medium">Untertitel</div>
                                 <input
                                     type="text"
                                     required
