@@ -190,7 +190,7 @@ export default function StoryPage({ params }: PageProps) {
             {editingItemId && <div className="fixed inset-0 sm:top-[60px] z-40 bg-black/40 transition-opacity" />}
 
             <div className="space-y-8">
-                <div className="group lg:sticky lg:top-[60px] z-30 py-3 sm:py-4 bg-white backdrop-blur supports-[backdrop-filter]:bg-white/75">
+                <div className="group z-30 py-3 sm:py-4 bg-white backdrop-blur supports-[backdrop-filter]:bg-white/75">
                     {/* Display mode */}
                     {editingItemId !== -1 && (
                         <>
@@ -620,12 +620,12 @@ export default function StoryPage({ params }: PageProps) {
                                 <div className="mb-2">
                                     <span className="text-[11px] rounded bg-blue-100 px-2 py-0.5 text-blue-600">Neues Item</span>
                                 </div>
-                                <div className="flex gap-1 flex-wrap sm:flex-nowrap w-full">
+                                <div className="flex gap-1 flex-nowrap w-full sm:absolute sm:right-5 sm:top-5 sm:w-auto">
                                     <button
                                         type="button"
                                         disabled={createSaving || kiLoading}
                                         onClick={handleGenerateByAI}
-                                        className={`flex-1 w-full sm:w-auto text-xs rounded px-2 py-2 transition ${createSaving || kiLoading ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                                        className={`flex-1 w-full sm:flex-none sm:w-auto text-xs rounded px-2 py-2 transition ${createSaving || kiLoading ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
                                     >
                                         {kiLoading ? 'KI erstellt…' : 'KI-Vorschlag'}
                                     </button>
@@ -633,9 +633,9 @@ export default function StoryPage({ params }: PageProps) {
                                         type="button"
                                         disabled={createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === ''}
                                         onClick={handleCreateNewItem}
-                                        className={`flex-1 w-full sm:w-auto text-xs rounded px-2 py-2 transition ${
-                                            createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '' ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'
-                                        } disabled:opacity-50`}
+                                        className={`flex-1 w-full sm:flex-none sm:w-auto text-xs rounded px-2 py-2 transition ${
+                                             createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '' ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'
+                                         } disabled:opacity-50`}
                                     >
                                         {createSaving ? 'Speichere...' : 'Speichern'}
                                     </button>
@@ -647,7 +647,7 @@ export default function StoryPage({ params }: PageProps) {
                                             setCreating(false);
                                             setCreateError(null);
                                         }}
-                                        className="flex-1 w-full sm:w-auto text-xs rounded bg-gray-100 px-2 py-2 text-gray-600 hover:bg-gray-200 transition"
+                                        className="flex-1 w-full sm:flex-none sm:w-auto text-xs rounded bg-gray-100 px-2 py-2 text-gray-600 hover:bg-gray-200 transition"
                                     >
                                         Abbrechen
                                     </button>
