@@ -54,6 +54,8 @@ export const metadata = {
 };
 
 export const viewport: Viewport = {
+    width: 'device-width',
+    initialScale: 1,
     themeColor: 'rgb(var(--background-start-rgb)',
 };
 
@@ -66,7 +68,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <body className={inter.className}>
                 <Navigation user={user} />
                 <Toaster />
-                <main className={production ? 'main-wrapper p-6 mt-14' : 'main-wrapper p-6 mt-20'}>{children}</main>
+                <main
+                    className={
+                        production
+                            ? 'main-wrapper px-2 sm:px-6 py-3 sm:py-4 mt-14 pb-20 sm:pb-24'
+                            : 'main-wrapper px-2 sm:px-6 py-3 sm:py-4 mt-20 pb-20 sm:pb-24'
+                    }
+                >
+                    {children}
+                </main>
                 <Footer />
             </body>
         </html>

@@ -119,7 +119,7 @@ export default function StoriesPage() {
     }
 
     return (
-        <div className="max-w-6xl mx-auto p-4">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4">
             <h1>Stories</h1>
             <p>Welcome to the Stories page!</p>
             <div className="mb-6 p-4 border border-gray-200 rounded-lg bg-white">
@@ -129,18 +129,18 @@ export default function StoriesPage() {
             </div>
             {creating && (
                 <div
-                    className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 ${createModalIn ? 'opacity-100 bg-black/40' : 'opacity-0 bg-black/0'}`}
+                    className={`fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 transition-opacity duration-200 ${createModalIn ? 'opacity-100 bg-black/40' : 'opacity-0 bg-black/0'}`}
                     onClick={() => {
                         setCreateModalIn(false);
                         window.setTimeout(() => setCreating(false), 200);
                     }}
                 >
-                    <div className={`relative w-full max-w-2xl rounded-lg bg-white p-6 shadow-2xl transform transition-all duration-200 ease-out ${createModalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`} onClick={(e) => e.stopPropagation()}>
+                    <div className={`relative w-full max-w-2xl rounded-none sm:rounded-lg bg-white p-4 sm:p-6 shadow-2xl transform transition-all duration-200 ease-out max-h-[85vh] overflow-y-auto ${createModalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`} onClick={(e) => e.stopPropagation()}>
                         <div className="text-sm font-semibold mb-3">Neue Story</div>
                         <div className="space-y-2">
                             <input type="text" className="w-full rounded border border-gray-300 text-sm h-12 px-3" placeholder="Titel der Story" value={title} onChange={(e) => setTitle(e.target.value)} />
                             <input type="text" className="w-full rounded border border-gray-300 text-sm h-12 px-3" placeholder="Untertitel der Story" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
-                            <div className="grid grid-cols-2 gap-3 pt-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
                                 <div>
                                     <div className="block text-xs text-gray-600">Zugangstoken für die Story</div>
                                     <div className="flex items-center gap-2">
@@ -202,7 +202,7 @@ export default function StoriesPage() {
             {loading ? (
                 <p>Loading...</p>
             ) : (
-                <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(500px, 1fr))', gap: '0.5rem', listStyle: 'none', padding: 0, margin: 0 }}>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 list-none p-0 m-0">
                     {stories.map((story: Story) => (
                         <li
                             key={story.id}
@@ -211,13 +211,15 @@ export default function StoriesPage() {
                         >
                             <Link href={`/stories/${story.token}`} className="block no-underline hover:no-underline" style={{ textDecoration: 'none' }}>
                                 <div className="absolute inset-0 w-full h-full bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 z-0" />
-                                <div className="relative px-4 py-3 flex items-center justify-between gap-3 z-10">
-                                    <div className="text-left">
-                                        <h2 className="m-0 text-lg text-blue-950 font-bold">{story.title}</h2>
-                                        <p className="m-0 text-md text-slate-700">{story.subtitle}</p>
+                                <div className="relative px-3 sm:px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 z-10">
+                                    <div className="text-left w-full sm:w-auto">
+                                        <h2 className="m-0 text-base sm:text-lg text-blue-950 font-bold break-words">{story.title}</h2>
+                                        <p className="m-0 text-sm sm:text-md text-slate-700 break-words">{story.subtitle}</p>
                                         <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                                     </div>
-                                    <span className="border-[1px] border-gray-400 rounded px-4 py-2 whitespace-nowrap font-mono text-2xl text-gray-700 bg-blue-100 text-center">{story.token}</span>
+                                    <span className="border-[1px] border-gray-400 rounded px-3 sm:px-4 py-2 whitespace-nowrap font-mono text-xl sm:text-2xl text-gray-700 bg-blue-100 text-center w-full sm:w-auto">
+                                        {story.token}
+                                    </span>
                                 </div>
                             </Link>
                         </li>
