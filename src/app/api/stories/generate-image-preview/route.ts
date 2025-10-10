@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
             maxHeight: Number.isFinite(maxEdge) ? maxEdge : 1024,
         });
 
-        const resultBase64 = Buffer.from(bytes).toString('base64');
+        const resultBase64 = bytes.toString('base64');
         return NextResponse.json({ imageBase64: resultBase64, imageMimeType: mime, prompt: textAnswer });
     } catch (e: any) {
         const msg = typeof e?.message === 'string' ? e.message : 'Fehler bei der Generierung';
