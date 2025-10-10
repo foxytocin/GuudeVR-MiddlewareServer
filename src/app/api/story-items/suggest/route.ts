@@ -20,6 +20,20 @@ type IncomingStory = {
     items: IncomingStoryItem[];
 };
 
+function enforceDirectSpeechQuestion(value: string): string {
+    const trimmed = typeof value === 'string' ? value.trim() : '';
+    if (!trimmed) return trimmed;
+    const withoutQuotes = trimmed.replace(/^[„“"']+/, '').replace(/[„“"']+$/, '').trim();
+    let core = withoutQuotes.replace(/\s+/g, ' ');
+    if (!core.endsWith('?')) {
+        core = core.replace(/[\s.!\u2026]+$/u, '').trim();
+        if (!core.endsWith('?')) {
+            core = `${core}?`;
+        }
+    }
+    return `„${core}“`;
+}
+
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
@@ -51,9 +65,13 @@ export async function POST(request: NextRequest) {
             'Sprache: Deutsch.',
             'Vorgaben zum Stil und Inhalt:',
             '- instructionText: Formuliere als gesprochene Äußerung einer Person an eine andere (z. B. „Erzähle mir …“, „Beschreibe …“, „Wie würdest du …?“).',
+            '- instructionText muss in wörtlicher Rede mit Anführungszeichen („…?“) stehen und als offene Frage oder Gesprächsimpuls formuliert sein.',
+            '- Bleibe in der Rolle der bisherigen Sprecherin/des bisherigen Sprechers und führe das Gespräch organisch weiter.',
+            '- Knüpfe an vorherige Antworten oder besprochene Details an (z. B. erwähne bereits genannte Wünsche, führe logische nächste Schritte oder Zusatzangebote ein).',
             '- Fördere ein natürliches Gespräch: offene Fragen, persönliche Meinung möglich, direkte Ansprache.',
             '- Nur verbale Aufgaben (Fragen, Rechnen, Aufzählen, Beschreiben, Sich-Vorstellen etc.). Keine physischen/technischen Handlungen.',
             '- talkToAssistantExpectedResult: präzise Beschreibung der erwarteten verbalen Antwort (Inhalt/Struktur/Kriterien).',
+            '- talkToAssistantExpectedResult beschreibt den passenden Beitrag an genau dieser Stelle des Dialogs (inkl. Bezug auf bereits bekannte Informationen).',
             '- successText: kurz, was eine gute Antwort ausmacht.',
             '- errorText: typische Fehler/Missverständnisse.',
             '- helpText: kurzer Hinweis/Beispiel zur Hilfestellung.',
@@ -149,6 +167,8 @@ export async function POST(request: NextRequest) {
             helpText: String(parsed?.helpText ?? '').trim(),
             talkToAssistantExpectedResult: String(parsed?.talkToAssistantExpectedResult ?? '').trim(),
         };
+
+        suggestion.instructionText = enforceDirectSpeechQuestion(suggestion.instructionText);
 
         // Require at least instruction and expected result to be non-empty
         if (!suggestion.instructionText || !suggestion.talkToAssistantExpectedResult) {

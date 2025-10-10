@@ -19,6 +19,20 @@ function sanitizeString(value: unknown): string {
     return typeof value === 'string' ? value.trim() : '';
 }
 
+function enforceDirectSpeechQuestion(value: string): string {
+    const trimmed = sanitizeString(value);
+    if (!trimmed) return trimmed;
+    const withoutQuotes = trimmed.replace(/^[„“"']+/, '').replace(/[„“"']+$/, '').trim();
+    let core = withoutQuotes.replace(/\s+/g, ' ');
+    if (!core.endsWith('?')) {
+        core = core.replace(/[\s.!\u2026]+$/u, '').trim();
+        if (!core.endsWith('?')) {
+            core = `${core}?`;
+        }
+    }
+    return `„${core}“`;
+}
+
 function parseGeneratedItems(raw: string): GeneratedItem[] {
     if (!raw) return [];
     const cleansed = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
@@ -38,7 +52,7 @@ function parseGeneratedItems(raw: string): GeneratedItem[] {
             throw new Error(`KI-Item ${idx + 1} ohne talkToAssistantExpectedResult`);
         }
         return {
-            instructionText,
+            instructionText: enforceDirectSpeechQuestion(instructionText),
             talkToAssistantExpectedResult: expected,
             successText: sanitizeString(entry?.successText),
             helpText: sanitizeString(entry?.helpText),
@@ -88,14 +102,19 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             'Ziel: Übung von alltagsnahen Gesprächssituationen; die Lernenden sollen aktiv auf Deutsch antworten.',
             'Anforderungen an jedes Item:',
             '- instructionText: gesprochener Satz des KI-Avatars, höflich, motivierend, direkte Ansprache („Erzähl mir…“, „Wie würdest du…?“ etc.). Fordere immer zu einer Antwort/Reaktion auf.',
+            '- instructionText muss wörtliche Rede sein: Setze Anführungszeichen („…?“) und formuliere eine Frage oder Gesprächseinladung, die zur aktiven Antwort auffordert.',
+            '- Halte konsequent die Rolle und Perspektive des KI-Avatars gemäß Szenario ein (z. B. Barista, Arzt, Verkäuferin).',
+            '- Sorge für einen echten Dialogfluss: Jedes Item greift Informationen aus den vorherigen Items auf (z. B. bereits gewählte Sorte, Größe, besondere Wünsche) oder führt logisch den nächsten Schritt der Situation ein.',
+            '- Vermeide isolierte, thematisch unzusammenhängende Fragen; führe das Gespräch Schritt für Schritt durch die reale Situation (z. B. Begrüßung → Bedarf ermitteln → Optionen anbieten → Zusatzangebote → Abschluss).',
             '- talkToAssistantExpectedResult: konkrete Erwartung an die Antwort der lernenden Person (Inhalt, Umfang, evtl. sprachliche Hinweise).',
+            '- Formuliere talkToAssistantExpectedResult so, dass es den erwarteten Beitrag innerhalb der fortlaufenden Szene beschreibt (z. B. welche Bestellung genannt werden soll, wie auf Zusatzangebote reagiert wird).',
             '- successText: kurze positive Reaktion des Avatars, falls die erwartete Antwort kommt.',
             '- helpText: kurzer Tipp/Beispiel, wie geantwortet werden kann.',
             '- errorText: Hinweis auf typische Fehler oder Missverständnisse und wie man sie vermeidet.',
             'Gesamtstruktur der Story:',
             '- Das erste Item ist ein warmer Einstieg mit Begrüßung, schafft Kontext und motiviert zum Mitmachen.',
             '- Die mittleren Items steigern die Herausforderung schrittweise (z. B. längere Antworten, Begründungen, Rollenspiele).',
-            '- Das letzte Item führt zu einem klaren Abschluss (z. B. Zusammenfassung, Abschiedsformel, Ausblick).',
+            '- Das letzte Item führt zu einem klaren Abschluss (z. B. Zusammenfassung, Abschiedsformel, Ausblick) und bezieht sich auf das gemeinsame Ergebnis.',
             'Alle Texte in deutscher Sprache.',
             'Gib ausschließlich das JSON-Array zurück.',
         ].join('\n');
