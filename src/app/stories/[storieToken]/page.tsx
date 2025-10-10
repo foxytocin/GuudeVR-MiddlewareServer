@@ -36,6 +36,9 @@ export default function StoryPage({ params }: PageProps) {
     const [kiLoading, setKiLoading] = useState(false);
     const [kiError, setKiError] = useState<string | null>(null);
     const [imageReadyTs, setImageReadyTs] = useState<number | null>(null);
+    const [bulkGenerateCount, setBulkGenerateCount] = useState(10);
+    const [bulkGenerating, setBulkGenerating] = useState(false);
+    const [bulkGenerateError, setBulkGenerateError] = useState<string | null>(null);
 
     // Falls ein Edit beginnt, Erstellvorgang abbrechen
     useEffect(() => {
@@ -157,6 +160,73 @@ export default function StoryPage({ params }: PageProps) {
         }
     }
 
+    async function handleGenerateStoryImage(button?: HTMLButtonElement | null) {
+        if (!story) return;
+        const description = String((story as any).description || '').trim();
+        if (!description) {
+            alert('Bitte ergänze zuerst eine Beschreibung.');
+            return;
+        }
+        if (button) {
+            button.disabled = true;
+            button.innerText = 'Erzeuge Bild...';
+        }
+        try {
+            const res = await fetch(`/api/stories/${story.id}/generate-image?size=1024x1024&quality=standard&style=vivid`, { method: 'POST' });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({} as any));
+                throw new Error(err?.error || 'Generierung fehlgeschlagen');
+            }
+            setImageReadyTs(Date.now());
+            setStory((prev) => (prev ? ({ ...prev, imageBase64Bytes: true } as any) : prev));
+            router.refresh();
+        } catch (e: any) {
+            alert(e.message || 'Fehler bei der Bildgenerierung');
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.innerText = 'Bild mit KI erstellen';
+            }
+        }
+    }
+
+    async function handleGenerateInitialItems() {
+        if (!story || bulkGenerating) return;
+        setBulkGenerateError(null);
+        const description = String((story as any).description || '').trim();
+        if (!description) {
+            setBulkGenerateError('Bitte ergänze zuerst eine Story-Beschreibung.');
+            return;
+        }
+        setBulkGenerating(true);
+        try {
+            const res = await fetch(`/api/stories/${story.id}/generate-items`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ count: bulkGenerateCount }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error || 'Generierung fehlgeschlagen');
+            const created: StoryItem[] = Array.isArray(data?.items) ? data.items : [];
+            if (!created.length) throw new Error('Keine Items erzeugt');
+            setStory((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          storyItems: [...created].sort((a, b) => (a.orderNumber ?? 0) - (b.orderNumber ?? 0)),
+                      }
+                    : prev
+            );
+            setCreating(false);
+            setNewItemForm(emptyItemForm);
+            router.refresh();
+        } catch (e: any) {
+            setBulkGenerateError(e?.message || 'Fehler bei der Generierung');
+        } finally {
+            setBulkGenerating(false);
+        }
+    }
+
     if (loading) {
         return (
             <main className="mx-auto max-w-4xl p-6">
@@ -184,6 +254,10 @@ export default function StoryPage({ params }: PageProps) {
         );
     }
 
+    const descriptionAvailable = Boolean(String((story as any).description || '').trim());
+    const hasImage = Boolean((story as any).imageBase64Bytes || imageReadyTs);
+    const noItems = !story.storyItems || story.storyItems.length === 0;
+
     return (
         <main className="relative mx-auto max-w-6xl px-2 sm:px-6 py-3 sm:py-6 text-slate-800">
             {/* Overlay bei aktivem Edit: blockiert Interaktion mit der Seite */}
@@ -202,47 +276,12 @@ export default function StoryPage({ params }: PageProps) {
                                 </div>
                             ) : null}
                             {(story as any).description ? (
-                                <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
-                                    <p className="flex-1 text-slate-700 whitespace-pre-line">{(story as any).description}</p>
-                                    <button
-                                        type="button"
-                                        onClick={async () => {
-                                            if (!((story as any).description || '').trim()) return;
-                                            try {
-                                                const btn = document.getElementById('gen-story-image-btn') as HTMLButtonElement | null;
-                                                if (btn) {
-                                                    btn.disabled = true;
-                                                    btn.innerText = 'Erzeuge Bild...';
-                                                }
-                                                const res = await fetch(`/api/stories/${story.id}/generate-image?size=1024x1024&quality=standard&style=vivid`, { method: 'POST' });
-                                                if (!res.ok) {
-                                                    const err = await res.json().catch(() => ({} as any));
-                                                    throw new Error(err?.error || 'Generierung fehlgeschlagen');
-                                                }
-                                                // Mark image as ready locally and bust cache
-                                                setImageReadyTs(Date.now());
-                                                setStory((prev) => (prev ? ({ ...prev, imageBase64Bytes: true } as any) : prev));
-                                                router.refresh();
-                                            } catch (e: any) {
-                                                alert(e.message || 'Fehler bei der Bildgenerierung');
-                                            } finally {
-                                                const btn = document.getElementById('gen-story-image-btn') as HTMLButtonElement | null;
-                                                if (btn) {
-                                                    btn.disabled = false;
-                                                    btn.innerText = 'Bild erstellen';
-                                                }
-                                            }
-                                        }}
-                                        id="gen-story-image-btn"
-                                        disabled={!((story as any).description || '').trim()}
-                                        className={`w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 transition ${((story as any).description || '').trim() ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
-                                    >
-                                        Bild erstellen
-                                    </button>
+                                <div className="mt-3">
+                                    <p className="text-slate-700 whitespace-pre-line">{(story as any).description}</p>
                                 </div>
                             ) : (
                                 <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
-                                    <p className="flex-1 text-xs text-slate-600">Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis von Titel, Untertitel und ggf. vorhandenen Items vorschlagen lassen.</p>
+                                    <p className="flex-1 text-xs text-slate-600">Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis von Titel, Untertitel und ggf. vorhandenen Items vorschlagen lassen – danach steht dir auch die Bildgenerierung mit KI zur Verfügung.</p>
                                     <button
                                         type="button"
                                         id="suggest-description-btn"
@@ -274,13 +313,13 @@ export default function StoryPage({ params }: PageProps) {
                                                 const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
                                                 if (btn) {
                                                     btn.disabled = false;
-                                                    btn.innerText = 'Beschreibung vorschlagen';
+                                                    btn.innerText = 'Beschreibung mit KI erstellen';
                                                 }
                                             }
                                         }}
                                         className="w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 bg-blue-600 text-white hover:bg-blue-700 transition"
                                     >
-                                        Beschreibung vorschlagen
+                                        Beschreibung mit KI erstellen
                                     </button>
                                 </div>
                             )}
@@ -292,6 +331,14 @@ export default function StoryPage({ params }: PageProps) {
 
                             {/* Hover actions: appear when header is hovered */}
                             <div className="mt-3 flex gap-2 sm:mt-0 sm:absolute sm:right-0 sm:top-6 sm:opacity-0 sm:group-hover:opacity-100 transition">
+                                <button
+                                    type="button"
+                                    onClick={(e) => handleGenerateStoryImage(e.currentTarget as HTMLButtonElement)}
+                                    disabled={!descriptionAvailable}
+                                    className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                >
+                                    {hasImage ? 'Neues Bild mit KI erstellen' : 'Bild mit KI erstellen'}
+                                </button>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -598,7 +645,50 @@ export default function StoryPage({ params }: PageProps) {
 
                 <section>
                     <h2 className="text-xl font-medium mb-4">Items</h2>
-                    {(!story.storyItems || story.storyItems.length === 0) && <p className="text-sm text-slate-700">No items in this story.</p>}
+                    {noItems && (
+                        <div className="mb-4 rounded border border-dashed border-gray-300 bg-white p-4 sm:p-5 space-y-3">
+                            <div className="text-sm font-medium text-slate-800">Noch keine Story-Items</div>
+                            <p className="text-xs text-slate-600">Erzeuge automatisch eine komplette Dialogstrecke. Einstieg, Steigerung und Abschluss basieren auf Titel, Untertitel und Beschreibung.</p>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                                <label className="flex items-center gap-2 text-xs text-slate-600">
+                                    Anzahl der Schritte
+                                    <select
+                                        value={bulkGenerateCount}
+                                        onChange={(e) => setBulkGenerateCount(Number(e.target.value))}
+                                        disabled={bulkGenerating}
+                                        className="h-9 rounded border border-gray-300 bg-white px-2 text-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100"
+                                    >
+                                        {[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((num) => (
+                                            <option key={num} value={num}>
+                                                {num}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <button
+                                    type="button"
+                                    onClick={handleGenerateInitialItems}
+                                    disabled={bulkGenerating || !descriptionAvailable}
+                                    className={`text-xs rounded px-3 py-2 transition ${
+                                        bulkGenerating
+                                            ? 'bg-blue-300 text-white cursor-wait'
+                                            : !descriptionAvailable
+                                            ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                                            : 'bg-blue-600 text-white hover:bg-blue-700'
+                                    }`}
+                                >
+                                    {bulkGenerating ? 'Generiere Story...' : 'Story mit KI erstellen'}
+                                </button>
+                            </div>
+                            {bulkGenerateError ? (
+                                <p className="text-xs text-red-600">{bulkGenerateError}</p>
+                            ) : !descriptionAvailable ? (
+                                <p className="text-xs text-slate-500">Erstelle zuerst eine Story-Beschreibung, damit die KI den Dialog planen kann.</p>
+                            ) : (
+                                <p className="text-xs text-slate-500">Die KI sorgt für einen freundlichen Einstieg, abwechslungsreiche Aufgaben und ein klares Ende.</p>
+                            )}
+                        </div>
+                    )}
                     <ol className="list-none pl-0 ml-0 space-y-4 mb-20 relative">
                         {story.storyItems.map((item: StoryItem, idx: number) => {
                             return <StoryItemCard key={item.id} item={item} index={idx + 1} editingItemId={editingItemId} setEditingItemId={setEditingItemId} creating={creating} />;

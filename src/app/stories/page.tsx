@@ -300,7 +300,7 @@ export default function StoriesPage() {
                                             descriptionGenerating ? 'bg-amber-500 text-white cursor-wait' : !titleHasContent || !subtitleHasContent ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
                                         }`}
                                     >
-                                        {descriptionGenerating ? 'Erstelle Vorschlag...' : 'Beschreibung vorschlagen'}
+                                        {descriptionGenerating ? 'Erstelle Vorschlag...' : 'Beschreibung mit KI erstellen'}
                                     </button>
                                     {descriptionError && <span className="text-red-600">{descriptionError}</span>}
                                     {!descriptionError && descriptionGenerating && <span className="text-slate-600">Die KI formuliert einen Vorschlag...</span>}
@@ -312,7 +312,7 @@ export default function StoriesPage() {
                                     {imagePreview ? (
                                         <img src={`data:${imagePreview.mime};base64,${imagePreview.base64}`} alt="Generierte Vorschau" className="w-full h-full object-cover" />
                                     ) : (
-                                        <span className="text-xs text-gray-500 text-center px-4">Noch kein Bild generiert. Beschreibe die Story und klicke anschließend auf &quot;Bild generieren&quot;.</span>
+                                        <span className="text-xs text-gray-500 text-center px-4">Noch kein Bild generiert. Beschreibe die Story und klicke anschließend auf &quot;Bild mit KI erstellen&quot;.</span>
                                     )}
                                 </div>
                                 <div className="flex flex-col sm:flex-row gap-2">
@@ -321,10 +321,14 @@ export default function StoriesPage() {
                                         onClick={handleGenerateStoryImage}
                                         disabled={imageGenerating || descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent}
                                         className={`text-xs rounded px-3 py-2 transition ${
-                                            imageGenerating ? 'bg-blue-400 text-white cursor-wait' : descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'
+                                            imageGenerating
+                                                ? 'bg-blue-400 text-white cursor-wait'
+                                                : descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent
+                                                ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                                                : 'bg-blue-600 text-white hover:bg-blue-700'
                                         }`}
                                     >
-                                        {imageGenerating ? 'Generiere...' : imagePreview ? 'Neu generieren' : 'Bild generieren'}
+                                        {imageGenerating ? 'Generiere...' : imagePreview ? 'Neu generieren' : 'Bild mit KI erstellen'}
                                     </button>
                                     {imagePreview && (
                                         <button
