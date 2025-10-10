@@ -202,7 +202,7 @@ export default function StoriesPage() {
             {loading ? (
                 <p>Loading...</p>
             ) : (
-                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 list-none p-0 m-0">
+                <ul className="grid grid-cols-2 max-[1000px]:grid-cols-1 gap-2 list-none p-0 m-0">
                     {stories.map((story: Story) => (
                         <li
                             key={story.id}
