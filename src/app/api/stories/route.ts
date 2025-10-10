@@ -21,6 +21,9 @@ export async function POST(request: NextRequest) {
   const title = typeof body?.title === 'string' ? body.title.trim() : '';
   const subtitle = typeof body?.subtitle === 'string' ? body.subtitle.trim() : '';
   const onboardingRequired = typeof body?.onboardingRequired === 'boolean' ? body.onboardingRequired : false;
+  const description = typeof body?.description === 'string' ? body.description : undefined;
+  const imageBase64 = typeof body?.imageBase64 === 'string' ? body.imageBase64.trim() : undefined;
+  const imageMimeType = typeof body?.imageMimeType === 'string' ? body.imageMimeType.trim() : undefined;
   let token = typeof body?.token === 'string' ? body.token.trim().toUpperCase() : '';
 
   if (!title) {
@@ -36,9 +39,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Token muss genau 6 Zeichen (A–Z/0–9) haben' }, { status: 400 });
   }
 
+  let imageBytes: Buffer | undefined;
+  if (imageBase64) {
+    try {
+      imageBytes = Buffer.from(imageBase64, 'base64');
+      if (!imageBytes || imageBytes.length === 0) {
+        throw new Error('Bilddaten ungültig');
+      }
+    } catch {
+      return NextResponse.json({ error: 'Bilddaten ungültig' }, { status: 400 });
+    }
+  }
+
+  const baseData = {
+    token,
+    title,
+    subtitle,
+    onboardingRequired,
+    ...(typeof description === 'string' ? { description } : {}),
+    ...(imageBytes
+      ? {
+          imageBase64Bytes: imageBytes,
+          imageMimeType: imageMimeType || 'image/png',
+        }
+      : {}),
+  };
+
   try {
     const created = await MyPrismaClient().story.create({
-      data: { token, title, subtitle, onboardingRequired },
+      data: baseData,
     });
     return NextResponse.json(created, { status: 201 });
   } catch (e: any) {
@@ -51,7 +80,10 @@ export async function POST(request: NextRequest) {
       for (let i = 0; i < 5; i++) {
         try {
           const created = await MyPrismaClient().story.create({
-            data: { token: generateToken(6), title, subtitle, onboardingRequired },
+            data: {
+              ...baseData,
+              token: generateToken(6),
+            },
           });
           return NextResponse.json(created, { status: 201 });
         } catch (e2: any) {

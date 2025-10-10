@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Story } from '@prisma/client';
 import Link from 'next/link';
 
@@ -9,6 +9,7 @@ export default function StoriesPage() {
     const [loading, setLoading] = useState(true);
     const [title, setTitle] = useState('');
     const [subtitle, setSubtitle] = useState('');
+    const [description, setDescription] = useState('');
     const [token, setToken] = useState('');
     const [creating, setCreating] = useState(false);
     const [createModalIn, setCreateModalIn] = useState(false);
@@ -17,6 +18,14 @@ export default function StoriesPage() {
     const [tokenAvailable, setTokenAvailable] = useState<boolean | null>(null);
     const [tokenChecking, setTokenChecking] = useState(false);
     const [onboardingRequired, setOnboardingRequired] = useState<boolean>(false);
+    const [imagePreview, setImagePreview] = useState<{ base64: string; mime: string; prompt?: string } | null>(null);
+    const [imageGenerating, setImageGenerating] = useState(false);
+    const [imageError, setImageError] = useState<string | null>(null);
+    const [descriptionGenerating, setDescriptionGenerating] = useState(false);
+    const [descriptionError, setDescriptionError] = useState<string | null>(null);
+    const titleHasContent = title.trim().length > 0;
+    const subtitleHasContent = subtitle.trim().length > 0;
+    const descriptionHasContent = description.trim().length > 0;
 
     const fetchStories = useCallback(async () => {
         setLoading(true);
@@ -55,6 +64,12 @@ export default function StoriesPage() {
             setToken((prev) => (prev ? prev : generateToken(6)));
             setCreateModalIn(false);
             requestAnimationFrame(() => setCreateModalIn(true));
+            setDescription('');
+            setImagePreview(null);
+            setImageError(null);
+            setImageGenerating(false);
+            setDescriptionGenerating(false);
+            setDescriptionError(null);
         } else {
             // Reset bei Abbruch
             setToken('');
@@ -62,6 +77,12 @@ export default function StoriesPage() {
             setTokenChecking(false);
             setOnboardingRequired(false);
             setCreateModalIn(false);
+            setDescription('');
+            setImagePreview(null);
+            setImageError(null);
+            setImageGenerating(false);
+            setDescriptionGenerating(false);
+            setDescriptionError(null);
         }
     }, [creating]);
 
@@ -93,22 +114,110 @@ export default function StoriesPage() {
         return () => clearTimeout(handle);
     }, [token, creating]);
 
+    async function handleSuggestDescription() {
+        if (descriptionGenerating) return;
+        if (!titleHasContent || !subtitleHasContent) {
+            setDescriptionError('Bitte gib Titel und Untertitel an, um eine Beschreibung zu erhalten.');
+            return;
+        }
+        setDescriptionError(null);
+        setDescriptionGenerating(true);
+        try {
+            const res = await fetch('/api/stories/suggest-description', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title.trim(), subtitle: subtitle.trim() }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error || 'Vorschlag fehlgeschlagen');
+            const suggestion = String(data?.suggestion || '').trim();
+            if (!suggestion) throw new Error('Kein Vorschlag erhalten');
+            setDescription(suggestion);
+            setImagePreview(null);
+            setImageError(null);
+        } catch (e: any) {
+            setDescriptionError(e?.message || 'Fehler bei der Beschreibungserstellung');
+        } finally {
+            setDescriptionGenerating(false);
+        }
+    }
+
+    async function handleGenerateStoryImage() {
+        if (imageGenerating) return;
+        if (!titleHasContent || !subtitleHasContent) {
+            setImageError('Bitte gib Titel und Untertitel an, um ein Bild zu generieren.');
+            return;
+        }
+        if (!descriptionHasContent) {
+            setImageError('Bitte gib zuerst eine Beschreibung ein, um ein Bild zu generieren.');
+            return;
+        }
+        const trimmedDescription = description.trim();
+        setImageError(null);
+        setImageGenerating(true);
+        try {
+            const res = await fetch('/api/stories/generate-image-preview', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: title.trim(),
+                    subtitle: subtitle.trim(),
+                    description: trimmedDescription,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error || 'Bildgenerierung fehlgeschlagen');
+            const base64 = String(data?.imageBase64 || '');
+            const mime = String(data?.imageMimeType || 'image/png');
+            if (!base64) throw new Error('Keine Bilddaten erhalten');
+            setImagePreview({ base64, mime, prompt: data?.prompt });
+        } catch (e: any) {
+            setImageError(e?.message || 'Fehler bei der Bildgenerierung');
+            setImagePreview(null);
+        } finally {
+            setImageGenerating(false);
+        }
+    }
+
     async function handleCreateStory() {
         setCreateError(null);
         setCreateSaving(true);
         try {
+            const trimmedTitle = title.trim();
+            const trimmedSubtitle = subtitle.trim();
+            if (!trimmedTitle || !trimmedSubtitle) {
+                throw new Error('Titel und Untertitel sind erforderlich.');
+            }
             const res = await fetch('/api/stories', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title, subtitle, token: token.toUpperCase().trim(), onboardingRequired }),
+                body: JSON.stringify({
+                    title: trimmedTitle,
+                    subtitle: trimmedSubtitle,
+                    description,
+                    token: token.toUpperCase().trim(),
+                    onboardingRequired,
+                    ...(imagePreview
+                        ? {
+                              imageBase64: imagePreview.base64,
+                              imageMimeType: imagePreview.mime,
+                          }
+                        : {}),
+                }),
             });
             if (res.status === 409) throw new Error('Token bereits vergeben');
             if (!res.ok) throw new Error('Erstellen fehlgeschlagen');
             const created: Story = await res.json();
             setTitle('');
             setSubtitle('');
+            setDescription('');
             setToken('');
             setOnboardingRequired(false);
+            setImagePreview(null);
+            setImageError(null);
+            setImageGenerating(false);
+            setDescriptionGenerating(false);
+            setDescriptionError(null);
             // navigate to new story
             window.location.href = `/stories/${created.token}`;
         } catch (e: any) {
@@ -135,11 +244,105 @@ export default function StoriesPage() {
                         window.setTimeout(() => setCreating(false), 200);
                     }}
                 >
-                    <div className={`relative w-full max-w-2xl rounded-none sm:rounded-lg bg-white p-4 sm:p-6 shadow-2xl transform transition-all duration-200 ease-out max-h-[85vh] overflow-y-auto ${createModalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`} onClick={(e) => e.stopPropagation()}>
+                    <div
+                        className={`relative w-full max-w-2xl rounded-none sm:rounded-lg bg-white p-4 sm:p-6 shadow-2xl transform transition-all duration-200 ease-out max-h-[85vh] overflow-y-auto ${createModalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}
+                        onClick={(e) => e.stopPropagation()}
+                    >
                         <div className="text-sm font-semibold mb-3">Neue Story</div>
                         <div className="space-y-2">
-                            <input type="text" className="w-full rounded border border-gray-300 text-sm h-12 px-3" placeholder="Titel der Story" value={title} onChange={(e) => setTitle(e.target.value)} />
-                            <input type="text" className="w-full rounded border border-gray-300 text-sm h-12 px-3" placeholder="Untertitel der Story" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
+                            <div className="space-y-1">
+                                <div className="text-xs text-gray-600 font-medium">Titel *</div>
+                                <input
+                                    type="text"
+                                    required
+                                    className={`w-full rounded text-sm h-12 px-3 border ${!titleHasContent ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'}`}
+                                    placeholder="Titel der Story"
+                                    value={title}
+                                    onChange={(e) => {
+                                        setTitle(e.target.value);
+                                        if (descriptionError) setDescriptionError(null);
+                                        if (imageError) setImageError(null);
+                                    }}
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <div className="text-xs text-gray-600 font-medium">Untertitel *</div>
+                                <input
+                                    type="text"
+                                    required
+                                    className={`w-full rounded text-sm h-12 px-3 border ${!subtitleHasContent ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'}`}
+                                    placeholder="Untertitel der Story"
+                                    value={subtitle}
+                                    onChange={(e) => {
+                                        setSubtitle(e.target.value);
+                                        if (descriptionError) setDescriptionError(null);
+                                        if (imageError) setImageError(null);
+                                    }}
+                                />
+                            </div>
+                            <div className="rounded border border-dashed border-gray-300 bg-gray-50 p-3 space-y-3">
+                                <textarea
+                                    className="w-full rounded border border-gray-300 text-sm min-h-[120px] px-3 py-3 bg-white"
+                                    placeholder="Beschreibung der Story"
+                                    value={description}
+                                    onChange={(e) => {
+                                        setDescription(e.target.value);
+                                        if (descriptionError) setDescriptionError(null);
+                                        if (imageError) setImageError(null);
+                                    }}
+                                />
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+                                    <button
+                                        type="button"
+                                        onClick={handleSuggestDescription}
+                                        disabled={descriptionGenerating || !titleHasContent || !subtitleHasContent}
+                                        className={`inline-flex items-center justify-center rounded px-3 py-2 transition ${
+                                            descriptionGenerating ? 'bg-amber-500 text-white cursor-wait' : !titleHasContent || !subtitleHasContent ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
+                                        }`}
+                                    >
+                                        {descriptionGenerating ? 'Erstelle Vorschlag...' : 'Beschreibung vorschlagen'}
+                                    </button>
+                                    {descriptionError && <span className="text-red-600">{descriptionError}</span>}
+                                    {!descriptionError && descriptionGenerating && <span className="text-slate-600">Die KI formuliert einen Vorschlag...</span>}
+                                </div>
+                                {!descriptionError && !descriptionGenerating && (!titleHasContent || !subtitleHasContent) && <span className="text-xs text-slate-500">Bitte gib Titel und Untertitel ein, um einen Vorschlag zu erhalten.</span>}
+                            </div>
+                            <div className="rounded border border-dashed border-gray-300 bg-gray-50 p-3 space-y-3">
+                                <div className="w-full h-48 bg-white border border-gray-200 rounded flex items-center justify-center overflow-hidden">
+                                    {imagePreview ? (
+                                        <img src={`data:${imagePreview.mime};base64,${imagePreview.base64}`} alt="Generierte Vorschau" className="w-full h-full object-cover" />
+                                    ) : (
+                                        <span className="text-xs text-gray-500 text-center px-4">Noch kein Bild generiert. Beschreibe die Story und klicke anschließend auf &quot;Bild generieren&quot;.</span>
+                                    )}
+                                </div>
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleGenerateStoryImage}
+                                        disabled={imageGenerating || descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent}
+                                        className={`text-xs rounded px-3 py-2 transition ${
+                                            imageGenerating ? 'bg-blue-400 text-white cursor-wait' : descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'
+                                        }`}
+                                    >
+                                        {imageGenerating ? 'Generiere...' : imagePreview ? 'Neu generieren' : 'Bild generieren'}
+                                    </button>
+                                    {imagePreview && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setImagePreview(null);
+                                                setImageError(null);
+                                            }}
+                                            className="text-xs rounded px-3 py-2 bg-gray-200 text-gray-700 hover:bg-gray-300 transition"
+                                        >
+                                            Bild entfernen
+                                        </button>
+                                    )}
+                                </div>
+                                {imageError && <p className="text-xs text-red-600">{imageError}</p>}
+                                {!imageError && (!titleHasContent || !subtitleHasContent) && <p className="text-xs text-slate-500">Titel und Untertitel sind erforderlich, um ein Bild zu generieren.</p>}
+                                {!imageError && imagePreview?.prompt && <p className="text-[11px] text-slate-500">Prompt: {imagePreview.prompt}</p>}
+                            </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
                                 <div>
                                     <div className="block text-xs text-gray-600">Zugangstoken für die Story</div>
@@ -180,7 +383,13 @@ export default function StoriesPage() {
                                             setCreateError(null);
                                             setTitle('');
                                             setSubtitle('');
+                                            setDescription('');
                                             setToken('');
+                                            setImagePreview(null);
+                                            setImageError(null);
+                                            setImageGenerating(false);
+                                            setDescriptionGenerating(false);
+                                            setDescriptionError(null);
                                         }, 200);
                                     }}
                                     className="text-xs rounded bg-gray-100 px-3 py-2 text-gray-700 hover:bg-gray-200 transition"
@@ -188,7 +397,7 @@ export default function StoriesPage() {
                                     Abbrechen
                                 </button>
                                 <button
-                                    disabled={createSaving || !title || !subtitle || !token || token.length !== 6 || tokenAvailable === false || tokenChecking}
+                                    disabled={createSaving || imageGenerating || descriptionGenerating || !titleHasContent || !subtitleHasContent || !token || token.length !== 6 || tokenAvailable === false || tokenChecking}
                                     onClick={handleCreateStory}
                                     className="text-xs rounded bg-green-600 px-3 py-2 text-white disabled:opacity-50 hover:bg-green-700 transition"
                                 >
@@ -217,9 +426,7 @@ export default function StoriesPage() {
                                         <p className="m-0 text-sm sm:text-md text-slate-700 break-words">{story.subtitle}</p>
                                         <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                                     </div>
-                                    <span className="border-[1px] border-gray-400 rounded px-3 sm:px-4 py-2 whitespace-nowrap font-mono text-xl sm:text-2xl text-gray-700 bg-blue-100 text-center w-full sm:w-auto">
-                                        {story.token}
-                                    </span>
+                                    <span className="border-[1px] border-gray-400 rounded px-3 sm:px-4 py-2 whitespace-nowrap font-mono text-xl sm:text-2xl text-gray-700 bg-blue-100 text-center w-full sm:w-auto">{story.token}</span>
                                 </div>
                             </Link>
                         </li>
