@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { getAllAccessEntries } from '@/actions/prisma-accesstoken-handler';
-import { DeleteAccessTokenFromDbButton, EditAccessTokenFromDbButton } from '@/components/buttons.component';
+import { EditAccessTokenFromDbButton } from '@/components/buttons.component';
+import { getAllStoriesWithImageFlag } from '@/actions/prisma-lesson-handler';
+import AdminStoryList from '@/components/admin-story-list';
 import { isLoggedInAsAdmin } from '@/utils/helper';
 import { redirect } from 'next/navigation';
 
@@ -9,6 +11,7 @@ const UserPage = async () => {
     if (!admin) return redirect('/');
 
     const tokens = await getAllAccessEntries();
+    const stories = (await getAllStoriesWithImageFlag()) ?? [];
 
     return (
         <>
@@ -25,6 +28,9 @@ const UserPage = async () => {
                         </Link>
                     </div>
                 </div>
+            </div>
+            <div className="w-full flex justify-center">
+                <AdminStoryList stories={stories} />
             </div>
             <div className="w-full flex justify-center">
                 <div className="bg-white p-8 mt-2 mb-20 rounded shadow-md w-full max-w-6xl">

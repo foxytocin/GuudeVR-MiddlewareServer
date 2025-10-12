@@ -63,7 +63,10 @@ export type StoryListEntry = {
     onboardingRequired: boolean;
     description: string | null;
     imageMimeType: string | null;
+    hasImage?: boolean;
 };
+
+export type StoryListEntryWithImage = StoryListEntry & { hasImage: boolean };
 
 export type StableDiffsuionRequest = {
     prompt: string;
