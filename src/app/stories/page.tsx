@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactEventHandler } from 'react';
 import type { Story } from '@prisma/client';
 import type { StoryListEntry } from '@/types';
 import Link from 'next/link';
@@ -27,6 +27,7 @@ export default function StoriesPage() {
     const titleHasContent = title.trim().length > 0;
     const subtitleHasContent = subtitle.trim().length > 0;
     const descriptionHasContent = description.trim().length > 0;
+    const transparentPixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
 
     const fetchStories = useCallback(async () => {
         setLoading(true);
@@ -228,6 +229,14 @@ export default function StoriesPage() {
         }
     }
 
+    const handleCardImageError: ReactEventHandler<HTMLImageElement> = (event) => {
+        const img = event.currentTarget;
+        if (img.dataset.fallback === 'true') return;
+        img.dataset.fallback = 'true';
+        img.src = transparentPixel;
+        img.classList.add('opacity-40', 'object-contain', 'bg-slate-100');
+    };
+
     return (
         <div className="max-w-6xl mx-auto px-3 sm:px-4">
             <h1>Stories</h1>
@@ -322,11 +331,7 @@ export default function StoriesPage() {
                                         onClick={handleGenerateStoryImage}
                                         disabled={imageGenerating || descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent}
                                         className={`text-xs rounded px-3 py-2 transition ${
-                                            imageGenerating
-                                                ? 'bg-blue-400 text-white cursor-wait'
-                                                : descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent
-                                                ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                                                : 'bg-blue-600 text-white hover:bg-blue-700'
+                                            imageGenerating ? 'bg-blue-400 text-white cursor-wait' : descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'
                                         }`}
                                     >
                                         {imageGenerating ? 'Generiere...' : imagePreview ? 'Neu generieren' : 'Bild mit KI erstellen'}
@@ -416,22 +421,22 @@ export default function StoriesPage() {
             {loading ? (
                 <p>Loading...</p>
             ) : (
-                <ul className="grid grid-cols-2 max-[1000px]:grid-cols-1 gap-2 list-none p-0 m-0">
+                <ul className="grid grid-cols-2 max-[1000px]:grid-cols-1 gap-2 list-none pb-6 m-0">
                     {stories.map((story: StoryListEntry) => (
-                        <li
-                            key={story.id}
-                            className="relative border-[1px] border-gray-400 rounded-lg overflow-hidden hover:shadow-md transition brightness-110 hover:brightness-100"
-                            style={{ backgroundImage: `url(/api/stories/${story.id}/image)`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-                        >
-                            <Link href={`/stories/${story.token}`} className="block no-underline hover:no-underline" style={{ textDecoration: 'none' }}>
-                                <div className="absolute inset-0 w-full h-full bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 z-0" />
-                                <div className="relative px-3 sm:px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 z-10">
-                                    <div className="text-left w-full sm:w-auto">
-                                        <h2 className="m-0 text-base sm:text-lg text-blue-950 font-bold break-words">{story.title}</h2>
-                                        <p className="m-0 text-sm sm:text-md text-slate-700 break-words">{story.subtitle}</p>
-                                        <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
+                        <li key={story.id} className="border border-gray-300 rounded-lg bg-white hover:shadow-md transition overflow-hidden">
+                            <Link href={`/stories/${story.token}`} className="group block no-underline hover:no-underline">
+                                <div className="flex flex-row items-stretch gap-3 sm:gap-4">
+                                    <div className="relative w-32 sm:w-32 md:w-36 aspect-square overflow-hidden bg-slate-200 flex-shrink-0 flex items-center justify-center">
+                                        <img src={`/api/stories/${story.id}/image`} alt={story.title} loading="lazy" onError={handleCardImageError} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                                     </div>
-                                    <span className="border-[1px] border-gray-400 rounded px-3 sm:px-4 py-2 whitespace-nowrap font-mono text-xl sm:text-2xl text-gray-700 bg-blue-100 text-center w-full sm:w-auto">{story.token}</span>
+                                    <div className="flex-1 min-w-0 flex flex-col gap-2 p-3 sm:p-4">
+                                        <div className="text-left">
+                                            <h2 className="m-0 text-base sm:text-lg text-blue-950 font-bold break-words">{story.title}</h2>
+                                            <p className="m-0 text-sm sm:text-md text-slate-700 break-words">{story.subtitle}</p>
+                                        </div>
+                                        <span className={`inline-flex w-fit text-xs text-slate-600 px-2 py-1 rounded ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
+                                        <span className="inline-flex border border-gray-400 rounded px-3 py-1 font-mono text-lg text-gray-700 bg-blue-100 w-fit">{story.token}</span>
+                                    </div>
                                 </div>
                             </Link>
                         </li>

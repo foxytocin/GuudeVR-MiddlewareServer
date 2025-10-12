@@ -53,7 +53,7 @@ export default async function UpdateUserForm() {
                         </div>
                         <div className="mb-4 w-1/3">
                             <label htmlFor="fuelsId" className="block text-sm font-medium text-gray-700">
-                                fuels ID*
+                                guudeID*
                             </label>
                             <input name="fuelsId" defaultValue={userData.fuelsId} placeholder="XXXXXX" minLength={6} maxLength={6} className="mt-1 p-2 border border-gray-300 rounded w-full" />
                         </div>
@@ -63,7 +63,7 @@ export default async function UpdateUserForm() {
                     </button>
                     <CancleButton redirectUrl={`/`} buttonTitle={'Cancel'} buttonColor={'red'} />
                 </form>
-                <p className="text-sm font-light mt-4">* optional to connect account with fuelsME-Application</p>
+                <p className="text-sm font-light mt-4">* optional to connect account with GuudeVR-Application</p>
             </div>
         </div>
     );
