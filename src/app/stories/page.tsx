@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Story } from '@prisma/client';
+import type { Story } from '@prisma/client';
+import type { StoryListEntry } from '@/types';
 import Link from 'next/link';
 
 export default function StoriesPage() {
-    const [stories, setStories] = useState<Story[]>([]);
+    const [stories, setStories] = useState<StoryListEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [title, setTitle] = useState('');
     const [subtitle, setSubtitle] = useState('');
@@ -416,7 +417,7 @@ export default function StoriesPage() {
                 <p>Loading...</p>
             ) : (
                 <ul className="grid grid-cols-2 max-[1000px]:grid-cols-1 gap-2 list-none p-0 m-0">
-                    {stories.map((story: Story) => (
+                    {stories.map((story: StoryListEntry) => (
                         <li
                             key={story.id}
                             className="relative border-[1px] border-gray-400 rounded-lg overflow-hidden hover:shadow-md transition brightness-110 hover:brightness-100"

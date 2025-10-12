@@ -53,6 +53,18 @@ export type AnalysesDataResponse = {
     sentiment_assessments: any;
 };
 
+export type StoryListEntry = {
+    id: number;
+    createdAt: Date;
+    updatedAt: Date;
+    token: string;
+    title: string;
+    subtitle: string;
+    onboardingRequired: boolean;
+    description: string | null;
+    imageMimeType: string | null;
+};
+
 export type StableDiffsuionRequest = {
     prompt: string;
     negative_prompt: string;

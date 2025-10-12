@@ -1,6 +1,7 @@
 'use server';
 
 import MyPrismaClient from '@/utils/prisma-client';
+import type { StoryListEntry } from '@/types';
 import { Story } from '@prisma/client';
 
 export async function getStoryByToken(token: string): Promise<Story | null> {
@@ -20,9 +21,22 @@ export async function getStoryByToken(token: string): Promise<Story | null> {
     }
 }
 
-export async function getAllStories(): Promise<Story[] | null> {
+export async function getAllStories(): Promise<StoryListEntry[] | null> {
     try {
-        const stories = await MyPrismaClient().story.findMany({ orderBy: { createdAt: 'desc' } });
+        const stories = await MyPrismaClient().story.findMany({
+            orderBy: { createdAt: 'desc' },
+            select: {
+                id: true,
+                createdAt: true,
+                updatedAt: true,
+                token: true,
+                title: true,
+                subtitle: true,
+                onboardingRequired: true,
+                description: true,
+                imageMimeType: true,
+            },
+        });
         if (stories) return stories;
         return null;
     } catch (error) {
