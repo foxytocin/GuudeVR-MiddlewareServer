@@ -255,6 +255,7 @@ export default function StoryPage({ params }: PageProps) {
     }
 
     const descriptionAvailable = Boolean(String((story as any).description || '').trim());
+    const descriptionText = descriptionAvailable ? String((story as any).description || '').trim() : '';
     const hasImage = Boolean((story as any).imageBase64Bytes || imageReadyTs);
     const noItems = !story.storyItems || story.storyItems.length === 0;
 
@@ -268,84 +269,95 @@ export default function StoryPage({ params }: PageProps) {
                     {/* Display mode */}
                     {editingItemId !== -1 && (
                         <>
-                            <h1 className="text-3xl font-semibold">{story.title}</h1>
-                            {story.subtitle && <p className="text-slate-700">{story.subtitle}</p>}
-                            {(story as any).imageBase64Bytes || imageReadyTs ? (
-                                <div className="mt-3">
-                                    <img src={`/api/stories/${story.id}/image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`} alt="Story Bild" className="w-full h-48 object-cover rounded" />
-                                </div>
-                            ) : null}
-                            {(story as any).description ? (
-                                <div className="mt-3">
-                                    <p className="text-slate-700 whitespace-pre-line">{(story as any).description}</p>
-                                </div>
-                            ) : (
-                                <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
-                                    <p className="flex-1 text-xs text-slate-600">Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis von Titel, Untertitel und ggf. vorhandenen Items vorschlagen lassen – danach steht dir auch die Bildgenerierung mit KI zur Verfügung.</p>
-                                    <button
-                                        type="button"
-                                        id="suggest-description-btn"
-                                        onClick={async () => {
-                                            try {
-                                                const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
-                                                if (btn) {
-                                                    btn.disabled = true;
-                                                    btn.innerText = 'Vorschlag wird erstellt...';
-                                                }
-                                                const res = await fetch(`/api/stories/${story.id}/suggest-description`, { method: 'POST' });
-                                                const data = await res.json();
-                                                if (!res.ok) throw new Error(data?.error || 'Vorschlag fehlgeschlagen');
-                                                const suggestion = String(data?.suggestion || '').trim();
-                                                if (!suggestion) throw new Error('Leerer Vorschlag');
-                                                // Save immediately
-                                                const put = await fetch(`/api/stories/${story.id}`, {
-                                                    method: 'PUT',
-                                                    headers: { 'Content-Type': 'application/json' },
-                                                    body: JSON.stringify({ description: suggestion }),
-                                                });
-                                                const updated = await put.json();
-                                                if (!put.ok) throw new Error(updated?.error || 'Speichern fehlgeschlagen');
-                                                // update local state
-                                                setStory((prev) => (prev ? ({ ...prev, description: suggestion } as any) : prev));
-                                            } catch (e: any) {
-                                                alert(e.message || 'Fehler beim Erstellen der Beschreibung');
-                                            } finally {
-                                                const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
-                                                if (btn) {
-                                                    btn.disabled = false;
-                                                    btn.innerText = 'Beschreibung mit KI erstellen';
-                                                }
-                                            }
-                                        }}
-                                        className="w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 bg-blue-600 text-white hover:bg-blue-700 transition"
-                                    >
-                                        Beschreibung mit KI erstellen
-                                    </button>
-                                </div>
-                            )}
-                            <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'}`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
-                            <div className="mt-3 text-xs text-slate-600">
-                                {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
-                                {story.updatedAt && <span className="ml-3">Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
-                            </div>
-
-                            {/* Hover actions: appear when header is hovered */}
-                            <div className="mt-3 flex gap-2 sm:mt-0 sm:absolute sm:right-0 sm:top-6 sm:opacity-0 sm:group-hover:opacity-100 transition">
-                                <button
-                                    type="button"
-                                    onClick={(e) => handleGenerateStoryImage(e.currentTarget as HTMLButtonElement)}
-                                    disabled={!descriptionAvailable}
-                                    className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
-                                >
-                                    {hasImage ? 'Neues Bild mit KI erstellen' : 'Bild mit KI erstellen'}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (document.getElementById('edit-modal-story')) return;
-                                        const overlay = document.createElement('div');
-                                        overlay.id = 'edit-modal-story';
-                                        overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 sm:p-6 opacity-0 transition-opacity duration-200';
+                            <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
+                                {hasImage && (
+                                    <div className="order-1 flex justify-center md:justify-start">
+                                        <div className="relative w-full max-w-full md:max-w-md aspect-square overflow-hidden rounded border border-slate-200 shadow-sm">
+                                            <img
+                                                src={`/api/stories/${story.id}/image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`}
+                                                alt="Story Bild"
+                                                className="absolute inset-0 h-full w-full object-cover"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="order-2 flex flex-col gap-3">
+                                    <div>
+                                        <h1 className="text-3xl font-semibold">{story.title}</h1>
+                                        {story.subtitle && <p className="text-slate-700">{story.subtitle}</p>}
+                                    </div>
+                                    {descriptionAvailable ? (
+                                        <p className="text-slate-700 whitespace-pre-line">{descriptionText}</p>
+                                    ) : (
+                                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
+                                            <p className="flex-1 text-xs text-slate-600">
+                                                Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis von Titel, Untertitel und ggf. vorhandenen Items vorschlagen lassen – danach steht dir auch die Bildgenerierung mit KI
+                                                zur Verfügung.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                id="suggest-description-btn"
+                                                onClick={async () => {
+                                                    try {
+                                                        const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
+                                                        if (btn) {
+                                                            btn.disabled = true;
+                                                            btn.innerText = 'Vorschlag wird erstellt...';
+                                                        }
+                                                        const res = await fetch(`/api/stories/${story.id}/suggest-description`, { method: 'POST' });
+                                                        const data = await res.json();
+                                                        if (!res.ok) throw new Error(data?.error || 'Vorschlag fehlgeschlagen');
+                                                        const suggestion = String(data?.suggestion || '').trim();
+                                                        if (!suggestion) throw new Error('Leerer Vorschlag');
+                                                        const put = await fetch(`/api/stories/${story.id}`, {
+                                                            method: 'PUT',
+                                                            headers: { 'Content-Type': 'application/json' },
+                                                            body: JSON.stringify({ description: suggestion }),
+                                                        });
+                                                        const updated = await put.json();
+                                                        if (!put.ok) throw new Error(updated?.error || 'Speichern fehlgeschlagen');
+                                                        setStory((prev) => (prev ? ({ ...prev, description: suggestion } as any) : prev));
+                                                    } catch (e: any) {
+                                                        alert(e.message || 'Fehler beim Erstellen der Beschreibung');
+                                                    } finally {
+                                                        const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
+                                                        if (btn) {
+                                                            btn.disabled = false;
+                                                            btn.innerText = 'Beschreibung mit KI erstellen';
+                                                        }
+                                                    }
+                                                }}
+                                                className="w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 bg-blue-600 text-white hover:bg-blue-700 transition"
+                                            >
+                                                Beschreibung mit KI erstellen
+                                            </button>
+                                        </div>
+                                    )}
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'} px-2 py-1 rounded`}>
+                                            {story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
+                                        </span>
+                                        <div className="text-xs text-slate-500 flex flex-wrap gap-3">
+                                            {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
+                                            {story.updatedAt && <span>Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={(e) => handleGenerateStoryImage(e.currentTarget as HTMLButtonElement)}
+                                            disabled={!descriptionAvailable}
+                                            className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                        >
+                                            {hasImage ? 'Neues Bild mit KI erstellen' : 'Bild mit KI erstellen'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (document.getElementById('edit-modal-story')) return;
+                                                const overlay = document.createElement('div');
+                                                overlay.id = 'edit-modal-story';
+                                                overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 sm:p-6 opacity-0 transition-opacity duration-200';
 
                                         const titleVal = String(story.title || '');
                                         const subtitleVal = String(story.subtitle || '');
@@ -567,6 +579,8 @@ export default function StoryPage({ params }: PageProps) {
                                     Löschen
                                 </button>
                             </div>
+                        </div>
+                    </div>
                         </>
                     )}
 
