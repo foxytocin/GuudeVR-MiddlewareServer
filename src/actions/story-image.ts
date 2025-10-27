@@ -4,6 +4,7 @@ import MyPrismaClient from '@/utils/prisma-client';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 import { generateOpenAIImageBase64 } from '@/actions/openai-images';
 import { compressBase64 } from '@/utils/image-compress';
+import { v4 as uuidv4 } from 'uuid';
 
 const allowedSizes = ['256x256', '512x512', '1024x1024'] as const;
 const allowedQuality = ['standard', 'hd'] as const;
@@ -126,11 +127,12 @@ export async function generateImageForStory(storyId: number, overrides: StoryIma
         maxHeight: options.maxEdge,
     });
 
-    await MyPrismaClient().story.update({
-        where: { id: storyId },
+    // Persist as separate Image linked to Story; first image becomes the main one
+    await MyPrismaClient().image.create({
         data: {
             imageBase64Bytes: bytes,
             imageMimeType: mime,
+            story: { connect: { id: storyId } },
         },
     });
 

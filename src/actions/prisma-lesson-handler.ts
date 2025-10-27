@@ -7,17 +7,22 @@ import { Story } from '@prisma/client';
 export async function getStoryByToken(token: string): Promise<Story | null> {
     try {
         const story = await MyPrismaClient().story.findUnique({
-            where: {
-                token: token,
-            },
-            include: {
-                storyItems: true,
-            },
+            where: { token },
+            include: { storyItems: true, _count: { select: { images: true } } },
         });
         if (story) return story;
         return null;
     } catch (error) {
-        return null;
+        // Fallback for environments where DB schema migration (images relation) is not yet applied
+        try {
+            const story = await MyPrismaClient().story.findUnique({
+                where: { token },
+                include: { storyItems: true },
+            });
+            return story ?? null;
+        } catch {
+            return null;
+        }
     }
 }
 
@@ -34,26 +39,52 @@ export async function getAllStoriesWithImageFlag(): Promise<StoryListEntryWithIm
                 subtitle: true,
                 onboardingRequired: true,
                 description: true,
-                imageMimeType: true,
-                imageBase64Bytes: true,
+                _count: { select: { images: true } },
             },
         });
         if (!stories) return null;
-        return stories.map((story) => {
-            const { imageBase64Bytes, ...meta } = story;
-            const length =
-                imageBase64Bytes instanceof Uint8Array
-                    ? imageBase64Bytes.byteLength
-                    : imageBase64Bytes
-                    ? (imageBase64Bytes as Buffer).length
-                    : 0;
-            return {
-                ...meta,
-                hasImage: length > 0,
-            };
-        });
+        return stories.map((story) => ({
+            id: story.id,
+            createdAt: story.createdAt,
+            updatedAt: story.updatedAt,
+            token: story.token,
+            title: story.title,
+            subtitle: story.subtitle,
+            onboardingRequired: story.onboardingRequired,
+            description: story.description,
+            hasImage: (story._count?.images || 0) > 0,
+        }));
     } catch (error) {
-        return null;
+        // Fallback without images relation
+        try {
+            const stories = await MyPrismaClient().story.findMany({
+                orderBy: { createdAt: 'desc' },
+                select: {
+                    id: true,
+                    createdAt: true,
+                    updatedAt: true,
+                    token: true,
+                    title: true,
+                    subtitle: true,
+                    onboardingRequired: true,
+                    description: true,
+                },
+            });
+            if (!stories) return null;
+            return stories.map((s) => ({
+                id: s.id,
+                createdAt: s.createdAt,
+                updatedAt: s.updatedAt,
+                token: s.token,
+                title: s.title,
+                subtitle: s.subtitle,
+                onboardingRequired: s.onboardingRequired,
+                description: s.description,
+                hasImage: false,
+            }));
+        } catch {
+            return null;
+        }
     }
 }
 
@@ -71,12 +102,43 @@ export async function getAllStories(): Promise<StoryListEntry[] | null> {
                 subtitle: true,
                 onboardingRequired: true,
                 description: true,
-                imageMimeType: true,
+                _count: { select: { images: true } },
             },
         });
-        if (stories) return stories;
+        if (stories) {
+            return stories.map((s) => ({
+                id: s.id,
+                createdAt: s.createdAt,
+                updatedAt: s.updatedAt,
+                token: s.token,
+                title: s.title,
+                subtitle: s.subtitle,
+                onboardingRequired: s.onboardingRequired,
+                description: s.description,
+                hasImage: (s._count?.images || 0) > 0,
+            }));
+        }
         return null;
     } catch (error) {
-        return null;
+        // Fallback without images relation
+        try {
+            const stories = await MyPrismaClient().story.findMany({
+                orderBy: { createdAt: 'desc' },
+                select: {
+                    id: true,
+                    createdAt: true,
+                    updatedAt: true,
+                    token: true,
+                    title: true,
+                    subtitle: true,
+                    onboardingRequired: true,
+                    description: true,
+                },
+            });
+            if (stories) return stories as any;
+            return null;
+        } catch {
+            return null;
+        }
     }
 }

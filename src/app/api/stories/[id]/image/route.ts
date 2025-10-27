@@ -13,14 +13,15 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         return new NextResponse('Bad Request', { status: 400 });
     }
 
-    const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { imageBase64Bytes: true, imageMimeType: true } });
-    if (!story || !story.imageBase64Bytes) {
+    // Load the first image for the story (by creation time)
+    const image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum }, orderBy: { createdAt: 'asc' } });
+    if (!image || !image.imageBase64Bytes) {
         return new NextResponse('Not Found', { status: 404 });
     }
 
-    const mime = story.imageMimeType || 'image/png';
+    const mime = image.imageMimeType || 'image/png';
     // Convert to a standards-compliant BodyInit (ArrayBuffer/Blob), not Node Buffer
-    const raw: unknown = story.imageBase64Bytes as unknown;
+    const raw: unknown = image.imageBase64Bytes as unknown;
     let u8: Uint8Array;
     if (raw instanceof Uint8Array) {
         u8 = raw;

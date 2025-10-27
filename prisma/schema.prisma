@@ -11,27 +11,13 @@ datasource db {
 }
 
 model Image {
-  id                  Int      @id @default(autoincrement())
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-  token               String   @unique
-  canvasId            String   @default("undefined")
-  creator             String
-  playerNetId         String   @default("undefined")
-  visionDescription   String?  @db.Text
-  prompt              String?  @db.Text
-  negativePrompt      String?  @db.Text
-  stylePrompt         String?  @db.Text
-  negativeStylePrompt String?  @db.Text
-  spokenText          String?  @db.Text
-  finalPrompt         String?  @db.Text
-  finalNegativePrompt String?  @db.Text
-  imageBase64Bytes    Bytes
-  mood                Float    @default(0)
-  perspective         Float    @default(0)
-  fuelsId             String?
-  lesson              Lesson?  @relation(fields: [lessonId], references: [id])
-  lessonId            Int?
+  id               Int      @id @default(autoincrement())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  imageBase64Bytes Bytes
+  imageMimeType    String?  @default("image/png")
+  story            Story?   @relation(fields: [storyId], references: [id])
+  storyId          Int?
 }
 
 model User {
@@ -57,7 +43,6 @@ model Lesson {
   description String?
   user        User     @relation(fields: [userId], references: [id])
   userId      Int
-  images      Image[]
   lessonId    String   @unique
   access      Access?  @relation(fields: [accessId], references: [id])
   accessId    Int?
@@ -93,9 +78,8 @@ model Story {
   subtitle           String
   onboardingRequired Boolean     @default(false)
   description        String?     @db.Text
-  imageBase64Bytes   Bytes?
-  imageMimeType      String?     @default("image/png")
   storyItems         StoryItem[]
+  images             Image[]
 }
 
 model StoryItem {

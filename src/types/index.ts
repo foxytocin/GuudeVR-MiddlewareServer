@@ -62,7 +62,6 @@ export type StoryListEntry = {
     subtitle: string;
     onboardingRequired: boolean;
     description: string | null;
-    imageMimeType: string | null;
     hasImage?: boolean;
 };
 

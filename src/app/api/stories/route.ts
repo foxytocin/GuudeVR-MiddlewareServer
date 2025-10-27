@@ -57,18 +57,22 @@ export async function POST(request: NextRequest) {
     subtitle,
     onboardingRequired,
     ...(typeof description === 'string' ? { description } : {}),
-    ...(imageBytes
-      ? {
-          imageBase64Bytes: imageBytes,
-          imageMimeType: imageMimeType || 'image/png',
-        }
-      : {}),
   };
 
   try {
     const created = await MyPrismaClient().story.create({
       data: baseData,
     });
+    if (imageBytes) {
+      // Create initial story image as separate Image entity
+      await MyPrismaClient().image.create({
+        data: {
+          imageBase64Bytes: imageBytes,
+          imageMimeType: imageMimeType || 'image/png',
+          story: { connect: { id: created.id } },
+        },
+      });
+    }
     return NextResponse.json(created, { status: 201 });
   } catch (e: any) {
     // Bei benutzerdefiniertem Token 409 zurückgeben, damit UI sinnvoll reagieren kann

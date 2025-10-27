@@ -178,7 +178,7 @@ export default function StoryPage({ params }: PageProps) {
                 throw new Error(err?.error || 'Generierung fehlgeschlagen');
             }
             setImageReadyTs(Date.now());
-            setStory((prev) => (prev ? ({ ...prev, imageBase64Bytes: true } as any) : prev));
+            setStory((prev) => (prev ? ({ ...prev, _count: { ...(prev as any)?._count, images: 1 } } as any) : prev));
             router.refresh();
         } catch (e: any) {
             alert(e.message || 'Fehler bei der Bildgenerierung');
@@ -256,7 +256,7 @@ export default function StoryPage({ params }: PageProps) {
 
     const descriptionAvailable = Boolean(String((story as any).description || '').trim());
     const descriptionText = descriptionAvailable ? String((story as any).description || '').trim() : '';
-    const hasImage = Boolean((story as any).imageBase64Bytes || imageReadyTs);
+    const hasImage = Boolean(((story as any)?._count?.images || 0) > 0 || imageReadyTs);
     const noItems = !story.storyItems || story.storyItems.length === 0;
 
     return (
