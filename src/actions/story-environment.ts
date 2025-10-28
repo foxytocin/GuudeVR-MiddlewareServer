@@ -36,13 +36,18 @@ export async function generateEnvironmentPanoramaForStory(storyId: number, overr
     // Compose a Stable Diffusion friendly prompt for equirectangular panorama
     const sdPrompt = [
         envSummary,
-        'photorealistic, 360° equirectangular panoramic environment, 2:1 aspect ratio',
-        'seen through windows and doors in a building context',
-        'realistic natural lighting, detailed textures, consistent horizon at mid-height',
-        'ultra wide view, seamless edges, no text, no people, no watermarks, high quality, sharp focus',
+        'photorealistic, 360 grad equirectangular panoramic environment (2:1)',
+        'viewed from inside through windows, exterior landscape at distance',
+        'wide open vista, long shot, distant scenery, layered depth, atmospheric perspective',
+        'horizon clearly visible and centered, more ground and more sky visible, balanced natural lighting, seamless edges, high distant detail, high quality, sharp focus, no people, no text',
     ].join(', ');
 
-    const negative = 'text, caption, watermark, logo, people, person, human, crowd, indoors, interior, fisheye, extreme distortion, lowres, blurry, artifacts, jpeg artifacts, low quality';
+    const negative = [
+        'close-up, extreme close-up, macro, foreground object, near object, tight framing, giant tree close to camera',
+        'fisheye, strong distortion, vignette, oversharpen, posterize',
+        'text, caption, watermark, logo, people, person, human, crowd, indoors, interior',
+        'lowres, blurry, noisy, artifacts, jpeg artifacts, low quality',
+    ].join(', ');
 
     // SD settings (use 2:1 for skybox)
     const defW = toNum(process.env.ENV_PANO_WIDTH, 2048);
