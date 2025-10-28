@@ -13,8 +13,12 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         return new NextResponse('Bad Request', { status: 400 });
     }
 
-    // Load the first image for the story (by creation time)
-    const image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum }, orderBy: { createdAt: 'asc' } });
+    // Prefer the first non-environment image (by creation time)
+    let image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum, isEnvironment: false }, orderBy: { createdAt: 'asc' } });
+    if (!image) {
+        // Fallback: any image
+        image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum }, orderBy: { createdAt: 'asc' } });
+    }
     if (!image || !image.imageBase64Bytes) {
         return new NextResponse('Not Found', { status: 404 });
     }

@@ -16,6 +16,7 @@ model Image {
   updatedAt        DateTime @updatedAt
   imageBase64Bytes Bytes
   imageMimeType    String?  @default("image/png")
+  isEnvironment    Boolean  @default(false)
   story            Story?   @relation(fields: [storyId], references: [id])
   storyId          Int?
 }

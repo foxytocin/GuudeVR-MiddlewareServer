@@ -36,6 +36,8 @@ export default function StoryPage({ params }: PageProps) {
     const [kiLoading, setKiLoading] = useState(false);
     const [kiError, setKiError] = useState<string | null>(null);
     const [imageReadyTs, setImageReadyTs] = useState<number | null>(null);
+    const [envReadyTs, setEnvReadyTs] = useState<number | null>(null);
+    const [hasEnvironment, setHasEnvironment] = useState<boolean>(false);
     const [bulkGenerateCount, setBulkGenerateCount] = useState(10);
     const [bulkGenerating, setBulkGenerating] = useState(false);
     const [bulkGenerateError, setBulkGenerateError] = useState<string | null>(null);
@@ -70,10 +72,24 @@ export default function StoryPage({ params }: PageProps) {
             }
         }
         load();
+        // placeholder; actual env check happens once story is loaded
         return () => {
             cancelled = true;
         };
     }, [storieToken]);
+
+    // After story is available, check if an environment image exists
+    useEffect(() => {
+        (async () => {
+            try {
+                if (!story) return;
+                const res = await fetch(`/api/stories/${story.id}/environment-image`, { method: 'HEAD', cache: 'no-store' });
+                setHasEnvironment(res.ok);
+            } catch {
+                setHasEnvironment(false);
+            }
+        })();
+    }, [story]);
 
     async function handleCreateNewItem() {
         if (!story) return;
@@ -190,6 +206,36 @@ export default function StoryPage({ params }: PageProps) {
         }
     }
 
+    async function handleGenerateEnvironment(button?: HTMLButtonElement | null) {
+        if (!story) return;
+        const description = String((story as any).description || '').trim();
+        if (!description) {
+            alert('Bitte ergänze zuerst eine Beschreibung.');
+            return;
+        }
+        if (button) {
+            button.disabled = true;
+            button.innerText = 'Erzeuge Umgebung...';
+        }
+        try {
+            const res = await fetch(`/api/stories/${story.id}/generate-environment`, { method: 'POST' });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({} as any));
+                throw new Error(err?.error || 'Generierung fehlgeschlagen');
+            }
+            setEnvReadyTs(Date.now());
+            setHasEnvironment(true);
+            router.refresh();
+        } catch (e: any) {
+            alert(e.message || 'Fehler bei der Umgebungs-Generierung');
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.innerText = 'Umgebung (SD, 2:1) erstellen';
+            }
+        }
+    }
+
     async function handleGenerateInitialItems() {
         if (!story || bulkGenerating) return;
         setBulkGenerateError(null);
@@ -270,15 +316,26 @@ export default function StoryPage({ params }: PageProps) {
                     {editingItemId !== -1 && (
                         <>
                             <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
-                                {hasImage && (
-                                    <div className="order-1 flex justify-center md:justify-start">
-                                        <div className="relative w-full max-w-full md:max-w-md aspect-square overflow-hidden rounded border border-slate-200 shadow-sm">
-                                            <img
-                                                src={`/api/stories/${story.id}/image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`}
-                                                alt="Story Bild"
-                                                className="absolute inset-0 h-full w-full object-cover"
-                                            />
-                                        </div>
+                                {(hasImage || hasEnvironment) && (
+                                    <div className="order-1 flex flex-col gap-3 justify-center md:justify-start">
+                                        {hasImage && (
+                                            <div className="relative w-full max-w-full md:max-w-md aspect-square overflow-hidden rounded border border-slate-200 shadow-sm">
+                                                <img
+                                                    src={`/api/stories/${story.id}/image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`}
+                                                    alt="Story Bild"
+                                                    className="absolute inset-0 h-full w-full object-cover"
+                                                />
+                                            </div>
+                                        )}
+                                        {hasEnvironment && (
+                                            <div className="relative w-full max-w-full md:max-w-2xl aspect-[2/1] overflow-hidden rounded border border-slate-200 shadow-sm">
+                                                <img
+                                                    src={`/api/stories/${story.id}/environment-image${envReadyTs ? `?t=${envReadyTs}` : ''}`}
+                                                    alt="Umgebungsbild (Panorama)"
+                                                    className="absolute inset-0 h-full w-full object-cover"
+                                                />
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                                 <div className="order-2 flex flex-col gap-3">
@@ -350,6 +407,14 @@ export default function StoryPage({ params }: PageProps) {
                                             className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
                                         >
                                             {hasImage ? 'Neues Bild mit KI erstellen' : 'Bild mit KI erstellen'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => handleGenerateEnvironment(e.currentTarget as HTMLButtonElement)}
+                                            disabled={!descriptionAvailable}
+                                            className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                        >
+                                            Umgebung (SD, 2:1) erstellen
                                         </button>
                                         <button
                                             type="button"

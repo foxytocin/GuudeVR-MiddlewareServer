@@ -139,6 +139,8 @@ export type MiddlewareServerRequest = {
     batchSize?: number;
     steps?: number;
     tiling?: boolean;
+    width?: number;
+    height?: number;
 };
 
 export type ChatGPTDataRequest = {

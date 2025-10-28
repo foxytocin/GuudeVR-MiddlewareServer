@@ -132,6 +132,7 @@ export async function generateImageForStory(storyId: number, overrides: StoryIma
         data: {
             imageBase64Bytes: bytes,
             imageMimeType: mime,
+            isEnvironment: false,
             story: { connect: { id: storyId } },
         },
     });

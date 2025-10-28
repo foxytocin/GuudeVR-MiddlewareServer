@@ -36,7 +36,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         const images = await MyPrismaClient().image.findMany({
             where: { storyId: idNum },
             orderBy: { createdAt: 'asc' },
-            select: { id: true, imageBase64Bytes: true, imageMimeType: true, createdAt: true, updatedAt: true },
+            select: { id: true, imageBase64Bytes: true, imageMimeType: true, createdAt: true, updatedAt: true, isEnvironment: true },
         });
 
         const result = await Promise.all(
@@ -61,6 +61,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                     id: img.id,
                     createdAt: img.createdAt,
                     updatedAt: img.updatedAt,
+                    isEnvironment: (img as any).isEnvironment === true,
                     imageMimeType: mime,
                     imageBase64: base64,
                 };
