@@ -330,7 +330,7 @@ export default function StoryPage({ params }: PageProps) {
                                         {hasEnvironment && (
                                             <div className="relative w-full max-w-full md:max-w-2xl aspect-[2/1] overflow-hidden rounded border border-slate-200 shadow-sm">
                                                 <img
-                                                    src={`/api/stories/${story.id}/environment-image${envReadyTs ? `?t=${envReadyTs}` : ''}`}
+                                                    src={`/api/stories/${story.id}/environment-image?fmt=jpeg&max=2048&q=85${envReadyTs ? `&t=${envReadyTs}` : ''}`}
                                                     alt="Umgebungsbild (Panorama)"
                                                     className="absolute inset-0 h-full w-full object-cover"
                                                 />
