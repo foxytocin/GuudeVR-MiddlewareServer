@@ -5,6 +5,7 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
+import { compressBuffer, type CompressTarget } from '@/utils/image-compress';
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
     noStore();
@@ -13,18 +14,23 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         return new NextResponse('Bad Request', { status: 400 });
     }
 
-    // Prefer the first non-environment image (by creation time)
-    let image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum, isEnvironment: false }, orderBy: { createdAt: 'asc' } });
-    if (!image) {
-        // Fallback: any image
-        image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum }, orderBy: { createdAt: 'asc' } });
-    }
+    // Fetch explicitly linked logo image
+    const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { logoImageId: true } } as any);
+    const imageId = (story as any)?.logoImageId as number | null | undefined;
+    const image = imageId ? await MyPrismaClient().image.findUnique({ where: { id: imageId } }) : null;
     if (!image || !image.imageBase64Bytes) {
         return new NextResponse('Not Found', { status: 404 });
     }
 
-    const mime = image.imageMimeType || 'image/png';
-    // Convert to a standards-compliant BodyInit (ArrayBuffer/Blob), not Node Buffer
+    const url = new URL(request.url);
+    const fmtParam = (url.searchParams.get('fmt') || url.searchParams.get('format') || '').toLowerCase();
+    const qualityParam = url.searchParams.get('q');
+    const maxParam = url.searchParams.get('max');
+    const wantTarget: CompressTarget | null = fmtParam === 'jpeg' || fmtParam === 'jpg' ? 'jpeg' : fmtParam === 'png' ? 'png' : fmtParam === 'webp' ? 'webp' : null;
+    const outQ = Number(qualityParam);
+    const maxEdge = Number(maxParam);
+
+    let mime = image.imageMimeType || 'image/png';
     const raw: unknown = image.imageBase64Bytes as unknown;
     let u8: Uint8Array;
     if (raw instanceof Uint8Array) {
@@ -38,11 +44,18 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         const buf = Buffer.from(raw as any);
         u8 = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
     }
-    // Ensure the data is backed by a plain ArrayBuffer (not a SharedArrayBuffer) by copying into a new Uint8Array,
-    // then pass the ArrayBuffer to Blob to avoid type incompatibility with SharedArrayBuffer.
-    const copy = new Uint8Array(u8.byteLength);
-    copy.set(u8, 0);
-    const blob = new Blob([copy.buffer], { type: mime });
+    let bytes = Buffer.from(u8);
+    if (wantTarget) {
+        const { bytes: out, mime: outMime } = await compressBuffer(bytes, {
+            target: wantTarget,
+            quality: Number.isFinite(outQ) ? Math.max(1, Math.min(100, outQ)) : 80,
+            maxWidth: Number.isFinite(maxEdge) ? Math.max(32, Math.min(4096, maxEdge)) : 1024,
+            maxHeight: Number.isFinite(maxEdge) ? Math.max(32, Math.min(4096, maxEdge)) : 1024,
+        });
+        bytes = out;
+        mime = outMime;
+    }
+    const blob = new Blob([bytes], { type: mime });
     return new Response(blob, {
         status: 200,
         headers: { 'Content-Type': mime, 'Cache-Control': 'no-store' },

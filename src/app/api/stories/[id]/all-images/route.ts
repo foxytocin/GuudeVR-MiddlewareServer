@@ -33,14 +33,21 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         const wantTarget: CompressTarget | null = fmtParam === 'jpeg' || fmtParam === 'jpg' ? 'jpeg' : fmtParam === 'png' ? 'png' : fmtParam === 'webp' ? 'webp' : null;
         const outQ = Number(qualityParam);
         const maxEdge = Number(maxParam);
-        const images = await MyPrismaClient().image.findMany({
-            where: { storyId: idNum },
-            orderBy: { createdAt: 'asc' },
-            select: { id: true, imageBase64Bytes: true, imageMimeType: true, createdAt: true, updatedAt: true, isEnvironment: true },
-        });
+        const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { logoImageId: true, environmentImageId: true } } as any);
+        if (!story) return NextResponse.json([]);
+
+        const logoId = (story as any)?.logoImageId as number | null | undefined;
+        const envId = (story as any)?.environmentImageId as number | null | undefined;
+        const logo = logoId ? await MyPrismaClient().image.findUnique({ where: { id: logoId } }) : null;
+        const env = envId ? await MyPrismaClient().image.findUnique({ where: { id: envId } }) : null;
+
+        const imgs = [
+            logo ? { kind: 'logo' as const, img: logo } : null,
+            env ? { kind: 'environment' as const, img: env } : null,
+        ].filter(Boolean) as Array<{ kind: 'logo' | 'environment'; img: any }>;
 
         const result = await Promise.all(
-            images.map(async (img) => {
+            imgs.map(async ({ kind, img }) => {
                 const u8 = toUint8Array(img.imageBase64Bytes as unknown);
                 let bytes = Buffer.from(u8);
                 let mime = img.imageMimeType || 'image/png';
@@ -61,7 +68,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                     id: img.id,
                     createdAt: img.createdAt,
                     updatedAt: img.updatedAt,
-                    isEnvironment: (img as any).isEnvironment === true,
+                    isEnvironment: kind === 'environment',
                     imageMimeType: mime,
                     imageBase64: base64,
                 };

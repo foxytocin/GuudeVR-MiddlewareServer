@@ -194,7 +194,7 @@ export default function StoryPage({ params }: PageProps) {
                 throw new Error(err?.error || 'Generierung fehlgeschlagen');
             }
             setImageReadyTs(Date.now());
-            setStory((prev) => (prev ? ({ ...prev, _count: { ...(prev as any)?._count, images: 1 } } as any) : prev));
+            setStory((prev) => (prev ? ({ ...(prev as any), logoImageId: (prev as any).logoImageId ?? 1 } as any) : prev));
             router.refresh();
         } catch (e: any) {
             alert(e.message || 'Fehler bei der Bildgenerierung');
@@ -302,7 +302,7 @@ export default function StoryPage({ params }: PageProps) {
 
     const descriptionAvailable = Boolean(String((story as any).description || '').trim());
     const descriptionText = descriptionAvailable ? String((story as any).description || '').trim() : '';
-    const hasImage = Boolean(((story as any)?._count?.images || 0) > 0 || imageReadyTs);
+    const hasImage = Boolean((story as any)?.logoImageId || imageReadyTs);
     const noItems = !story.storyItems || story.storyItems.length === 0;
 
     return (
@@ -321,7 +321,7 @@ export default function StoryPage({ params }: PageProps) {
                                         {hasImage && (
                                             <div className="relative w-full max-w-full md:max-w-md aspect-square overflow-hidden rounded border border-slate-200 shadow-sm">
                                                 <img
-                                                    src={`/api/stories/${story.id}/image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`}
+                                                    src={`/api/stories/${story.id}/logo-image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`}
                                                     alt="Story Bild"
                                                     className="absolute inset-0 h-full w-full object-cover"
                                                 />

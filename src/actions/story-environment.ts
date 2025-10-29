@@ -133,14 +133,16 @@ export async function generateEnvironmentPanoramaForStory(storyId: number, overr
         maxHeight: height,
     });
 
-    await MyPrismaClient().image.create({
-        data: {
-            imageBase64Bytes: bytes,
-            imageMimeType: mime,
-            isEnvironment: true,
-            story: { connect: { id: storyId } },
-        },
-    });
+    // Overwrite or create the environment image and link on Story
+    if ((story as any).environmentImageId) {
+        await MyPrismaClient().image.update({
+            where: { id: (story as any).environmentImageId },
+            data: { imageBase64Bytes: new Uint8Array(bytes), imageMimeType: mime },
+        });
+    } else {
+        const img = await MyPrismaClient().image.create({ data: { imageBase64Bytes: new Uint8Array(bytes), imageMimeType: mime } });
+        await MyPrismaClient().story.update({ where: { id: storyId }, data: { environmentImageId: img.id } });
+    }
 
     return { id: storyId, mime, width, height };
 }

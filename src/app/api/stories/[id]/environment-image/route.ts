@@ -11,7 +11,9 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   const idNum = Number(params.id);
   if (!Number.isFinite(idNum)) return new NextResponse('Bad Request', { status: 400 });
 
-  const image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum, isEnvironment: true }, orderBy: { createdAt: 'desc' } });
+  const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { environmentImageId: true } } as any);
+  const imageId = (story as any)?.environmentImageId as number | null | undefined;
+  const image = imageId ? await MyPrismaClient().image.findUnique({ where: { id: imageId } }) : null;
   if (!image || !image.imageBase64Bytes) return new NextResponse('Not Found', { status: 404 });
 
   // Normalize Prisma Bytes -> Uint8Array -> standalone Buffer
@@ -30,12 +32,11 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   }
   const copy = new Uint8Array(u8.byteLength);
   copy.set(u8, 0);
-  const buf = Buffer.from(copy.buffer);
   const mime = image.imageMimeType || 'image/jpeg';
-
-  return new Response(buf, {
+  const blob = new Blob([copy.buffer], { type: mime });
+  return new Response(blob, {
     status: 200,
-    headers: { 'Content-Type': mime, 'Cache-Control': 'no-store', 'Content-Length': String(buf.byteLength) },
+    headers: { 'Content-Type': mime, 'Cache-Control': 'no-store' },
   });
 }
 
@@ -43,7 +44,7 @@ export async function HEAD(request: NextRequest, { params }: { params: { id: str
   noStore();
   const idNum = Number(params.id);
   if (!Number.isFinite(idNum)) return new NextResponse(undefined, { status: 400 });
-  const image = await MyPrismaClient().image.findFirst({ where: { storyId: idNum, isEnvironment: true }, orderBy: { createdAt: 'desc' } });
-  if (!image) return new NextResponse(undefined, { status: 404 });
+  const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { environmentImageId: true } });
+  if (!story?.environmentImageId) return new NextResponse(undefined, { status: 404 });
   return new NextResponse(undefined, { status: 200, headers: { 'Cache-Control': 'no-store' } });
 }

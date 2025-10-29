@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     };
 
     const storyIds = await MyPrismaClient().story.findMany({
-        where: { images: { none: {} } },
+        where: { logoImageId: null },
         select: { id: true },
         orderBy: { createdAt: 'desc' },
     });

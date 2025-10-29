@@ -64,14 +64,14 @@ export async function POST(request: NextRequest) {
       data: baseData,
     });
     if (imageBytes) {
-      // Create initial story image as separate Image entity
-      await MyPrismaClient().image.create({
+      // Create initial logo image and link to Story
+      const img = await MyPrismaClient().image.create({
         data: {
-          imageBase64Bytes: imageBytes,
+          imageBase64Bytes: new Uint8Array(imageBytes),
           imageMimeType: imageMimeType || 'image/png',
-          story: { connect: { id: created.id } },
         },
       });
+      await MyPrismaClient().story.update({ where: { id: created.id }, data: { logoImageId: img.id } });
     }
     return NextResponse.json(created, { status: 201 });
   } catch (e: any) {

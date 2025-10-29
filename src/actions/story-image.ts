@@ -127,15 +127,18 @@ export async function generateImageForStory(storyId: number, overrides: StoryIma
         maxHeight: options.maxEdge,
     });
 
-    // Persist as separate Image linked to Story; first image becomes the main one
-    await MyPrismaClient().image.create({
-        data: {
-            imageBase64Bytes: bytes,
-            imageMimeType: mime,
-            isEnvironment: false,
-            story: { connect: { id: storyId } },
-        },
-    });
+    // Overwrite or create the logo image and link on Story
+    if ((story as any).logoImageId) {
+        await MyPrismaClient().image.update({
+            where: { id: (story as any).logoImageId },
+            data: { imageBase64Bytes: new Uint8Array(bytes), imageMimeType: mime },
+        });
+    } else {
+        const img = await MyPrismaClient().image.create({
+            data: { imageBase64Bytes: new Uint8Array(bytes), imageMimeType: mime },
+        });
+        await MyPrismaClient().story.update({ where: { id: storyId }, data: { logoImageId: img.id } });
+    }
 
     return {
         id: storyId,

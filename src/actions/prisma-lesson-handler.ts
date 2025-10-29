@@ -8,17 +8,13 @@ export async function getStoryByToken(token: string): Promise<Story | null> {
     try {
         const story = await MyPrismaClient().story.findUnique({
             where: { token },
-            include: { storyItems: true, _count: { select: { images: true } } },
+            include: { storyItems: true },
         });
-        if (story) return story;
+        if (story) return story as any;
         return null;
     } catch (error) {
-        // Fallback for environments where DB schema migration (images relation) is not yet applied
         try {
-            const story = await MyPrismaClient().story.findUnique({
-                where: { token },
-                include: { storyItems: true },
-            });
+            const story = await MyPrismaClient().story.findUnique({ where: { token }, include: { storyItems: true } });
             return story ?? null;
         } catch {
             return null;
@@ -39,9 +35,9 @@ export async function getAllStoriesWithImageFlag(): Promise<StoryListEntryWithIm
                 subtitle: true,
                 onboardingRequired: true,
                 description: true,
-                _count: { select: { images: true } },
+                logoImageId: true,
             },
-        });
+        } as any);
         if (!stories) return null;
         return stories.map((story) => ({
             id: story.id,
@@ -52,7 +48,7 @@ export async function getAllStoriesWithImageFlag(): Promise<StoryListEntryWithIm
             subtitle: story.subtitle,
             onboardingRequired: story.onboardingRequired,
             description: story.description,
-            hasImage: (story._count?.images || 0) > 0,
+            hasImage: !!story.logoImageId,
         }));
     } catch (error) {
         // Fallback without images relation
@@ -102,9 +98,9 @@ export async function getAllStories(): Promise<StoryListEntry[] | null> {
                 subtitle: true,
                 onboardingRequired: true,
                 description: true,
-                _count: { select: { images: true } },
+                logoImageId: true,
             },
-        });
+        } as any);
         if (stories) {
             return stories.map((s) => ({
                 id: s.id,
@@ -115,7 +111,7 @@ export async function getAllStories(): Promise<StoryListEntry[] | null> {
                 subtitle: s.subtitle,
                 onboardingRequired: s.onboardingRequired,
                 description: s.description,
-                hasImage: (s._count?.images || 0) > 0,
+                hasImage: !!s.logoImageId,
             }));
         }
         return null;

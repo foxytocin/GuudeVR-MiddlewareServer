@@ -16,9 +16,9 @@ model Image {
   updatedAt        DateTime @updatedAt
   imageBase64Bytes Bytes
   imageMimeType    String?  @default("image/png")
-  isEnvironment    Boolean  @default(false)
-  story            Story?   @relation(fields: [storyId], references: [id])
-  storyId          Int?
+  // Back-relations to Story for logo and environment images
+  logoFor          Story?   @relation("LogoImage")
+  environmentFor   Story?   @relation("EnvironmentImage")
 }
 
 model User {
@@ -80,7 +80,11 @@ model Story {
   onboardingRequired Boolean     @default(false)
   description        String?     @db.Text
   storyItems         StoryItem[]
-  images             Image[]
+  // Dedicated image links (no array)
+  logoImage          Image?      @relation("LogoImage", fields: [logoImageId], references: [id])
+  logoImageId        Int?        @unique
+  environmentImage   Image?      @relation("EnvironmentImage", fields: [environmentImageId], references: [id])
+  environmentImageId Int?        @unique
 }
 
 model StoryItem {

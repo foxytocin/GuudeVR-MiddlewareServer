@@ -28,7 +28,7 @@ export default function AdminStoryList({ stories }: AdminStoryListProps) {
 
     const buildImageSrc = (storyId: number) => {
         const bust = imageRefreshMap[storyId];
-        return bust ? `/api/stories/${storyId}/image?cb=${bust}` : `/api/stories/${storyId}/image`;
+        return bust ? `/api/stories/${storyId}/logo-image?cb=${bust}` : `/api/stories/${storyId}/logo-image`;
     };
 
     const handleImageError = (storyId: number): ReactEventHandler<HTMLImageElement> => (event) => {
