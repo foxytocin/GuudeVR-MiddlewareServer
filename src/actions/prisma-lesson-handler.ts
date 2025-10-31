@@ -36,6 +36,7 @@ export async function getAllStoriesWithImageFlag(): Promise<StoryListEntryWithIm
                 onboardingRequired: true,
                 description: true,
                 logoImageId: true,
+                environmentImageId: true,
             },
         } as any);
         if (!stories) return null;
@@ -49,6 +50,7 @@ export async function getAllStoriesWithImageFlag(): Promise<StoryListEntryWithIm
             onboardingRequired: story.onboardingRequired,
             description: story.description,
             hasImage: !!story.logoImageId,
+            hasEnvironment: !!(story as any).environmentImageId,
         }));
     } catch (error) {
         // Fallback without images relation
@@ -77,6 +79,7 @@ export async function getAllStoriesWithImageFlag(): Promise<StoryListEntryWithIm
                 onboardingRequired: s.onboardingRequired,
                 description: s.description,
                 hasImage: false,
+                hasEnvironment: false,
             }));
         } catch {
             return null;
