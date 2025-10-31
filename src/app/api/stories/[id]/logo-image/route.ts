@@ -56,7 +56,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         mime = outMime;
     }
 
-    const blob = new Blob([bytes], { type: mime });
+    const blob = new Blob([new Uint8Array(bytes)], { type: mime });
     return new Response(blob, {
         status: 200,
         headers: { 'Content-Type': mime, 'Cache-Control': 'no-store' },
@@ -67,7 +67,7 @@ export async function HEAD(request: NextRequest, { params }: { params: { id: str
     noStore();
     const idNum = Number(params.id);
     if (!Number.isFinite(idNum)) return new NextResponse(undefined, { status: 400 });
-    const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { logoImageId: true } });
+    const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { logoImageId: true } as any });
     if (!story?.logoImageId) return new NextResponse(undefined, { status: 404 });
     return new NextResponse(undefined, { status: 200, headers: { 'Cache-Control': 'no-store' } });
 }

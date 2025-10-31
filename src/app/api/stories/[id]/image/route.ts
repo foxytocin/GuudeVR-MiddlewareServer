@@ -55,7 +55,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         bytes = out;
         mime = outMime;
     }
-    const blob = new Blob([bytes], { type: mime });
+    const blob = new Blob([new Uint8Array(bytes)], { type: mime });
     return new Response(blob, {
         status: 200,
         headers: { 'Content-Type': mime, 'Cache-Control': 'no-store' },

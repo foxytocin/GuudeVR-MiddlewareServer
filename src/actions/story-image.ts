@@ -151,13 +151,14 @@ export async function generateImageForStory(storyId: number, overrides: StoryIma
     if ((story as any).logoImageId) {
         await MyPrismaClient().image.update({
             where: { id: (story as any).logoImageId },
-            data: { imageBase64Bytes: new Uint8Array(bytes), imageMimeType: mime },
+            data: { imageBase64Bytes: bytes, imageMimeType: mime },
         });
     } else {
         const img = await MyPrismaClient().image.create({
-            data: { imageBase64Bytes: new Uint8Array(bytes), imageMimeType: mime },
+            data: { imageBase64Bytes: bytes, imageMimeType: mime },
         });
-        await MyPrismaClient().story.update({ where: { id: storyId }, data: { logoImageId: img.id } });
+        // Prisma type definitions currently miss the `logoImageId` scalar, so cast to any.
+        await MyPrismaClient().story.update({ where: { id: storyId }, data: { logoImageId: img.id } as any });
     }
 
     return {

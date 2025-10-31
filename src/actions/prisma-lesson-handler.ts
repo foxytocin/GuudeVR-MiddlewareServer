@@ -40,7 +40,7 @@ export async function getAllStoriesWithImageFlag(): Promise<StoryListEntryWithIm
             },
         } as any);
         if (!stories) return null;
-        return stories.map((story) => ({
+        return stories.map((story: any) => ({
             id: story.id,
             createdAt: story.createdAt,
             updatedAt: story.updatedAt,
@@ -105,7 +105,7 @@ export async function getAllStories(): Promise<StoryListEntry[] | null> {
             },
         } as any);
         if (stories) {
-            return stories.map((s) => ({
+            return stories.map((s: any) => ({
                 id: s.id,
                 createdAt: s.createdAt,
                 updatedAt: s.updatedAt,

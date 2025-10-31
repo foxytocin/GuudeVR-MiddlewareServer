@@ -35,7 +35,8 @@ export async function POST(request: NextRequest) {
     };
 
     const storyIds = await MyPrismaClient().story.findMany({
-        where: { logoImageId: null },
+        // Prisma type definitions currently miss the `logoImageId` scalar, so cast to any.
+        where: { logoImageId: null } as any,
         select: { id: true },
         orderBy: { createdAt: 'desc' },
     });

@@ -44,7 +44,7 @@ export async function HEAD(request: NextRequest, { params }: { params: { id: str
   noStore();
   const idNum = Number(params.id);
   if (!Number.isFinite(idNum)) return new NextResponse(undefined, { status: 400 });
-  const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { environmentImageId: true } });
+  const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { environmentImageId: true } as any });
   if (!story?.environmentImageId) return new NextResponse(undefined, { status: 404 });
   return new NextResponse(undefined, { status: 200, headers: { 'Cache-Control': 'no-store' } });
 }
