@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, type ReactEventHandler, type SyntheticEvent } from 'react';
 import Link from 'next/link';
@@ -109,7 +109,7 @@ export default function AdminStoryList({ stories }: AdminStoryListProps) {
                     disabled={isProcessing}
                     className="self-start sm:self-auto bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-sm font-medium px-4 py-2 rounded transition"
                 >
-                    {isProcessing ? 'Generiere Bilder...' : 'Fehlende Story-Bilder erzeugen'}
+                    {isProcessing ? 'Generiere Logos...' : 'Logo mit KI erstellen'}
                 </button>
             </div>
             {error && <p className="text-sm text-red-600 mb-3 whitespace-pre-line">{error}</p>}
@@ -159,3 +159,4 @@ export default function AdminStoryList({ stories }: AdminStoryListProps) {
         </div>
     );
 }
+

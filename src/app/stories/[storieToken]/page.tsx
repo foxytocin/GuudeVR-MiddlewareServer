@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -185,7 +185,7 @@ export default function StoryPage({ params }: PageProps) {
         }
         if (button) {
             button.disabled = true;
-            button.innerText = 'Erzeuge Bild...';
+            button.innerText = 'Erzeuge Logo...';
         }
         try {
             const res = await fetch(`/api/stories/${story.id}/generate-image?size=1024x1024&quality=standard&style=vivid`, { method: 'POST' });
@@ -201,7 +201,7 @@ export default function StoryPage({ params }: PageProps) {
         } finally {
             if (button) {
                 button.disabled = false;
-                button.innerText = 'Bild mit KI erstellen';
+                button.innerText = 'Logo mit KI erstellen';
             }
         }
     }
@@ -406,7 +406,7 @@ export default function StoryPage({ params }: PageProps) {
                                             disabled={!descriptionAvailable}
                                             className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
                                         >
-                                            {hasImage ? 'Neues Bild mit KI erstellen' : 'Bild mit KI erstellen'}
+                                            {hasImage ? 'Neues Logo mit KI erstellen' : 'Logo mit KI erstellen'}
                                         </button>
                                         <button
                                             type="button"
@@ -1226,3 +1226,4 @@ function EditableField({ label, value, onChange }: { label: string; value: strin
 }
 
 export const dynamic = 'force-dynamic';
+

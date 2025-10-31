@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useCallback, useEffect, useState, type ReactEventHandler } from 'react';
 import type { Story } from '@prisma/client';
@@ -322,7 +322,7 @@ export default function StoriesPage() {
                                     {imagePreview ? (
                                         <img src={`data:${imagePreview.mime};base64,${imagePreview.base64}`} alt="Generierte Vorschau" className="w-full h-full object-cover" />
                                     ) : (
-                                        <span className="text-xs text-gray-500 text-center px-4">Noch kein Bild generiert. Beschreibe die Story und klicke anschließend auf &quot;Bild mit KI erstellen&quot;.</span>
+                                        <span className="text-xs text-gray-500 text-center px-4">Noch kein Bild generiert. Beschreibe die Story und klicke anschließend auf &quot;Logo mit KI erstellen&quot;.</span>
                                     )}
                                 </div>
                                 <div className="flex flex-col sm:flex-row gap-2">
@@ -334,7 +334,7 @@ export default function StoriesPage() {
                                             imageGenerating ? 'bg-blue-400 text-white cursor-wait' : descriptionGenerating || !titleHasContent || !subtitleHasContent || !descriptionHasContent ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'
                                         }`}
                                     >
-                                        {imageGenerating ? 'Generiere...' : imagePreview ? 'Neu generieren' : 'Bild mit KI erstellen'}
+                                        {imageGenerating ? 'Generiere...' : imagePreview ? 'Neu generieren' : 'Logo mit KI erstellen'}
                                     </button>
                                     {imagePreview && (
                                         <button
@@ -446,3 +446,4 @@ export default function StoriesPage() {
         </div>
     );
 }
+

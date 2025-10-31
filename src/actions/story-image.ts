@@ -97,14 +97,34 @@ export async function generateImageForStory(storyId: number, overrides: StoryIma
     const itemsBrief = (story.storyItems || [])
         .sort((a, b) => (a.orderNumber ?? 0) - (b.orderNumber ?? 0))
         .map((it) => {
-            const parts = [it.instructionText, it.talkToAssistantExpectedResult].filter(Boolean).map((s) => String(s).trim());
-            return `- Schritt ${it.orderNumber}: ${parts.join(' → ')}`;
+            const parts = [it.instructionText, it.talkToAssistantExpectedResult]
+                .filter(Boolean)
+                .map((s) => String(s).trim());
+            return `- Schritt ${it.orderNumber}: ${parts.join(' / ')}`;
         })
         .join('\n');
 
-    const systemPrompt =
-        'Du bist Prompt-Engineer für Bildgenerierung. Erzeuge eine kurze, konkrete deutschsprachige Szenenbeschreibung (max. 180 Zeichen) als Eingabetext für einen Bildgenerator. Nutze Stimmung, Ort, Zeit, Stil. Keine Anführungszeichen.';
-    const userPrompt = `Story-Titel: ${story.title}\nUntertitel: ${story.subtitle}\nBeschreibung: ${description}\nSchritte:\n${itemsBrief}`;
+    // Logo-orientierte Prompt-Erstellung für ein tresen-taugliches Signage-Logo
+    const systemPrompt = [
+        'Du bist erfahrener Logo-/Brand-Designer und Prompt-Engineer.',
+        'Formuliere eine sehr kurze, präzise deutschsprachige Bildbeschreibung (max. 160 Zeichen)',
+        'für ein professionelles Logo/Schriftzug als Schild für einen Tresen.',
+        'Stil: minimalistisches, vektorartiges Logo, klare Silhouette, hoher Kontrast, zentriert.',
+        'Farbigkeit ausdrücklich erlaubt und erwünscht: 1–3 Hauptfarben, passend zu Thema/Branche.',
+        'Logo groß und präsent, darf den Bildbereich dominieren/ausfüllen.',
+        'Wenn passend, ein einfaches Piktogramm/Icon passend zur Branche.',
+        'Nutze ggf. einen kurzen fiktiven Markennamen aus Titel/Untertitel (max. 2 Wörter).',
+        'Hintergrund neutral/ruhig ohne Details. Keine Anführungszeichen, kein Fließtext, kein Wasserzeichen.'
+    ].join(' ');
+    const userPrompt = [
+        `Titel: ${story.title}`,
+        `Untertitel: ${story.subtitle}`,
+        `Beschreibung: ${description}`,
+        itemsBrief ? `Hinweise/Schritte:\n${itemsBrief}` : '',
+        'Leite Branche/Thema ab (z. B. Apotheke, Hotel, Café, Werkstatt) und formuliere eine passende Logo-Bildbeschreibung.',
+        'Beispiele: Apotheke → typisches Apotheken-Signage (rotes A, Kreuz); Hotel → Wappen/Monogramm/Schriftzug.',
+        'Hintergrund neutral/transparent, Fokus auf Emblem/Schriftzug.'
+    ].filter(Boolean).join('\n');
 
     const gptResponse = await getAnswerFromChatGPT({ content: systemPrompt, prompt: userPrompt });
     const textAnswer: string = (gptResponse?.choices?.[0]?.message?.content || (gptResponse as any)?.data?.choices?.[0]?.message?.content || description || '')

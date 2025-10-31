@@ -36,8 +36,24 @@ export async function POST(request: NextRequest) {
     const model = typeof body?.model === 'string' ? body.model : process.env.OPENAI_IMAGES_MODEL || undefined;
 
     try {
-        const system = 'Du bist Prompt-Engineer für Bildgenerierung. Erzeuge eine kurze, konkrete deutschsprachige Szenenbeschreibung (max. 180 Zeichen) als Eingabetext für einen Bildgenerator. Nutze Stimmung, Ort, Zeit, Stil. Keine Anführungszeichen.';
-        const userRows = [`Story-Titel: ${title}`, `Untertitel: ${subtitle}`, `Beschreibung: ${description}`];
+        const system = [
+            'Du bist erfahrener Logo-/Brand-Designer und Prompt-Engineer.',
+            'Formuliere eine sehr kurze, präzise deutschsprachige Bildbeschreibung (max. 160 Zeichen)',
+            'für ein professionelles Logo/Schriftzug als Schild für einen Tresen.',
+            'Stil: minimalistisches, vektorartiges Logo, klare Silhouette, hoher Kontrast, zentriert.',
+            'Farbigkeit ausdrücklich erlaubt und erwünscht: 1–3 Hauptfarben, passend zu Thema/Branche.',
+            'Logo groß und präsent, darf den Bildbereich dominieren/ausfüllen.',
+            'Wenn passend, ein einfaches Piktogramm/Icon passend zur Branche.',
+            'Nutze ggf. einen kurzen fiktiven Markennamen aus Titel/Untertitel (max. 2 Wörter).',
+            'Hintergrund neutral/ruhig ohne Details. Keine Anführungszeichen, kein Fließtext, kein Wasserzeichen.'
+        ].join(' ');
+        const userRows = [
+            `Titel: ${title}`,
+            `Untertitel: ${subtitle}`,
+            `Beschreibung: ${description}`,
+            'Leite Branche/Thema ab (z. B. Apotheke, Hotel, Café, Werkstatt) und formuliere eine passende Logo-Bildbeschreibung.',
+            'Hintergrund neutral/transparent, Fokus auf Emblem/Schriftzug.'
+        ];
         const userPrompt = userRows.join('\n');
 
         const gpt = await getAnswerFromChatGPT({ content: system, prompt: userPrompt });
