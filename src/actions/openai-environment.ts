@@ -63,12 +63,14 @@ export async function generateEnvironmentWithOpenAI(storyId: number, overrides: 
   const maxH = Math.max(128, toNum(overrides.maxH, Number(process.env.OPENAI_ENV_MAX_H) || 1024));
 
   const { bytes, mime } = await compressBase64(base64, { target: outFmt as any, quality: outQ, maxWidth: maxW, maxHeight: maxH });
+  type ImageBytes = Parameters<ReturnType<typeof MyPrismaClient>['image']['create']>[0]['data']['imageBase64Bytes'];
+  const imageBytes = bytes as unknown as ImageBytes;
 
   // Overwrite or create environment image and link on Story
   if ((story as any).environmentImageId) {
-    await MyPrismaClient().image.update({ where: { id: (story as any).environmentImageId }, data: { imageBase64Bytes: bytes, imageMimeType: mime } });
+    await MyPrismaClient().image.update({ where: { id: (story as any).environmentImageId }, data: { imageBase64Bytes: imageBytes, imageMimeType: mime } });
   } else {
-    const img = await MyPrismaClient().image.create({ data: { imageBase64Bytes: bytes, imageMimeType: mime } });
+    const img = await MyPrismaClient().image.create({ data: { imageBase64Bytes: imageBytes, imageMimeType: mime } });
     // Prisma type definitions currently miss the `environmentImageId` scalar, so cast to any.
     await MyPrismaClient().story.update({ where: { id: storyId }, data: { environmentImageId: img.id } as any });
   }
