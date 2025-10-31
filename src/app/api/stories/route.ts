@@ -65,9 +65,11 @@ export async function POST(request: NextRequest) {
     });
     if (imageBytes) {
       // Create initial logo image and link to Story
+      type ImageBytes = Parameters<ReturnType<typeof MyPrismaClient>['image']['create']>[0]['data']['imageBase64Bytes'];
+      const prismaImageBytes = imageBytes as unknown as ImageBytes;
       const img = await MyPrismaClient().image.create({
         data: {
-          imageBase64Bytes: imageBytes,
+          imageBase64Bytes: prismaImageBytes,
           imageMimeType: imageMimeType || 'image/png',
         },
       });
