@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { seedStory } from './story';
+import { seedDefaultRuleSet } from './ruleset';
 import { hash } from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -26,6 +27,9 @@ async function main() {
     // Seed demo story with 10 story items
     await seedStory(prisma);
 
+    // Seed default rule set and assign to all stories (if missing)
+    await seedDefaultRuleSet(prisma);
+
     const end = new Date();
     console.log(`Seeding completed: ${end.getTime() - start.getTime()}ms`);
 }
@@ -50,13 +54,14 @@ async function clearDatabase() {
         // Delete children before parents to respect relations
         const delStoryItems = await prisma.storyItem.deleteMany({});
         const delStories = await prisma.story.deleteMany({});
+        const delRuleSets = await prisma.ruleSet.deleteMany({});
         const delImages = await prisma.image.deleteMany({});
         const delLessons = await prisma.lesson.deleteMany({});
         const delAccess = await prisma.access.deleteMany({});
         const delUsers = await prisma.user.deleteMany({});
 
         console.log(
-            `Deleted: storyItems=${delStoryItems.count}, stories=${delStories.count}, images=${delImages.count}, lessons=${delLessons.count}, access=${delAccess.count}, users=${delUsers.count}`
+            `Deleted: storyItems=${delStoryItems.count}, stories=${delStories.count}, ruleSets=${delRuleSets.count}, images=${delImages.count}, lessons=${delLessons.count}, access=${delAccess.count}, users=${delUsers.count}`
         );
     } catch (err) {
         console.warn('Database clear encountered an issue:', err);

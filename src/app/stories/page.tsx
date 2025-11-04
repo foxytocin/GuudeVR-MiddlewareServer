@@ -24,6 +24,11 @@ export default function StoriesPage() {
     const [imageError, setImageError] = useState<string | null>(null);
     const [descriptionGenerating, setDescriptionGenerating] = useState(false);
     const [descriptionError, setDescriptionError] = useState<string | null>(null);
+    // RuleSet Auswahl im Erstellungsdialog
+    const [ruleSets, setRuleSets] = useState<{ id: number; name: string }[]>([]);
+    const [selectedRuleSetId, setSelectedRuleSetId] = useState<number | undefined>(undefined);
+    const [ruleSetsLoading, setRuleSetsLoading] = useState(false);
+    const [ruleSetsError, setRuleSetsError] = useState<string | null>(null);
     const titleHasContent = title.trim().length > 0;
     const subtitleHasContent = subtitle.trim().length > 0;
     const descriptionHasContent = description.trim().length > 0;
@@ -85,6 +90,9 @@ export default function StoriesPage() {
             setImageGenerating(false);
             setDescriptionGenerating(false);
             setDescriptionError(null);
+            setRuleSets([]);
+            setSelectedRuleSetId(undefined);
+            setRuleSetsError(null);
         }
     }, [creating]);
 
@@ -115,6 +123,33 @@ export default function StoriesPage() {
         }, 300);
         return () => clearTimeout(handle);
     }, [token, creating]);
+
+    // RuleSets laden, wenn der Create-Dialog geöffnet ist
+    useEffect(() => {
+        if (!creating) return;
+        let cancelled = false;
+        (async () => {
+            setRuleSetsLoading(true);
+            setRuleSetsError(null);
+            try {
+                const res = await fetch('/api/rule-sets', { cache: 'no-store' });
+                const data = await res.json();
+                if (cancelled) return;
+                const list = Array.isArray(data) ? data : [];
+                const mapped = list.map((r: any) => ({ id: Number(r.id), name: String(r.name) }));
+                setRuleSets(mapped);
+                const def = mapped.find((r) => r.name === 'Default VR Rules') ?? mapped[0];
+                setSelectedRuleSetId(def ? def.id : undefined);
+            } catch (e: any) {
+                if (!cancelled) setRuleSetsError(e?.message || 'Fehler beim Laden der RuleSets');
+            } finally {
+                if (!cancelled) setRuleSetsLoading(false);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [creating]);
 
     async function handleSuggestDescription() {
         if (descriptionGenerating) return;
@@ -205,6 +240,7 @@ export default function StoriesPage() {
                               imageMimeType: imagePreview.mime,
                           }
                         : {}),
+                    ...(selectedRuleSetId ? { ruleSetId: selectedRuleSetId } : {}),
                 }),
             });
             if (res.status === 409) throw new Error('Token bereits vergeben');
@@ -259,6 +295,26 @@ export default function StoriesPage() {
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="text-sm font-semibold mb-3">Neue Story</div>
+                        <div className="mt-2">
+                            <div className="text-xs text-gray-600 font-medium mb-1">Rule-Set für diese Story</div>
+                            <select
+                                className="w-full rounded border border-gray-300 text-sm h-10 px-3"
+                                value={selectedRuleSetId ?? ''}
+                                onChange={(e) => setSelectedRuleSetId(e.target.value ? Number(e.target.value) : undefined)}
+                                disabled={ruleSetsLoading || !!ruleSetsError}
+                            >
+                                {ruleSets.length === 0 ? (
+                                    <option value="">{ruleSetsError ? 'Fehler beim Laden' : 'Lade Rule-Sets...'}</option>
+                                ) : (
+                                    ruleSets.map((rs) => (
+                                        <option key={rs.id} value={rs.id}>
+                                            {rs.name}
+                                        </option>
+                                    ))
+                                )}
+                            </select>
+                            <p className="text-[11px] text-slate-500 mt-1">Standard ist das "Default VR Rules" Set. Du kannst ein anderes vorhandenes Set auswählen.</p>
+                        </div>
                         <div className="space-y-2">
                             <div className="space-y-1">
                                 <div className="text-xs text-gray-600 font-medium">Titel</div>

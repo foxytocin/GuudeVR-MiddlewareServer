@@ -1,4 +1,4 @@
-export type ImageData = {
+﻿export type ImageData = {
     id?: number;
     token: string;
     creator: string;
@@ -67,6 +67,22 @@ export type StoryListEntry = {
 };
 
 export type StoryListEntryWithImage = StoryListEntry & { hasImage: boolean; hasEnvironment: boolean };
+
+export type RuleSet = {
+    id: number;
+    createdAt: Date;
+    updatedAt: Date;
+    name: string;
+    description?: string | null;
+    generalRules: string;
+    successRules: string;
+    helpRules: string;
+    errorRules: string;
+};
+
+export type StoryWithRules = StoryListEntry & {
+    ruleSetId?: number | null;
+};
 
 export type StableDiffsuionRequest = {
     prompt: string;
@@ -204,3 +220,4 @@ export type Access = {
     sunday?: boolean;
     lessons?: Lesson[];
 };
+

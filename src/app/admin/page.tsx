@@ -26,6 +26,12 @@ const UserPage = async () => {
                         <Link href="/admin/access/create" className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded hover:no-underline">
                             Create Access Token
                         </Link>
+                        <Link href="/admin/rule-sets" className="bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded ml-1 hover:no-underline">
+                            Manage Rule Sets
+                        </Link>
+                        <Link href="/admin/stories/manage" className="bg-emerald-500 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded ml-1 hover:no-underline">
+                            Manage Stories
+                        </Link>
                     </div>
                 </div>
             </div>

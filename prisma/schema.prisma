@@ -85,6 +85,9 @@ model Story {
   logoImageId        Int?        @unique
   environmentImage   Image?      @relation("EnvironmentImage", fields: [environmentImageId], references: [id])
   environmentImageId Int?        @unique
+  // Optional rule set assignment and per-story overrides
+  ruleSet            RuleSet?    @relation(fields: [ruleSetId], references: [id])
+  ruleSetId          Int?
 }
 
 model StoryItem {
@@ -99,4 +102,18 @@ model StoryItem {
   talkToAssistantExpectedResult String   @db.Text
   story                         Story    @relation(fields: [storyId], references: [id])
   storyId                       Int
+}
+
+// Named rule sets that can be reused across stories
+model RuleSet {
+  id            Int       @id @default(autoincrement())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  name          String    @unique
+  description   String?
+  generalRules  String    @db.Text
+  successRules  String    @db.Text
+  helpRules     String    @db.Text
+  errorRules    String    @db.Text
+  stories       Story[]
 }

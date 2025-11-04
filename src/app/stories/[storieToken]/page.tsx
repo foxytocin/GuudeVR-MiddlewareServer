@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Story, StoryItem } from '@prisma/client';
+import Link from 'next/link';
 
-type StoryWithItems = Story & { storyItems: StoryItem[] };
+type StoryWithItems = Story & { storyItems: StoryItem[]; ruleSet?: { id: number; name: string } | null };
 
 type PageProps = {
     params: { storieToken: string };
@@ -315,6 +316,14 @@ export default function StoryPage({ params }: PageProps) {
                     {/* Display mode */}
                     {editingItemId !== -1 && (
                         <>
+                            <div className="flex items-center justify-between mb-2">
+                                <div className="text-sm text-slate-600">
+                                    Aktuelles Rule-Set: <span className="font-medium">{(story as any)?.ruleSet?.name ?? 'Default VR Rules'}</span>
+                                </div>
+                                <Link href={`/admin/rule-sets/${(story as any)?.ruleSet?.id}?returnTo=/stories/${storieToken}`} className="text-xs rounded bg-blue-600 text-white px-3 py-2 hover:bg-blue-700" prefetch={false}>
+                                    Rule-Set bearbeiten
+                                </Link>
+                            </div>
                             <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
                                 {(hasImage || hasEnvironment) && (
                                     <div className="order-1 flex flex-col gap-3 justify-center md:justify-start">
