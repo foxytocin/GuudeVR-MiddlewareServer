@@ -8,7 +8,9 @@ const DEFAULT_RULESET_NAME = 'Default VR Rules';
 const CreateRuleSetPage = async () => {
   const admin = await isLoggedInAsAdmin();
   if (!admin) return redirect('/');
-  const defaultSet = await MyPrismaClient().ruleSet.findUnique({ where: { name: DEFAULT_RULESET_NAME } }).catch(() => null);
+  const defaultSet = await MyPrismaClient().ruleSet
+    .findUnique({ where: { name: DEFAULT_RULESET_NAME } })
+    .catch((): null => null);
   const defaults = defaultSet || { generalRules: '', successRules: '', helpRules: '', errorRules: '' } as any;
   return (
     <div className="w-full flex justify-center">

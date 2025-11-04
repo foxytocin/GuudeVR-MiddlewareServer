@@ -9,112 +9,106 @@ import MyPrismaClient from '@/utils/prisma-client';
 const DEFAULT_RULESET_NAME = 'Default VR Rules';
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
-  noStore();
-  const idNum = Number(params.id);
-  if (!Number.isFinite(idNum)) {
-    return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
-  }
+    noStore();
+    const idNum = Number(params.id);
+    if (!Number.isFinite(idNum)) {
+        return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
+    }
 
-  try {
-    const story = await MyPrismaClient().story.findUnique({
-      where: { id: idNum },
-      include: { storyItems: true, ruleSet: true },
-    });
-    if (!story) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
-    return NextResponse.json(story);
-  } catch (e: any) {
-    const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Laden';
-    return NextResponse.json({ error: msg }, { status: 500 });
-  }
+    try {
+        const story = await MyPrismaClient().story.findUnique({
+            where: { id: idNum },
+            include: { storyItems: true, ruleSet: true },
+        });
+        if (!story) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
+        return NextResponse.json(story);
+    } catch (e: any) {
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Laden';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
 }
 
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
-  const idNum = Number(params.id);
-  if (!Number.isFinite(idNum)) {
-    return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
-  }
-
-  let body: any;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'UngÃ¼ltiger JSON-Body' }, { status: 400 });
-  }
-
-  // Load current story including RuleSet
-  const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, include: { ruleSet: true } });
-  if (!story) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
-
-  const data: any = {};
-  if (typeof body.title === 'string') data.title = body.title;
-  if (typeof body.subtitle === 'string') data.subtitle = body.subtitle;
-  if (typeof body.onboardingRequired === 'boolean') data.onboardingRequired = body.onboardingRequired;
-  if (typeof body.description === 'string') data.description = body.description;
-
-  const requestedRuleSetId = Number.isFinite(Number(body.ruleSetId)) ? Number(body.ruleSetId) : undefined;
-  const newRuleSet = body?.newRuleSet;
-
-  try {
-    if (newRuleSet && typeof newRuleSet === 'object') {
-      // Explicit creation of a new RuleSet and assignment
-      const name = String(newRuleSet.name || '').trim();
-      const gr = String(newRuleSet.generalRules || '').trim();
-      const sr = String(newRuleSet.successRules || '').trim();
-      const hr = String(newRuleSet.helpRules || '').trim();
-      const er = String(newRuleSet.errorRules || '').trim();
-      if (!name || !gr || !sr || !hr || !er) {
-        return NextResponse.json({ error: 'UngÃ¼ltiges newRuleSet (name und alle 4 Regel-Texte sind erforderlich).' }, { status: 400 });
-      }
-      const created = await MyPrismaClient().ruleSet.create({ data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er } });
-      data.ruleSetId = created.id;
-      
-    } else if (typeof requestedRuleSetId === 'number') {
-      // Reassign to another existing RuleSet
-      data.ruleSetId = requestedRuleSetId;
-    } else if (
-      story.ruleSet && story.ruleSet.name === DEFAULT_RULESET_NAME &&
-      (typeof body.generalRules === 'string' || typeof body.successRules === 'string' || typeof body.helpRules === 'string' || typeof body.errorRules === 'string')
-    ) {
-      // Copy-on-write: create new RuleSet if trying to change default via story edit
-      const name = String(body?.newRuleSetName || '').trim();
-      if (!name) {
-        return NextResponse.json({ error: 'newRuleSetName ist erforderlich, um vom Default RuleSet zu kopieren.' }, { status: 400 });
-      }
-      const gr = typeof body.generalRules === 'string' ? body.generalRules : story.ruleSet.generalRules;
-      const sr = typeof body.successRules === 'string' ? body.successRules : story.ruleSet.successRules;
-      const hr = typeof body.helpRules === 'string' ? body.helpRules : story.ruleSet.helpRules;
-      const er = typeof body.errorRules === 'string' ? body.errorRules : story.ruleSet.errorRules;
-      const created = await MyPrismaClient().ruleSet.create({ data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er } });
-      data.ruleSetId = created.id;
-      
-    } else {
-      if (Object.keys(data).length === 0) {
-      return NextResponse.json({ error: 'Keine gÃ¼ltigen Felder zum Aktualisieren' }, { status: 400 });
+    const idNum = Number(params.id);
+    if (!Number.isFinite(idNum)) {
+        return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
     }
 
-    const updated = await MyPrismaClient().story.update({ where: { id: idNum }, data });
-    return NextResponse.json(updated);
-  } catch (e: any) {
-    const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Aktualisieren';
-    return NextResponse.json({ error: msg }, { status: 500 });
-  }
+    let body: any;
+    try {
+        body = await request.json();
+    } catch {
+        return NextResponse.json({ error: 'UngÃ¼ltiger JSON-Body' }, { status: 400 });
+    }
+
+    // Load current story including RuleSet
+    const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, include: { ruleSet: true } });
+    if (!story) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
+
+    const data: any = {};
+    if (typeof body.title === 'string') data.title = body.title;
+    if (typeof body.subtitle === 'string') data.subtitle = body.subtitle;
+    if (typeof body.onboardingRequired === 'boolean') data.onboardingRequired = body.onboardingRequired;
+    if (typeof body.description === 'string') data.description = body.description;
+
+    const requestedRuleSetId = Number.isFinite(Number(body.ruleSetId)) ? Number(body.ruleSetId) : undefined;
+    const newRuleSet = body?.newRuleSet;
+
+    try {
+        if (newRuleSet && typeof newRuleSet === 'object') {
+            // Explicit creation of a new RuleSet and assignment
+            const name = String(newRuleSet.name || '').trim();
+            const gr = String(newRuleSet.generalRules || '').trim();
+            const sr = String(newRuleSet.successRules || '').trim();
+            const hr = String(newRuleSet.helpRules || '').trim();
+            const er = String(newRuleSet.errorRules || '').trim();
+            if (!name || !gr || !sr || !hr || !er) {
+                return NextResponse.json({ error: 'UngÃ¼ltiges newRuleSet (name und alle 4 Regel-Texte sind erforderlich).' }, { status: 400 });
+            }
+            const created = await MyPrismaClient().ruleSet.create({ data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er } });
+            data.ruleSetId = created.id;
+        } else if (typeof requestedRuleSetId === 'number') {
+            // Reassign to another existing RuleSet
+            data.ruleSetId = requestedRuleSetId;
+        } else if (story.ruleSet && story.ruleSet.name === DEFAULT_RULESET_NAME && (typeof body.generalRules === 'string' || typeof body.successRules === 'string' || typeof body.helpRules === 'string' || typeof body.errorRules === 'string')) {
+            // Copy-on-write: create new RuleSet if trying to change default via story edit
+            const name = String(body?.newRuleSetName || '').trim();
+            if (!name) {
+                return NextResponse.json({ error: 'newRuleSetName ist erforderlich, um vom Default RuleSet zu kopieren.' }, { status: 400 });
+            }
+            const gr = typeof body.generalRules === 'string' ? body.generalRules : story.ruleSet.generalRules;
+            const sr = typeof body.successRules === 'string' ? body.successRules : story.ruleSet.successRules;
+            const hr = typeof body.helpRules === 'string' ? body.helpRules : story.ruleSet.helpRules;
+            const er = typeof body.errorRules === 'string' ? body.errorRules : story.ruleSet.errorRules;
+            const created = await MyPrismaClient().ruleSet.create({ data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er } });
+            data.ruleSetId = created.id;
+        } else {
+            if (Object.keys(data).length === 0) {
+                return NextResponse.json({ error: 'Keine gÃ¼ltigen Felder zum Aktualisieren' }, { status: 400 });
+            }
+
+            const updated = await MyPrismaClient().story.update({ where: { id: idNum }, data });
+            return NextResponse.json(updated);
+        }
+    } catch (e: any) {
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Aktualisieren';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
-  const idNum = Number(params.id);
-  if (!Number.isFinite(idNum)) {
-    return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
-  }
+    const idNum = Number(params.id);
+    if (!Number.isFinite(idNum)) {
+        return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
+    }
 
-  try {
-    // Erst Child-Records lÃ¶schen, dann Story (da Relation restriktiv sein kann)
-    await MyPrismaClient().storyItem.deleteMany({ where: { storyId: idNum } });
-    await MyPrismaClient().story.delete({ where: { id: idNum } });
-    return NextResponse.json({ success: true });
-  } catch (e: any) {
-    const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim LÃ¶schen';
-    return NextResponse.json({ error: msg }, { status: 500 });
-  }
+    try {
+        // Erst Child-Records lÃ¶schen, dann Story (da Relation restriktiv sein kann)
+        await MyPrismaClient().storyItem.deleteMany({ where: { storyId: idNum } });
+        await MyPrismaClient().story.delete({ where: { id: idNum } });
+        return NextResponse.json({ success: true });
+    } catch (e: any) {
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim LÃ¶schen';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
 }
-
-

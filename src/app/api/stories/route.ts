@@ -1,4 +1,4 @@
-﻿'use server';
+'use server';
 
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
@@ -6,99 +6,100 @@ import MyPrismaClient from '@/utils/prisma-client';
 const DEFAULT_RULESET_NAME = 'Default VR Rules';
 
 function generateToken(len = 6) {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let out = '';
-  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let out = '';
+    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
 }
 
 export async function POST(request: NextRequest) {
-  let body: any;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'UngÃ¼ltiger JSON-Body' }, { status: 400 });
-  }
-
-  const title = typeof body?.title === 'string' ? body.title.trim() : '';
-  const subtitle = typeof body?.subtitle === 'string' ? body.subtitle.trim() : '';
-  const onboardingRequired = typeof body?.onboardingRequired === 'boolean' ? body.onboardingRequired : false;
-  const description = typeof body?.description === 'string' ? body.description : undefined;
-  const imageBase64 = typeof body?.imageBase64 === 'string' ? body.imageBase64.trim() : undefined;
-  const imageMimeType = typeof body?.imageMimeType === 'string' ? body.imageMimeType.trim() : undefined;
-  const ruleSetId = Number.isFinite(Number(body?.ruleSetId)) ? Number(body.ruleSetId) : undefined;\n  let token = typeof body?.token === 'string' ? body.token.trim().toUpperCase() : '';
-
-  if (!title) {
-    return NextResponse.json({ error: 'title ist erforderlich' }, { status: 400 });
-  }
-  if (!subtitle) {
-    return NextResponse.json({ error: 'subtitle ist erforderlich' }, { status: 400 });
-  }
-  if (!token) token = generateToken(6);
-  // Validierung: genau 6 Zeichen, Aâ€“Z/0â€“9
-  const tokenValid = /^[A-Z0-9]{6}$/.test(token);
-  if (!tokenValid) {
-    return NextResponse.json({ error: 'Token muss genau 6 Zeichen (Aâ€“Z/0â€“9) haben' }, { status: 400 });
-  }
-
-  let imageBytes: Buffer | undefined;
-  if (imageBase64) {
+    let body: any;
     try {
-      imageBytes = Buffer.from(imageBase64, 'base64');
-      if (!imageBytes || imageBytes.length === 0) {
-        throw new Error('Bilddaten ungÃ¼ltig');
-      }
+        body = await request.json();
     } catch {
-      return NextResponse.json({ error: 'Bilddaten ungÃ¼ltig' }, { status: 400 });
+        return NextResponse.json({ error: 'Ungültiger JSON-Body' }, { status: 400 });
     }
-  }
 
-  const baseData: any = {
-    token,
-    title,
-    subtitle,
-    onboardingRequired,
-    ...(typeof description === 'string' ? { description } : {}),
-  };
-  // RuleSet handling: default assign or create new per request
-  try {
-    // Optional: client can create a brand new ruleset during story creation
-    const newRuleSet = body?.newRuleSet;
-    if (newRuleSet && typeof newRuleSet === 'object') {
-      const name = String(newRuleSet.name || '').trim();
-      const gr = String(newRuleSet.generalRules || '').trim();
-      const sr = String(newRuleSet.successRules || '').trim();
-      const hr = String(newRuleSet.helpRules || '').trim();
-      const er = String(newRuleSet.errorRules || '').trim();
-      if (!name || !gr || !sr || !hr || !er) {
-        return NextResponse.json({ error: 'UngÃ¼ltiges newRuleSet (name und alle 4 Regel-Texte sind erforderlich).' }, { status: 400 });
-      }
-      const createdRuleSet = await MyPrismaClient().ruleSet.create({
-        data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er },
-      });
-      baseData.ruleSetId = createdRuleSet.id;
-    } else if (ruleSetId) {
-      baseData.ruleSetId = ruleSetId;
-    } else {
-      // Assign default ruleset if none provided
-      let defaultSet = await MyPrismaClient().ruleSet.findUnique({ where: { name: DEFAULT_RULESET_NAME } });
-      if (!defaultSet) {
-        // Create minimal default on-the-fly if missing
-        defaultSet = await MyPrismaClient().ruleSet.create({
-          data: {
-            name: DEFAULT_RULESET_NAME,
-            description: 'Auto-created default RuleSet',
-            generalRules: 'Standardregeln',
-            successRules: 'Success-Regeln',
-            helpRules: 'Help-Regeln',
-            errorRules: 'Error-Regeln',
-          },
-        });
-      }
-      baseData.ruleSetId = defaultSet.id;
+    const title = typeof body?.title === 'string' ? body.title.trim() : '';
+    const subtitle = typeof body?.subtitle === 'string' ? body.subtitle.trim() : '';
+    const onboardingRequired = typeof body?.onboardingRequired === 'boolean' ? body.onboardingRequired : false;
+    const description = typeof body?.description === 'string' ? body.description : undefined;
+    const imageBase64 = typeof body?.imageBase64 === 'string' ? body.imageBase64.trim() : undefined;
+    const imageMimeType = typeof body?.imageMimeType === 'string' ? body.imageMimeType.trim() : undefined;
+    const ruleSetId = Number.isFinite(Number(body?.ruleSetId)) ? Number(body.ruleSetId) : undefined;
+    let token = typeof body?.token === 'string' ? body.token.trim().toUpperCase() : '';
+
+    if (!title) {
+        return NextResponse.json({ error: 'title ist erforderlich' }, { status: 400 });
     }
-  } catch (e: any) {
-    const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Zuweisen des RuleSets';
-    return NextResponse.json({ error: msg }, { status: 500 });
-  }\n
+    if (!subtitle) {
+        return NextResponse.json({ error: 'subtitle ist erforderlich' }, { status: 400 });
+    }
+    if (!token) token = generateToken(6);
+    // Validierung: genau 6 Zeichen, A–Z/0–9
+    const tokenValid = /^[A-Z0-9]{6}$/.test(token);
+    if (!tokenValid) {
+        return NextResponse.json({ error: 'Token muss genau 6 Zeichen (A–Z/0–9) haben' }, { status: 400 });
+    }
 
+    let imageBytes: Buffer | undefined;
+    if (imageBase64) {
+        try {
+            imageBytes = Buffer.from(imageBase64, 'base64');
+            if (!imageBytes || imageBytes.length === 0) {
+                throw new Error('Bilddaten ungültig');
+            }
+        } catch {
+            return NextResponse.json({ error: 'Bilddaten ungültig' }, { status: 400 });
+        }
+    }
+
+    const baseData: any = {
+        token,
+        title,
+        subtitle,
+        onboardingRequired,
+        ...(typeof description === 'string' ? { description } : {}),
+    };
+    // RuleSet handling: default assign or create new per request
+    try {
+        // Optional: client can create a brand new ruleset during story creation
+        const newRuleSet = body?.newRuleSet;
+        if (newRuleSet && typeof newRuleSet === 'object') {
+            const name = String(newRuleSet.name || '').trim();
+            const gr = String(newRuleSet.generalRules || '').trim();
+            const sr = String(newRuleSet.successRules || '').trim();
+            const hr = String(newRuleSet.helpRules || '').trim();
+            const er = String(newRuleSet.errorRules || '').trim();
+            if (!name || !gr || !sr || !hr || !er) {
+                return NextResponse.json({ error: 'Ungültiges newRuleSet (name und alle 4 Regel-Texte sind erforderlich).' }, { status: 400 });
+            }
+            const createdRuleSet = await MyPrismaClient().ruleSet.create({
+                data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er },
+            });
+            baseData.ruleSetId = createdRuleSet.id;
+        } else if (ruleSetId) {
+            baseData.ruleSetId = ruleSetId;
+        } else {
+            // Assign default ruleset if none provided
+            let defaultSet = await MyPrismaClient().ruleSet.findUnique({ where: { name: DEFAULT_RULESET_NAME } });
+            if (!defaultSet) {
+                // Create minimal default on-the-fly if missing
+                defaultSet = await MyPrismaClient().ruleSet.create({
+                    data: {
+                        name: DEFAULT_RULESET_NAME,
+                        description: 'Auto-created default RuleSet',
+                        generalRules: 'Standardregeln',
+                        successRules: 'Success-Regeln',
+                        helpRules: 'Help-Regeln',
+                        errorRules: 'Error-Regeln',
+                    },
+                });
+            }
+            baseData.ruleSetId = defaultSet.id;
+        }
+    } catch (e: any) {
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Zuweisen des RuleSets';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
+}
