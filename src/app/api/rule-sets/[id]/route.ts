@@ -35,7 +35,12 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   }
   const data: any = {};
   if (typeof body.name === 'string') data.name = body.name;
-  if (typeof body.description === 'string') data.description = body.description;
+  if (typeof body.description === 'string') {
+    const trimmed = body.description.trim();
+    data.description = trimmed.length > 0 ? body.description : null;
+  } else if (body.description === null) {
+    data.description = null;
+  }
   if (typeof body.generalRules === 'string') data.generalRules = body.generalRules;
   if (typeof body.successRules === 'string') data.successRules = body.successRules;
   if (typeof body.helpRules === 'string') data.helpRules = body.helpRules;
