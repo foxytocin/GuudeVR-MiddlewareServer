@@ -14,6 +14,7 @@ const EditRuleSetPage = async ({ params, searchParams }: { params: { id: string 
     if (!ruleSet) return notFound();
     const isDefault = ruleSet.name === 'Default VR Rules';
     const usedBy = await MyPrismaClient().story.findMany({ where: { ruleSetId: idNum }, select: { id: true, title: true, token: true } });
+    const allRuleSets = await MyPrismaClient().ruleSet.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
     const returnTo = typeof (searchParams as any)?.returnTo === 'string' && (searchParams as any).returnTo.startsWith('/') ? (searchParams as any).returnTo : null;
     const ruleSetForClient = {
         id: ruleSet.id,
@@ -44,7 +45,7 @@ const EditRuleSetPage = async ({ params, searchParams }: { params: { id: string 
                     )}
                 </div>
 
-                <AdminRuleSetEditor ruleSet={ruleSetForClient} usedBy={usedBy} returnTo={returnTo} isDefault={isDefault} />
+                <AdminRuleSetEditor ruleSet={ruleSetForClient} usedBy={usedBy} returnTo={returnTo} isDefault={isDefault} ruleSets={allRuleSets} />
 
                 {!isDefault && (
                     <form

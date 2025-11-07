@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 
@@ -30,6 +30,7 @@ type Props = {
   usedBy: StoryRef[];
   returnTo: string | null;
   isDefault: boolean;
+  ruleSets: { id: number; name: string }[];
 };
 
 type ConfirmState = {
@@ -41,7 +42,7 @@ function normalizeDescription(value: string): string {
   return value.trim();
 }
 
-export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefault }: Props) {
+export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefault, ruleSets }: Props) {
   const router = useRouter();
 
   const [name, setName] = useState(ruleSet.name);
@@ -57,6 +58,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
   const [copyName, setCopyName] = useState("");
   const [processingAll, setProcessingAll] = useState(false);
   const [creatingCopy, setCreatingCopy] = useState(false);
+  const [selectedId, setSelectedId] = useState<number>(ruleSet.id);
 
   const initialPayload = useMemo<SavePayload>(
     () => ({
@@ -74,13 +76,30 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     const normalizedDescription = normalizeDescription(description);
     return {
       name: name.trim(),
-      description: normalizedDescription.length > 0 ? description : null,
+      description: normalizedDescription.length > 0 ? normalizedDescription : null,
       generalRules,
       successRules,
       helpRules,
       errorRules,
     };
   }
+
+  useEffect(() => {
+    setSelectedId(ruleSet.id);
+    setName(ruleSet.name);
+    setDescription(ruleSet.description ?? "");
+    setGeneralRules(ruleSet.generalRules);
+    setSuccessRules(ruleSet.successRules);
+    setHelpRules(ruleSet.helpRules);
+    setErrorRules(ruleSet.errorRules);
+    setSaving(false);
+    setError(null);
+    setConfirmState(null);
+    setPendingPayload(null);
+    setCopyName("");
+    setProcessingAll(false);
+    setCreatingCopy(false);
+  }, [ruleSet]);
 
   function payloadEquals(a: SavePayload, b: SavePayload): boolean {
     return (
@@ -223,13 +242,26 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
   return (
     <div className="space-y-4">
       <div>
-        <label className="block mt-8 text-sm font-medium text-gray-700">Name</label>
-        <input
+        <label className="block text-sm font-medium text-gray-700">RuleSet auswählen</label>
+        <select
           className="mt-1 block w-full border rounded px-3 py-2"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
+          value={selectedId}
+          onChange={(e) => {
+            const nextId = Number(e.target.value);
+            if (!Number.isFinite(nextId)) return;
+            setSelectedId(nextId);
+            if (nextId !== ruleSet.id) {
+              const query = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
+              router.push(`/admin/rule-sets/${nextId}${query}`);
+            }
+          }}
+        >
+          {ruleSets.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.name}
+            </option>
+          ))}
+        </select>
       </div>
       <div>
         <label className="block mt-8 text-sm font-medium text-gray-700">Beschreibung (optional)</label>
