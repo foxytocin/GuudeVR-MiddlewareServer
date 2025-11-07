@@ -12,7 +12,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     noStore();
     const idNum = Number(params.id);
     if (!Number.isFinite(idNum)) {
-        return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
+        return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }
 
     try {
@@ -31,14 +31,14 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
     const idNum = Number(params.id);
     if (!Number.isFinite(idNum)) {
-        return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
+        return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }
 
     let body: any;
     try {
         body = await request.json();
     } catch {
-        return NextResponse.json({ error: 'UngÃ¼ltiger JSON-Body' }, { status: 400 });
+        return NextResponse.json({ error: 'Ungültiger JSON-Body' }, { status: 400 });
     }
 
     // Load current story including RuleSet
@@ -63,7 +63,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
             const hr = String(newRuleSet.helpRules || '').trim();
             const er = String(newRuleSet.errorRules || '').trim();
             if (!name || !gr || !sr || !hr || !er) {
-                return NextResponse.json({ error: 'UngÃ¼ltiges newRuleSet (name und alle 4 Regel-Texte sind erforderlich).' }, { status: 400 });
+                return NextResponse.json({ error: 'Ungültiges newRuleSet (name und alle 4 Regel-Texte sind erforderlich).' }, { status: 400 });
             }
             const created = await MyPrismaClient().ruleSet.create({ data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er } });
             data.ruleSetId = created.id;
@@ -84,7 +84,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
             data.ruleSetId = created.id;
         } else {
             if (Object.keys(data).length === 0) {
-                return NextResponse.json({ error: 'Keine gÃ¼ltigen Felder zum Aktualisieren' }, { status: 400 });
+                return NextResponse.json({ error: 'Keine gültigen Felder zum Aktualisieren' }, { status: 400 });
             }
 
             const updated = await MyPrismaClient().story.update({ where: { id: idNum }, data });
@@ -94,21 +94,33 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Aktualisieren';
         return NextResponse.json({ error: msg }, { status: 500 });
     }
+    // For branches that set data (e.g., new or reassigned RuleSet) but didn't return yet,
+    // persist the story update now and return the updated story.
+    try {
+        if (Object.keys(data).length === 0) {
+            return NextResponse.json({ error: 'Keine gültigen Felder zum Aktualisieren' }, { status: 400 });
+        }
+        const updated = await MyPrismaClient().story.update({ where: { id: idNum }, data });
+        return NextResponse.json(updated);
+    } catch (e: any) {
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Aktualisieren';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
     const idNum = Number(params.id);
     if (!Number.isFinite(idNum)) {
-        return NextResponse.json({ error: 'UngÃ¼ltige ID' }, { status: 400 });
+        return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }
 
     try {
-        // Erst Child-Records lÃ¶schen, dann Story (da Relation restriktiv sein kann)
+        // Erst Child-Records löschen, dann Story (da Relation restriktiv sein kann)
         await MyPrismaClient().storyItem.deleteMany({ where: { storyId: idNum } });
         await MyPrismaClient().story.delete({ where: { id: idNum } });
         return NextResponse.json({ success: true });
     } catch (e: any) {
-        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim LÃ¶schen';
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Löschen';
         return NextResponse.json({ error: msg }, { status: 500 });
     }
 }
