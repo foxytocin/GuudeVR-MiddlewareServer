@@ -152,6 +152,17 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     setSaving(true);
     setError(null);
     try {
+      if (selectedId && selectedId !== ruleSet.id) {
+        const reassigned = await assignStoryRuleSetIfNeeded(selectedId);
+        if (reassigned) {
+          toast.success("Story wurde dem ausgewaehlten RuleSet zugeordnet");
+        } else {
+          toast.success("Keine Aenderung erforderlich");
+        }
+        navigateBack();
+        return;
+      }
+
       const payload = buildPayload();
       if (!payload.name) {
         setError("Name darf nicht leer sein.");
@@ -163,7 +174,11 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
 
       if (!hasRuleSetChanges) {
         reassigned = await assignStoryRuleSetIfNeeded(ruleSet.id);
-        if (reassigned) toast.success("Story wurde dem ausgewaehlten RuleSet zugeordnet");
+        if (reassigned) {
+          toast.success("Story wurde dem ausgewaehlten RuleSet zugeordnet");
+        } else {
+          toast.success("Keine Aenderung erforderlich");
+        }
         navigateBack();
         return;
       }
