@@ -31,6 +31,7 @@ type Props = {
   returnTo: string | null;
   isDefault: boolean;
   ruleSets: { id: number; name: string }[];
+  returnStory?: { id: number; token: string; ruleSetId: number | null } | null;
 };
 
 type ConfirmState = {
@@ -42,7 +43,7 @@ function normalizeDescription(value: string): string {
   return value.trim();
 }
 
-export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefault, ruleSets }: Props) {
+export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefault, ruleSets, returnStory }: Props) {
   const router = useRouter();
 
   const [name, setName] = useState(ruleSet.name);
@@ -130,6 +131,22 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     }
   }
 
+  async function assignStoryRuleSetIfNeeded(targetRuleSetId: number): Promise<boolean> {
+    if (!returnStory) return false;
+    if (returnStory.ruleSetId === targetRuleSetId) return false;
+    const res = await fetch(`/api/stories/${returnStory.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ruleSetId: targetRuleSetId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = typeof json?.error === "string" ? json.error : "Zuweisung fehlgeschlagen";
+      throw new Error(msg);
+    }
+    return true;
+  }
+
   async function handleSave() {
     if (saving) return;
     setSaving(true);
@@ -141,7 +158,12 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
         toast.error("Name darf nicht leer sein.");
         return;
       }
-      if (payloadEquals(payload, initialPayload)) {
+      const hasRuleSetChanges = !payloadEquals(payload, initialPayload);
+      let reassigned = false;
+
+      if (!hasRuleSetChanges) {
+        reassigned = await assignStoryRuleSetIfNeeded(ruleSet.id);
+        if (reassigned) toast.success("Story wurde dem ausgewaehlten RuleSet zugeordnet");
         navigateBack();
         return;
       }
@@ -164,7 +186,8 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
       }
 
       await updateRuleSet(payload);
-      toast.success("RuleSet gespeichert");
+      reassigned = await assignStoryRuleSetIfNeeded(ruleSet.id);
+      toast.success(reassigned ? "RuleSet gespeichert und Story zugeordnet" : "RuleSet gespeichert");
       navigateBack();
     } catch (e: any) {
       const msg = typeof e?.message === "string" ? e.message : "Speichern fehlgeschlagen";
@@ -181,7 +204,8 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     setError(null);
     try {
       await updateRuleSet(pendingPayload);
-      toast.success("RuleSet fuer alle betroffenen Stories aktualisiert");
+      const reassigned = await assignStoryRuleSetIfNeeded(ruleSet.id);
+      toast.success(reassigned ? "RuleSet aktualisiert und Story zugeordnet" : "RuleSet fuer alle betroffenen Stories aktualisiert");
       setConfirmState(null);
       navigateBack();
     } catch (e: any) {
@@ -225,7 +249,21 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
       if (!res.ok) {
         throw new Error(typeof json?.error === "string" ? json.error : "Erstellen fehlgeschlagen");
       }
-      toast.success("Kopie erstellt");
+      let assigned = false;
+      const newRuleSetId = Number(json?.id);
+      if (returnStory && Number.isFinite(newRuleSetId)) {
+        const resAssign = await fetch(`/api/stories/${returnStory.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ruleSetId: newRuleSetId }),
+        });
+        const assignJson = await resAssign.json().catch(() => ({}));
+        if (!resAssign.ok) {
+          throw new Error(typeof assignJson?.error === "string" ? assignJson.error : "Zuweisung fehlgeschlagen");
+        }
+        assigned = true;
+      }
+      toast.success(assigned ? "Kopie erstellt und Story zugeordnet" : "Kopie erstellt");
       setConfirmState(null);
       setPendingPayload(null);
       navigateBack();
