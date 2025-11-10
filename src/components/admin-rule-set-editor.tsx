@@ -60,6 +60,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
   const [processingAll, setProcessingAll] = useState(false);
   const [creatingCopy, setCreatingCopy] = useState(false);
   const [selectedId, setSelectedId] = useState<number>(ruleSet.id);
+  const [storyAssignment, setStoryAssignment] = useState(returnStory ?? null);
 
   const initialPayload = useMemo<SavePayload>(
     () => ({
@@ -102,6 +103,10 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     setCreatingCopy(false);
   }, [ruleSet]);
 
+  useEffect(() => {
+    setStoryAssignment(returnStory ?? null);
+  }, [returnStory]);
+
   function payloadEquals(a: SavePayload, b: SavePayload): boolean {
     return (
       a.name === b.name &&
@@ -116,6 +121,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
   function navigateBack() {
     const target = returnTo || "/admin/rule-sets";
     router.push(target);
+    router.refresh();
   }
 
   async function updateRuleSet(payload: SavePayload) {
@@ -132,9 +138,9 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
   }
 
   async function assignStoryRuleSetIfNeeded(targetRuleSetId: number): Promise<boolean> {
-    if (!returnStory) return false;
-    if (returnStory.ruleSetId === targetRuleSetId) return false;
-    const res = await fetch(`/api/stories/${returnStory.id}`, {
+    if (!storyAssignment) return false;
+    if (storyAssignment.ruleSetId === targetRuleSetId) return false;
+    const res = await fetch(`/api/stories/${storyAssignment.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ruleSetId: targetRuleSetId }),
@@ -144,6 +150,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
       const msg = typeof json?.error === "string" ? json.error : "Zuweisung fehlgeschlagen";
       throw new Error(msg);
     }
+    setStoryAssignment((prev) => (prev ? { ...prev, ruleSetId: targetRuleSetId } : prev));
     return true;
   }
 
@@ -154,7 +161,9 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     try {
       if (selectedId && selectedId !== ruleSet.id) {
         const reassigned = await assignStoryRuleSetIfNeeded(selectedId);
-        if (reassigned) {
+        if (!storyAssignment) {
+          toast.success("RuleSet-Auswahl übernommen");
+        } else if (reassigned) {
           toast.success("Story wurde dem ausgewaehlten RuleSet zugeordnet");
         } else {
           toast.success("Keine Aenderung erforderlich");
@@ -264,20 +273,11 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
       if (!res.ok) {
         throw new Error(typeof json?.error === "string" ? json.error : "Erstellen fehlgeschlagen");
       }
-      let assigned = false;
       const newRuleSetId = Number(json?.id);
-      if (returnStory && Number.isFinite(newRuleSetId)) {
-        const resAssign = await fetch(`/api/stories/${returnStory.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ruleSetId: newRuleSetId }),
-        });
-        const assignJson = await resAssign.json().catch(() => ({}));
-        if (!resAssign.ok) {
-          throw new Error(typeof assignJson?.error === "string" ? assignJson.error : "Zuweisung fehlgeschlagen");
-        }
-        assigned = true;
+      if (!Number.isFinite(newRuleSetId)) {
+        throw new Error("Ungültige Antwort beim Erstellen des RuleSets");
       }
+      const assigned = await assignStoryRuleSetIfNeeded(newRuleSetId);
       toast.success(assigned ? "Kopie erstellt und Story zugeordnet" : "Kopie erstellt");
       setConfirmState(null);
       setPendingPayload(null);
