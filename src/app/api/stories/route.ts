@@ -105,12 +105,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: msg }, { status: 500 });
     }
 
+    const imagePayload: Buffer | undefined = imageBytes ?? undefined;
+
     try {
         const created = await MyPrismaClient().$transaction(async (tx) => {
             let imageRecord: { id: number } | null = null;
-            if (imageBytes) {
+            if (imagePayload) {
                 imageRecord = await tx.image.create({
-                    data: { imageBase64Bytes: imageBytes, imageMimeType: imageMimeType?.trim() || 'image/png' },
+                    data: { imageBase64Bytes: imagePayload, imageMimeType: imageMimeType?.trim() || 'image/png' },
                     select: { id: true },
                 });
             }
