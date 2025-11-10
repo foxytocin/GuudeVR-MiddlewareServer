@@ -105,14 +105,21 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: msg }, { status: 500 });
     }
 
-    const imagePayload: Buffer | undefined = imageBytes ?? undefined;
+    let imagePayload: Buffer | Uint8Array | undefined;
+    if (imageBytes) {
+        if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+            imagePayload = Buffer.from(imageBytes.buffer, imageBytes.byteOffset, imageBytes.byteLength);
+        } else {
+            imagePayload = new Uint8Array(imageBytes.buffer, imageBytes.byteOffset, imageBytes.byteLength);
+        }
+    }
 
     try {
         const created = await MyPrismaClient().$transaction(async (tx) => {
             let imageRecord: { id: number } | null = null;
             if (imagePayload) {
                 imageRecord = await tx.image.create({
-                    data: { imageBase64Bytes: imagePayload, imageMimeType: imageMimeType?.trim() || 'image/png' },
+                    data: { imageBase64Bytes: imagePayload as any, imageMimeType: imageMimeType?.trim() || 'image/png' },
                     select: { id: true },
                 });
             }
