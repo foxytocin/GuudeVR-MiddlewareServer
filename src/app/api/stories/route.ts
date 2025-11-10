@@ -1,5 +1,6 @@
 'use server';
 
+import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
 
@@ -100,6 +101,24 @@ export async function POST(request: NextRequest) {
         }
     } catch (e: any) {
         const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Zuweisen des RuleSets';
+        return NextResponse.json({ error: msg }, { status: 500 });
+    }
+
+    const createData: any = { ...baseData };
+    if (imageBytes) {
+        createData.logoImage = {
+            create: { imageBase64Bytes: imageBytes, imageMimeType: imageMimeType || 'image/png' },
+        };
+    }
+
+    try {
+        const created = await MyPrismaClient().story.create({ data: createData });
+        return NextResponse.json(created, { status: 201 });
+    } catch (e: any) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+            return NextResponse.json({ error: 'Token bereits vergeben' }, { status: 409 });
+        }
+        const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Erstellen der Story';
         return NextResponse.json({ error: msg }, { status: 500 });
     }
 }
