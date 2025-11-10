@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     const subtitle = typeof body?.subtitle === 'string' ? body.subtitle.trim() : '';
     const onboardingRequired = typeof body?.onboardingRequired === 'boolean' ? body.onboardingRequired : false;
     const description = typeof body?.description === 'string' ? body.description : undefined;
-    const imageBase64 = typeof body?.imageBase64 === 'string' ? body.imageBase64.trim() : undefined;
+    const imageBase64Raw = typeof body?.imageBase64 === 'string' ? body.imageBase64 : undefined;
     const imageMimeType = typeof body?.imageMimeType === 'string' ? body.imageMimeType.trim() : undefined;
     const ruleSetId = Number.isFinite(Number(body?.ruleSetId)) ? Number(body.ruleSetId) : undefined;
     let token = typeof body?.token === 'string' ? body.token.trim().toUpperCase() : '';
@@ -44,9 +44,10 @@ export async function POST(request: NextRequest) {
     }
 
     let imageBytes: Buffer | undefined;
-    if (imageBase64) {
+    if (imageBase64Raw) {
+        const cleaned = imageBase64Raw.replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
         try {
-            imageBytes = Buffer.from(imageBase64, 'base64');
+            imageBytes = Buffer.from(cleaned, 'base64');
             if (!imageBytes || imageBytes.length === 0) {
                 throw new Error('Bilddaten ungültig');
             }
@@ -104,15 +105,23 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: msg }, { status: 500 });
     }
 
-    const createData: any = { ...baseData };
-    if (imageBytes) {
-        createData.logoImage = {
-            create: { imageBase64Bytes: imageBytes, imageMimeType: imageMimeType || 'image/png' },
-        };
-    }
-
     try {
-        const created = await MyPrismaClient().story.create({ data: createData });
+        const created = await MyPrismaClient().$transaction(async (tx) => {
+            let imageRecord: { id: number } | null = null;
+            if (imageBytes) {
+                imageRecord = await tx.image.create({
+                    data: { imageBase64Bytes: imageBytes, imageMimeType: imageMimeType?.trim() || 'image/png' },
+                    select: { id: true },
+                });
+            }
+            const story = await tx.story.create({
+                data: {
+                    ...baseData,
+                    ...(imageRecord ? { logoImageId: imageRecord.id } : {}),
+                },
+            });
+            return story;
+        });
         return NextResponse.json(created, { status: 201 });
     } catch (e: any) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {

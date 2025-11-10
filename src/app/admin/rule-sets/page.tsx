@@ -1,9 +1,15 @@
-﻿import Link from 'next/link';
+﻿export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const runtime = 'nodejs';
+
+import Link from 'next/link';
 import MyPrismaClient from '@/utils/prisma-client';
 import { isLoggedInAsAdmin } from '@/utils/helper';
 import { redirect } from 'next/navigation';
+import { unstable_noStore as noStore } from 'next/cache';
 
 const RuleSetsPage = async () => {
+  noStore();
   const admin = await isLoggedInAsAdmin();
   if (!admin) return redirect('/');
 
