@@ -9,6 +9,7 @@ ssh_user = 'ubuntu'             # SSH user
 ssh_key = os.path.expanduser('~/.ssh/OpenStack')  # private key file
 subfix = 'dev'                  # label used in naming (optional)
 db_name = 'guudevr'             # MySQL database name to restore into
+remote_tmp_dir = f"/home/{ssh_user}/tmp"  # upload location on server
 
 # Find backup file
 script_dir = os.path.dirname(os.path.realpath(__file__))
@@ -34,7 +35,10 @@ if not backup_path or not os.path.isfile(backup_path):
     print(f"Or place backups under: {local_dir}")
     sys.exit(1)
 
-remote_backup = f"/tmp/{os.path.basename(backup_path)}"
+remote_backup = f"{remote_tmp_dir}/{os.path.basename(backup_path)}"
+print(f"Ensuring remote directory {remote_tmp_dir} exists ...")
+subprocess.run(['ssh', '-i', ssh_key, f'{ssh_user}@{ip_address}', f'mkdir -p {remote_tmp_dir}'], check=True)
+
 print(f"Uploading {backup_path} to {ip_address}:{remote_backup} ...")
 subprocess.run(['scp', '-i', ssh_key, backup_path, f'{ssh_user}@{ip_address}:{remote_backup}'], check=True)
 
@@ -45,4 +49,3 @@ restore_cmd = (
 subprocess.run(['ssh', '-i', ssh_key, f'{ssh_user}@{ip_address}', restore_cmd], check=True)
 
 print("Restore completed.")
-
