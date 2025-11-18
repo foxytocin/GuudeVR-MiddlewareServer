@@ -12,7 +12,9 @@ export async function PUT(request: NextRequest) {
     }
 
     const storyId = Number(body?.storyId);
-    const orderedIdsRaw = Array.isArray(body?.orderedIds) ? body.orderedIds : null;
+    const orderedIdsRaw = Array.isArray(body?.orderedIds)
+        ? (body.orderedIds as Array<number | string>)
+        : null;
 
     if (!Number.isFinite(storyId)) {
         return NextResponse.json({ error: 'storyId fehlt oder ist ungültig' }, { status: 400 });
@@ -22,8 +24,8 @@ export async function PUT(request: NextRequest) {
         return NextResponse.json({ error: 'orderedIds fehlt oder ist leer' }, { status: 400 });
     }
 
-    const orderedIds = orderedIdsRaw.map((id: any) => Number(id));
-    if (orderedIds.some((id) => !Number.isFinite(id))) {
+    const orderedIds: number[] = orderedIdsRaw.map((id) => Number(id));
+    if (orderedIds.some((id: number) => !Number.isFinite(id))) {
         return NextResponse.json({ error: 'orderedIds enthält ungültige Werte' }, { status: 400 });
     }
 
