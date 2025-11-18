@@ -8,13 +8,13 @@ export async function getStoryByToken(token: string): Promise<Story | null> {
     try {
         const story = await MyPrismaClient().story.findUnique({
             where: { token },
-            include: { storyItems: true, ruleSet: true },
+            include: { storyItems: { orderBy: { orderNumber: 'asc' } }, ruleSet: true },
         });
         if (story) return story as any;
         return null;
     } catch (error) {
         try {
-            const story = await MyPrismaClient().story.findUnique({ where: { token }, include: { storyItems: true, ruleSet: true } });
+            const story = await MyPrismaClient().story.findUnique({ where: { token }, include: { storyItems: { orderBy: { orderNumber: 'asc' } }, ruleSet: true } });
             return story ?? null;
         } catch {
             return null;

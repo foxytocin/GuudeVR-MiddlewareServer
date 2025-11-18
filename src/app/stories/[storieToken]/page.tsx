@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useEffect, useState } from 'react';
+import type { DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Story, StoryItem } from '@prisma/client';
 import Link from 'next/link';
@@ -42,6 +43,11 @@ export default function StoryPage({ params }: PageProps) {
     const [bulkGenerateCount, setBulkGenerateCount] = useState(10);
     const [bulkGenerating, setBulkGenerating] = useState(false);
     const [bulkGenerateError, setBulkGenerateError] = useState<string | null>(null);
+    const [draggingId, setDraggingId] = useState<number | null>(null);
+    const [dragOverId, setDragOverId] = useState<number | null>(null);
+    const [dragOverEnd, setDragOverEnd] = useState(false);
+    const [reorderSaving, setReorderSaving] = useState(false);
+    const [reorderError, setReorderError] = useState<string | null>(null);
 
     // Falls ein Edit beginnt, Erstellvorgang abbrechen
     useEffect(() => {
@@ -65,7 +71,11 @@ export default function StoryPage({ params }: PageProps) {
                 }
                 if (!res.ok) throw new Error('Failed to load story');
                 const data: StoryWithItems = await res.json();
-                if (!cancelled) setStory(data);
+                if (!cancelled) {
+                    const sortedItems = sortStoryItems(data.storyItems || []);
+                    setStory({ ...data, storyItems: sortedItems });
+                    setEditOnboardingRequired(Boolean(data.onboardingRequired));
+                }
             } catch (e: any) {
                 if (!cancelled) setError(e.message || 'Error');
             } finally {
@@ -111,14 +121,7 @@ export default function StoryPage({ params }: PageProps) {
             if (!res.ok) throw new Error('Erstellen fehlgeschlagen');
             const created: StoryItem = await res.json();
 
-            setStory((prev) =>
-                prev
-                    ? {
-                          ...prev,
-                          storyItems: [...prev.storyItems, created].sort((a, b) => (a.orderNumber ?? 0) - (b.orderNumber ?? 0)),
-                      }
-                    : prev
-            );
+            setStory((prev) => (prev ? { ...prev, storyItems: sortStoryItems([...prev.storyItems, created]) } : prev));
             setNewItemForm(emptyItemForm);
             setCreating(false);
         } catch (e: any) {
@@ -256,14 +259,7 @@ export default function StoryPage({ params }: PageProps) {
             if (!res.ok) throw new Error(data?.error || 'Generierung fehlgeschlagen');
             const created: StoryItem[] = Array.isArray(data?.items) ? data.items : [];
             if (!created.length) throw new Error('Keine Items erzeugt');
-            setStory((prev) =>
-                prev
-                    ? {
-                          ...prev,
-                          storyItems: [...created].sort((a, b) => (a.orderNumber ?? 0) - (b.orderNumber ?? 0)),
-                      }
-                    : prev
-            );
+            setStory((prev) => (prev ? { ...prev, storyItems: sortStoryItems(created) } : prev));
             setCreating(false);
             setNewItemForm(emptyItemForm);
             router.refresh();
@@ -273,6 +269,123 @@ export default function StoryPage({ params }: PageProps) {
             setBulkGenerating(false);
         }
     }
+
+    const dragInteractionDisabled = () => !story || story.storyItems.length < 2 || editingItemId !== null || creating || reorderSaving;
+
+    const updateStoryItems = (items: StoryItem[]) => {
+        setStory((prev) => (prev ? { ...prev, storyItems: items } : prev));
+    };
+
+    const resetDragState = () => {
+        setDraggingId(null);
+        setDragOverId(null);
+        setDragOverEnd(false);
+    };
+
+    async function persistOrderChange(storyId: number, nextItems: StoryItem[], previousItems: StoryItem[]) {
+        setReorderSaving(true);
+        try {
+            const res = await fetch('/api/story-items/reorder', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    storyId,
+                    orderedIds: nextItems.map((it) => it.id),
+                }),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err?.error || 'Sortierung konnte nicht gespeichert werden');
+            }
+            setReorderError(null);
+        } catch (e: any) {
+            setReorderError(e?.message || 'Sortierung konnte nicht gespeichert werden');
+            setStory((prev) => {
+                if (!prev || prev.id !== storyId) return prev;
+                return { ...prev, storyItems: previousItems };
+            });
+        } finally {
+            setReorderSaving(false);
+        }
+    }
+
+    const handleDragStart = (event: DragEvent<HTMLLIElement>, itemId: number) => {
+        if (dragInteractionDisabled()) return;
+        if (event.dataTransfer) {
+            event.dataTransfer.setData('text/plain', String(itemId));
+            event.dataTransfer.effectAllowed = 'move';
+            try {
+                event.dataTransfer.setDragImage(event.currentTarget, 0, 0);
+            } catch {
+                // ignore drag image errors (e.g., unsupported browsers)
+            }
+        }
+        setDraggingId(itemId);
+        setDragOverId(null);
+        setDragOverEnd(false);
+        setReorderError(null);
+    };
+
+    const handleDragEnter = (itemId: number) => {
+        if (dragInteractionDisabled() || draggingId === null || draggingId === itemId) return;
+        setDragOverId(itemId);
+        setDragOverEnd(false);
+    };
+
+    const handleDragOver = (event: DragEvent<HTMLLIElement>) => {
+        if (draggingId !== null) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+        }
+    };
+
+    const handleDrop = (event: DragEvent<HTMLLIElement>, targetId: number) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!story || dragInteractionDisabled() || draggingId === null || draggingId === targetId) {
+            resetDragState();
+            return;
+        }
+        const previousSnapshot = cloneStoryItems(story.storyItems);
+        const nextOrder = moveItemBeforeTarget(story.storyItems, draggingId, targetId);
+        if (!nextOrder) {
+            resetDragState();
+            return;
+        }
+        const normalized = normalizeOrderNumbers(nextOrder);
+        updateStoryItems(normalized);
+        const currentStoryId = story.id;
+        resetDragState();
+        void persistOrderChange(currentStoryId, normalized, previousSnapshot);
+    };
+
+    const handleDropToEnd = (event: DragEvent<HTMLLIElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!story || dragInteractionDisabled() || draggingId === null) {
+            resetDragState();
+            return;
+        }
+        if (story.storyItems[story.storyItems.length - 1]?.id === draggingId) {
+            resetDragState();
+            return;
+        }
+        const previousSnapshot = cloneStoryItems(story.storyItems);
+        const nextOrder = moveItemToEnd(story.storyItems, draggingId);
+        if (!nextOrder) {
+            resetDragState();
+            return;
+        }
+        const normalized = normalizeOrderNumbers(nextOrder);
+        updateStoryItems(normalized);
+        const currentStoryId = story.id;
+        resetDragState();
+        void persistOrderChange(currentStoryId, normalized, previousSnapshot);
+    };
+
+    const handleDragEnd = () => {
+        resetDragState();
+    };
 
     if (loading) {
         return (
@@ -305,6 +418,8 @@ export default function StoryPage({ params }: PageProps) {
     const descriptionText = descriptionAvailable ? String((story as any).description || '').trim() : '';
     const hasImage = Boolean((story as any)?.logoImageId || imageReadyTs);
     const noItems = !story.storyItems || story.storyItems.length === 0;
+    const dragDisabled = dragInteractionDisabled();
+    const dragHint = reorderSaving ? 'Sortierung wird gespeichert...' : dragDisabled ? 'Sortieren während Bearbeitung deaktiviert' : 'Per Drag & Drop sortieren';
 
     return (
         <main className="relative mx-auto max-w-6xl px-2 sm:px-6 py-3 sm:py-6 text-slate-800">
@@ -732,7 +847,11 @@ export default function StoryPage({ params }: PageProps) {
                 </div>
 
                 <section>
-                    <h2 className="text-xl font-medium mb-4">Items</h2>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                        <h2 className="text-xl font-medium">Items</h2>
+                        {story.storyItems.length > 1 && <span className={`text-xs ${reorderSaving ? 'text-blue-600' : dragDisabled ? 'text-slate-400' : 'text-slate-600'}`}>{dragHint}</span>}
+                    </div>
+                    {reorderError && <p className="mb-3 text-xs text-red-600">{reorderError}</p>}
                     {noItems && (
                         <div className="mb-4 rounded border border-dashed border-gray-300 bg-white p-4 sm:p-5 space-y-3">
                             <div className="text-sm font-medium text-slate-800">Noch keine Story-Items</div>
@@ -779,8 +898,44 @@ export default function StoryPage({ params }: PageProps) {
                     )}
                     <ol className="list-none pl-0 ml-0 space-y-4 mb-20 relative">
                         {story.storyItems.map((item: StoryItem, idx: number) => {
-                            return <StoryItemCard key={item.id} item={item} index={idx + 1} editingItemId={editingItemId} setEditingItemId={setEditingItemId} creating={creating} />;
+                            const dragProps = dragDisabled
+                                ? undefined
+                                : {
+                                      draggable: true,
+                                      onDragStart: (event: DragEvent<HTMLLIElement>) => handleDragStart(event, item.id),
+                                      onDragEnter: () => handleDragEnter(item.id),
+                                      onDragOver: handleDragOver,
+                                      onDrop: (event: DragEvent<HTMLLIElement>) => handleDrop(event, item.id),
+                                      onDragEnd: handleDragEnd,
+                                      isDragging: draggingId === item.id,
+                                      isDragOver: dragOverId === item.id && draggingId !== item.id,
+                                  };
+                            return <StoryItemCard key={item.id} item={item} index={idx + 1} editingItemId={editingItemId} setEditingItemId={setEditingItemId} creating={creating} dragProps={dragProps} />;
                         })}
+
+                        {draggingId !== null && !dragDisabled && (
+                            <li
+                                className={`rounded border border-dashed px-4 py-3 text-center text-xs transition ${dragOverEnd ? 'border-blue-400 bg-blue-50 text-blue-700' : 'border-gray-300 text-slate-500'}`}
+                                onDragEnter={() => {
+                                    if (draggingId !== null) setDragOverEnd(true);
+                                }}
+                                onDragLeave={() => setDragOverEnd(false)}
+                                onDragOver={(e) => {
+                                    handleDragOver(e);
+                                    setDragOverEnd(true);
+                                }}
+                                onDrop={(e) => {
+                                    setDragOverEnd(false);
+                                    handleDropToEnd(e);
+                                }}
+                                onDragEnd={() => {
+                                    setDragOverEnd(false);
+                                    handleDragEnd();
+                                }}
+                            >
+                                Hier ablegen, um das Item ans Ende zu verschieben
+                            </li>
+                        )}
 
                         {/* Neues Item nur, wenn kein Edit aktiv */}
                         {!editingItemId && !creating && (
@@ -852,7 +1007,18 @@ export default function StoryPage({ params }: PageProps) {
     );
 }
 
-function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating }: { item: StoryItem; index: number; editingItemId: number | null; setEditingItemId: (id: number | null) => void; creating: boolean }) {
+type StoryItemCardDragProps = {
+    draggable: boolean;
+    onDragStart: (event: DragEvent<HTMLLIElement>) => void;
+    onDragEnter: (event: DragEvent<HTMLLIElement>) => void;
+    onDragOver: (event: DragEvent<HTMLLIElement>) => void;
+    onDrop: (event: DragEvent<HTMLLIElement>) => void;
+    onDragEnd: () => void;
+    isDragging: boolean;
+    isDragOver: boolean;
+};
+
+function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps }: { item: StoryItem; index: number; editingItemId: number | null; setEditingItemId: (id: number | null) => void; creating: boolean; dragProps?: StoryItemCardDragProps }) {
     const [showFeedback, setShowFeedback] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -1016,12 +1182,21 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating 
 
     const liEditingClasses = editing ? 'relative ring-2 ring-blue-400 bg-white' : '';
     const baseClasses = 'rounded border p-2 bg-white shadow-sm relative';
+    const draggingClasses = dragProps?.isDragging ? 'opacity-60 border-blue-400 ring-2 ring-blue-200' : dragProps?.isDragOver ? 'border-blue-200 ring-2 ring-blue-300' : '';
 
     return (
         <li
-            className={`${baseClasses} ${liEditingClasses} ${!editing && hasFeedback ? 'cursor-pointer' : ''}`}
+            className={`${baseClasses} ${liEditingClasses} ${draggingClasses} ${!editing && hasFeedback ? 'cursor-pointer' : ''}`}
             aria-expanded={showFeedback}
+            aria-grabbed={dragProps ? dragProps.isDragging : undefined}
+            draggable={dragProps?.draggable ?? false}
+            onDragStart={dragProps?.onDragStart}
+            onDragEnter={dragProps?.onDragEnter}
+            onDragOver={dragProps?.onDragOver}
+            onDrop={dragProps?.onDrop}
+            onDragEnd={dragProps?.onDragEnd}
             onClick={(e) => {
+                if (dragProps?.isDragging) return;
                 if (editing || anotherEditing) return;
                 const target = e.target as HTMLElement;
                 if (target.closest('button, a, input, textarea, select, label, [role="button"]')) return;
@@ -1030,6 +1205,11 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating 
         >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
+                    {dragProps?.draggable && (
+                        <span className="text-lg leading-none text-slate-400 select-none cursor-grab active:cursor-grabbing" title="Zum Sortieren ziehen">
+                            ::
+                        </span>
+                    )}
                     <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Order {item.orderNumber}</span>
                     <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Nr. {index}</span>
                 </div>
@@ -1234,5 +1414,43 @@ function EditableField({ label, value, onChange }: { label: string; value: strin
     );
 }
 
-export const dynamic = 'force-dynamic';
+function sortStoryItems(items: StoryItem[]): StoryItem[] {
+    return [...items].sort((a, b) => {
+        const orderA = a.orderNumber ?? 0;
+        const orderB = b.orderNumber ?? 0;
+        if (orderA === orderB) return a.id - b.id;
+        return orderA - orderB;
+    });
+}
 
+function normalizeOrderNumbers(items: StoryItem[]): StoryItem[] {
+    return items
+        .filter((item) => !(item as any)._deleted)
+        .map((item, idx) => ({ ...item, orderNumber: idx + 1 }));
+}
+
+function cloneStoryItems(items: StoryItem[]): StoryItem[] {
+    return items.map((item) => ({ ...item }));
+}
+
+function moveItemBeforeTarget(items: StoryItem[], sourceId: number, targetId: number): StoryItem[] | null {
+    if (sourceId === targetId) return null;
+    const next = [...items];
+    const fromIndex = next.findIndex((it) => it.id === sourceId);
+    const toIndex = next.findIndex((it) => it.id === targetId);
+    if (fromIndex === -1 || toIndex === -1) return null;
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    return next;
+}
+
+function moveItemToEnd(items: StoryItem[], sourceId: number): StoryItem[] | null {
+    const next = [...items];
+    const fromIndex = next.findIndex((it) => it.id === sourceId);
+    if (fromIndex === -1) return null;
+    const [moved] = next.splice(fromIndex, 1);
+    next.push(moved);
+    return next;
+}
+
+export const dynamic = 'force-dynamic';
