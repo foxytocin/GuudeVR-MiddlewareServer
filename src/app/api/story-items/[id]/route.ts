@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
+import { StoryBranchPath } from '@prisma/client';
 
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   const idNum = Number(params.id);
@@ -22,6 +23,24 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   if (typeof body.successText === 'string') data.successText = body.successText;
   if (typeof body.helpText === 'string') data.helpText = body.helpText;
   if (typeof body.errorText === 'string') data.errorText = body.errorText;
+  if (typeof body.isBranchingPoint === 'boolean') data.isBranchingPoint = body.isBranchingPoint;
+  if (typeof body.decisionExpectedResultA === 'string') data.decisionExpectedResultA = body.decisionExpectedResultA;
+  if (typeof body.decisionExpectedResultB === 'string') data.decisionExpectedResultB = body.decisionExpectedResultB;
+
+  if (body.branchParentId !== undefined) {
+    const branchParentId = body.branchParentId === null ? null : Number(body.branchParentId);
+    if (branchParentId !== null && !Number.isFinite(branchParentId)) {
+      return NextResponse.json({ error: 'branchParentId ist ungültig' }, { status: 400 });
+    }
+    data.branchParentId = branchParentId;
+  }
+
+  if (body.branchPath !== undefined) {
+    if (body.branchPath === 'A') data.branchPath = StoryBranchPath.A;
+    else if (body.branchPath === 'B') data.branchPath = StoryBranchPath.B;
+    else if (body.branchPath === 'MAIN') data.branchPath = StoryBranchPath.MAIN;
+    else return NextResponse.json({ error: 'branchPath muss MAIN, A oder B sein' }, { status: 400 });
+  }
 
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: 'Keine gültigen Felder zum Aktualisieren' }, { status: 400 });
@@ -46,11 +65,22 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
   }
 
   try {
-    await MyPrismaClient().storyItem.delete({ where: { id: idNum } });
+    const prisma = MyPrismaClient();
+    const queue: number[] = [idNum];
+    const allIds = new Set<number>();
+
+    while (queue.length > 0) {
+      const current = queue.pop();
+      if (current === undefined || allIds.has(current)) continue;
+      allIds.add(current);
+      const children = await prisma.storyItem.findMany({ where: { branchParentId: current }, select: { id: true } });
+      children.forEach((c) => queue.push(c.id));
+    }
+
+    await prisma.storyItem.deleteMany({ where: { id: { in: Array.from(allIds) } } });
     return NextResponse.json({ success: true });
   } catch (e: any) {
     const msg = typeof e?.message === 'string' ? e.message : 'Fehler beim Löschen';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
-

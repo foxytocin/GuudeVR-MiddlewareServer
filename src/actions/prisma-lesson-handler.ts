@@ -2,19 +2,40 @@
 
 import MyPrismaClient from '@/utils/prisma-client';
 import type { StoryListEntry, StoryListEntryWithImage } from '@/types';
-import { Story } from '@prisma/client';
+import { Story, StoryBranchPath } from '@prisma/client';
 
 export async function getStoryByToken(token: string): Promise<Story | null> {
     try {
         const story = await MyPrismaClient().story.findUnique({
             where: { token },
-            include: { storyItems: { orderBy: { orderNumber: 'asc' } }, ruleSet: true },
+            include: {
+                storyItems: {
+                    where: { branchPath: StoryBranchPath.MAIN, branchParentId: null },
+                    orderBy: { orderNumber: 'asc' },
+                    include: {
+                        branchChildren: { orderBy: { orderNumber: 'asc' }, include: { branchChildren: { orderBy: { orderNumber: 'asc' } } } },
+                    },
+                },
+                ruleSet: true,
+            },
         });
         if (story) return story as any;
         return null;
     } catch (error) {
         try {
-            const story = await MyPrismaClient().story.findUnique({ where: { token }, include: { storyItems: { orderBy: { orderNumber: 'asc' } }, ruleSet: true } });
+            const story = await MyPrismaClient().story.findUnique({
+                where: { token },
+                include: {
+                    storyItems: {
+                        where: { branchPath: StoryBranchPath.MAIN, branchParentId: null },
+                        orderBy: { orderNumber: 'asc' },
+                        include: {
+                            branchChildren: { orderBy: { orderNumber: 'asc' } },
+                        },
+                    },
+                    ruleSet: true,
+                },
+            });
             return story ?? null;
         } catch {
             return null;

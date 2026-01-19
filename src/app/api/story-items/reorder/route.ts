@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
+import { StoryBranchPath } from '@prisma/client';
 
 export async function PUT(request: NextRequest) {
     let body: any;
@@ -15,6 +16,9 @@ export async function PUT(request: NextRequest) {
     const orderedIdsRaw = Array.isArray(body?.orderedIds)
         ? (body.orderedIds as Array<number | string>)
         : null;
+    const branchParentIdRaw = body?.branchParentId;
+    const branchParentId = branchParentIdRaw === null || branchParentIdRaw === undefined ? null : Number(branchParentIdRaw);
+    const branchPathRaw = typeof body?.branchPath === 'string' ? body.branchPath : undefined;
 
     if (!Number.isFinite(storyId)) {
         return NextResponse.json({ error: 'storyId fehlt oder ist ungültig' }, { status: 400 });
@@ -22,6 +26,17 @@ export async function PUT(request: NextRequest) {
 
     if (!orderedIdsRaw || orderedIdsRaw.length === 0) {
         return NextResponse.json({ error: 'orderedIds fehlt oder ist leer' }, { status: 400 });
+    }
+
+    if (branchParentId !== null && !Number.isFinite(branchParentId)) {
+        return NextResponse.json({ error: 'branchParentId ist ungültig' }, { status: 400 });
+    }
+
+    let branchPath: StoryBranchPath = StoryBranchPath.MAIN;
+    if (branchParentId !== null) {
+        if (branchPathRaw === 'A') branchPath = StoryBranchPath.A;
+        else if (branchPathRaw === 'B') branchPath = StoryBranchPath.B;
+        else return NextResponse.json({ error: 'branchPath muss A oder B sein, wenn branchParentId gesetzt ist' }, { status: 400 });
     }
 
     const orderedIds: number[] = orderedIdsRaw.map((id) => Number(id));
@@ -36,8 +51,11 @@ export async function PUT(request: NextRequest) {
 
     try {
         const prisma = MyPrismaClient();
+        const scope = branchParentId === null
+            ? { storyId, branchPath: StoryBranchPath.MAIN, branchParentId: null }
+            : { storyId, branchParentId, branchPath };
         const existingItems = await prisma.storyItem.findMany({
-            where: { storyId },
+            where: scope,
             select: { id: true },
         });
 

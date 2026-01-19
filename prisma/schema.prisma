@@ -102,6 +102,14 @@ model StoryItem {
   talkToAssistantExpectedResult String   @db.Text
   story                         Story    @relation(fields: [storyId], references: [id])
   storyId                       Int
+  // Branching support
+  isBranchingPoint              Boolean           @default(false)
+  decisionExpectedResultA       String?           @db.Text
+  decisionExpectedResultB       String?           @db.Text
+  branchPath                    StoryBranchPath   @default(MAIN)
+  branchParentId                Int?
+  branchParent                  StoryItem?        @relation("StoryBranching", fields: [branchParentId], references: [id])
+  branchChildren                StoryItem[]       @relation("StoryBranching")
 }
 
 // Named rule sets that can be reused across stories
@@ -116,4 +124,10 @@ model RuleSet {
   helpRules     String    @db.Text
   errorRules    String    @db.Text
   stories       Story[]
+}
+
+enum StoryBranchPath {
+  MAIN
+  A
+  B
 }

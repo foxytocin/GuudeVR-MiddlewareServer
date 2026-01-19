@@ -5,6 +5,7 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
+import { StoryBranchPath } from '@prisma/client';
 
 const DEFAULT_RULESET_NAME = 'Default VR Rules';
 
@@ -18,7 +19,14 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     try {
         const story = await MyPrismaClient().story.findUnique({
             where: { id: idNum },
-            include: { storyItems: true, ruleSet: true },
+            include: {
+                storyItems: {
+                    where: { branchPath: StoryBranchPath.MAIN, branchParentId: null },
+                    orderBy: { orderNumber: 'asc' },
+                    include: { branchChildren: { orderBy: { orderNumber: 'asc' }, include: { branchChildren: { orderBy: { orderNumber: 'asc' } } } } },
+                },
+                ruleSet: true,
+            },
         });
         if (!story) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
         return NextResponse.json(story);

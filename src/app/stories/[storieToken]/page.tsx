@@ -1,12 +1,14 @@
 ﻿'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import type { DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Story, StoryItem } from '@prisma/client';
+import { Story, StoryBranchPath, StoryItem } from '@prisma/client';
 import Link from 'next/link';
 
-type StoryWithItems = Story & { storyItems: StoryItem[]; ruleSet?: { id: number; name: string } | null };
+type StoryItemWithBranches = StoryItem & { branchChildren?: StoryItemWithBranches[] };
+type StoryWithItems = Story & { storyItems: StoryItemWithBranches[]; ruleSet?: { id: number; name: string } | null };
+type BranchPath = 'A' | 'B';
 
 type PageProps = {
     params: { storieToken: string };
@@ -30,6 +32,9 @@ export default function StoryPage({ params }: PageProps) {
         successText: '',
         helpText: '',
         errorText: '',
+        isBranchingPoint: false,
+        decisionExpectedResultA: '',
+        decisionExpectedResultB: '',
     };
     const [creating, setCreating] = useState(false);
     const [newItemForm, setNewItemForm] = useState(emptyItemForm);
@@ -49,6 +54,28 @@ export default function StoryPage({ params }: PageProps) {
     const [reorderSaving, setReorderSaving] = useState(false);
     const [reorderError, setReorderError] = useState<string | null>(null);
 
+    const reloadStory = useCallback(async (opts?: { silent?: boolean }) => {
+        const silent = Boolean(opts?.silent);
+        if (!silent) setLoading(true);
+        setError(null);
+        try {
+            const res = await fetch(`/api/get-story-by-token/${storieToken}`, { cache: 'no-store' });
+            if (res.status === 404) {
+                setStory(null);
+                return;
+            }
+            if (!res.ok) throw new Error('Failed to load story');
+            const data: StoryWithItems = await res.json();
+            const sortedItems = sortStoryItems(data.storyItems || []);
+            setStory({ ...data, storyItems: sortedItems });
+            setEditOnboardingRequired(Boolean(data.onboardingRequired));
+        } catch (e: any) {
+            setError(e.message || 'Error');
+        } finally {
+            if (!silent) setLoading(false);
+        }
+    }, [storieToken]);
+
     // Falls ein Edit beginnt, Erstellvorgang abbrechen
     useEffect(() => {
         if (editingItemId) {
@@ -59,35 +86,12 @@ export default function StoryPage({ params }: PageProps) {
     }, [editingItemId]);
 
     useEffect(() => {
-        let cancelled = false;
-        async function load() {
-            setLoading(true);
-            setError(null);
-            try {
-                const res = await fetch(`/api/get-story-by-token/${storieToken}`, { cache: 'no-store' });
-                if (res.status === 404) {
-                    if (!cancelled) setStory(null);
-                    return;
-                }
-                if (!res.ok) throw new Error('Failed to load story');
-                const data: StoryWithItems = await res.json();
-                if (!cancelled) {
-                    const sortedItems = sortStoryItems(data.storyItems || []);
-                    setStory({ ...data, storyItems: sortedItems });
-                    setEditOnboardingRequired(Boolean(data.onboardingRequired));
-                }
-            } catch (e: any) {
-                if (!cancelled) setError(e.message || 'Error');
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        }
-        load();
+        void reloadStory();
         // placeholder; actual env check happens once story is loaded
         return () => {
-            cancelled = true;
+            /* no-op cleanup */
         };
-    }, [storieToken]);
+    }, [reloadStory]);
 
     // After story is available, check if an environment image exists
     useEffect(() => {
@@ -104,6 +108,11 @@ export default function StoryPage({ params }: PageProps) {
 
     async function handleCreateNewItem() {
         if (!story) return;
+        const branchingActive = !!newItemForm.isBranchingPoint;
+        if (branchingActive && (newItemForm.decisionExpectedResultA.trim() === '' || newItemForm.decisionExpectedResultB.trim() === '')) {
+            setCreateError('Beide Expected Results (Pfad A/B) sind erforderlich, wenn verzweigt wird.');
+            return;
+        }
         setCreateError(null);
         setCreateSaving(true);
         try {
@@ -116,10 +125,12 @@ export default function StoryPage({ params }: PageProps) {
                     storyId: story.id,
                     orderNumber: nextOrder,
                     ...newItemForm,
+                    decisionExpectedResultA: newItemForm.decisionExpectedResultA,
+                    decisionExpectedResultB: newItemForm.decisionExpectedResultB,
                 }),
             });
             if (!res.ok) throw new Error('Erstellen fehlgeschlagen');
-            const created: StoryItem = await res.json();
+            const created: StoryItemWithBranches = { ...(await res.json()), branchChildren: [] };
 
             setStory((prev) => (prev ? { ...prev, storyItems: sortStoryItems([...prev.storyItems, created]) } : prev));
             setNewItemForm(emptyItemForm);
@@ -257,7 +268,7 @@ export default function StoryPage({ params }: PageProps) {
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data?.error || 'Generierung fehlgeschlagen');
-            const created: StoryItem[] = Array.isArray(data?.items) ? data.items : [];
+            const created: StoryItemWithBranches[] = Array.isArray(data?.items) ? data.items : [];
             if (!created.length) throw new Error('Keine Items erzeugt');
             setStory((prev) => (prev ? { ...prev, storyItems: sortStoryItems(created) } : prev));
             setCreating(false);
@@ -272,7 +283,7 @@ export default function StoryPage({ params }: PageProps) {
 
     const dragInteractionDisabled = () => !story || story.storyItems.length < 2 || editingItemId !== null || creating || reorderSaving;
 
-    const updateStoryItems = (items: StoryItem[]) => {
+    const updateStoryItems = (items: StoryItemWithBranches[]) => {
         setStory((prev) => (prev ? { ...prev, storyItems: items } : prev));
     };
 
@@ -282,7 +293,7 @@ export default function StoryPage({ params }: PageProps) {
         setDragOverEnd(false);
     };
 
-    async function persistOrderChange(storyId: number, nextItems: StoryItem[], previousItems: StoryItem[]) {
+    async function persistOrderChange(storyId: number, nextItems: StoryItemWithBranches[], previousItems: StoryItemWithBranches[]) {
         setReorderSaving(true);
         try {
             const res = await fetch('/api/story-items/reorder', {
@@ -308,6 +319,50 @@ export default function StoryPage({ params }: PageProps) {
             setReorderSaving(false);
         }
     }
+
+    const handleItemUpdated = useCallback((updated: StoryItemWithBranches) => {
+        setStory((prev) => (prev ? { ...prev, storyItems: replaceItemInTree(prev.storyItems, updated) } : prev));
+    }, []);
+
+    const handleItemDeleted = useCallback((id: number) => {
+        setStory((prev) => (prev ? { ...prev, storyItems: removeItemFromTree(prev.storyItems, id) } : prev));
+    }, []);
+
+    const handleCreateBranchItem = useCallback(
+        async (
+            parentId: number,
+            path: BranchPath,
+            payload: { instructionText: string; talkToAssistantExpectedResult: string; successText?: string; helpText?: string; errorText?: string }
+        ) => {
+            if (!story) throw new Error('Keine Story geladen');
+            const parent = story.storyItems ? findItemInTree(story.storyItems, parentId) : null;
+            if (!parent) throw new Error('Parent-Item nicht gefunden');
+            const siblings = (parent.branchChildren || []).filter((c) => c.branchPath === (path === 'A' ? StoryBranchPath.A : StoryBranchPath.B));
+            const nextOrder = siblings.length > 0 ? Math.max(...siblings.map((s) => s.orderNumber ?? 0)) + 1 : 1;
+            const res = await fetch('/api/story-items', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    storyId: story.id,
+                    orderNumber: nextOrder,
+                    branchParentId: parentId,
+                    branchPath: path,
+                    instructionText: payload.instructionText,
+                    talkToAssistantExpectedResult: payload.talkToAssistantExpectedResult,
+                    successText: payload.successText ?? '',
+                    helpText: payload.helpText ?? '',
+                    errorText: payload.errorText ?? '',
+                }),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err?.error || 'Erstellen fehlgeschlagen');
+            }
+            const created: StoryItemWithBranches = { ...(await res.json()), branchChildren: [] };
+            setStory((prev) => (prev ? { ...prev, storyItems: addChildToTree(prev.storyItems, parentId, created) } : prev));
+        },
+        [story]
+    );
 
     const handleDragStart = (event: DragEvent<HTMLLIElement>, itemId: number) => {
         if (dragInteractionDisabled()) return;
@@ -420,6 +475,10 @@ export default function StoryPage({ params }: PageProps) {
     const noItems = !story.storyItems || story.storyItems.length === 0;
     const dragDisabled = dragInteractionDisabled();
     const dragHint = reorderSaving ? 'Sortierung wird gespeichert...' : dragDisabled ? 'Sortieren während Bearbeitung deaktiviert' : 'Per Drag & Drop sortieren';
+    const createRequiredMissing =
+        newItemForm.instructionText.trim() === '' ||
+        newItemForm.talkToAssistantExpectedResult.trim() === '' ||
+        (newItemForm.isBranchingPoint && (newItemForm.decisionExpectedResultA.trim() === '' || newItemForm.decisionExpectedResultB.trim() === ''));
 
     return (
         <main className="relative mx-auto max-w-6xl px-2 sm:px-6 py-3 sm:py-6 text-slate-800">
@@ -897,7 +956,7 @@ export default function StoryPage({ params }: PageProps) {
                         </div>
                     )}
                     <ol className="list-none pl-0 ml-0 space-y-4 mb-20 relative">
-                        {story.storyItems.map((item: StoryItem, idx: number) => {
+                        {story.storyItems.map((item: StoryItemWithBranches, idx: number) => {
                             const dragProps = dragDisabled
                                 ? undefined
                                 : {
@@ -910,7 +969,21 @@ export default function StoryPage({ params }: PageProps) {
                                       isDragging: draggingId === item.id,
                                       isDragOver: dragOverId === item.id && draggingId !== item.id,
                                   };
-                            return <StoryItemCard key={item.id} item={item} index={idx + 1} editingItemId={editingItemId} setEditingItemId={setEditingItemId} creating={creating} dragProps={dragProps} />;
+                            return (
+                                <StoryItemCard
+                                    key={item.id}
+                                    item={item}
+                                    index={idx + 1}
+                                    editingItemId={editingItemId}
+                                    setEditingItemId={setEditingItemId}
+                                    creating={creating}
+                                    dragProps={dragProps}
+                                    onItemUpdated={handleItemUpdated}
+                                    onItemDeleted={handleItemDeleted}
+                                    onCreateBranchItem={handleCreateBranchItem}
+                                    reloadStory={reloadStory}
+                                />
+                            );
                         })}
 
                         {draggingId !== null && !dragDisabled && (
@@ -964,10 +1037,10 @@ export default function StoryPage({ params }: PageProps) {
                                     </button>
                                     <button
                                         type="button"
-                                        disabled={createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === ''}
+                                        disabled={createSaving || createRequiredMissing}
                                         onClick={handleCreateNewItem}
                                         className={`flex-1 w-full sm:flex-none sm:w-auto text-xs rounded px-2 py-2 transition ${
-                                             createSaving || newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '' ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'
+                                             createSaving || createRequiredMissing ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'
                                          } disabled:opacity-50`}
                                     >
                                         {createSaving ? 'Speichere...' : 'Speichern'}
@@ -989,11 +1062,38 @@ export default function StoryPage({ params }: PageProps) {
                                 {createError && <div className="mb-3 text-xs text-red-600">{createError}</div>}
                                 {kiError && <div className="mb-3 text-xs text-red-600">{kiError}</div>}
 
-                                {(newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '') && <div className="mb-3 text-xs text-red-600">Instruction und Expected Result sind Pflichtfelder.</div>}
+                                {createRequiredMissing && (
+                                    <div className="mb-3 text-xs text-red-600">
+                                        {newItemForm.isBranchingPoint
+                                            ? 'Instruction, Expected Result und beide Pfad-Expected-Results sind Pflichtfelder.'
+                                            : 'Instruction und Expected Result sind Pflichtfelder.'}
+                                    </div>
+                                )}
 
                                 <div className="space-y-4">
                                     <EditableField label="Instruction" value={newItemForm.instructionText} onChange={(v) => setNewItemForm((f) => ({ ...f, instructionText: v }))} />
                                     <EditableField label="Expected Result" value={newItemForm.talkToAssistantExpectedResult} onChange={(v) => setNewItemForm((f) => ({ ...f, talkToAssistantExpectedResult: v }))} />
+                                    <div className="rounded border border-indigo-100 bg-indigo-50 p-3 space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Branching (Pfad A/B)</div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setNewItemForm((f) => ({ ...f, isBranchingPoint: !f.isBranchingPoint }))}
+                                                className={`text-[11px] rounded px-2 py-1 transition ${newItemForm.isBranchingPoint ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50'}`}
+                                            >
+                                                {newItemForm.isBranchingPoint ? 'Aktiv' : 'Inaktiv'}
+                                            </button>
+                                        </div>
+                                        {newItemForm.isBranchingPoint && (
+                                            <div className="grid gap-3 md:grid-cols-2">
+                                                <EditableField label="Expected Result Pfad A" value={newItemForm.decisionExpectedResultA} onChange={(v) => setNewItemForm((f) => ({ ...f, decisionExpectedResultA: v }))} />
+                                                <EditableField label="Expected Result Pfad B" value={newItemForm.decisionExpectedResultB} onChange={(v) => setNewItemForm((f) => ({ ...f, decisionExpectedResultB: v }))} />
+                                            </div>
+                                        )}
+                                        <p className="text-[11px] text-indigo-700">
+                                            Wenn die Verzweigung aktiv ist, führen die beiden Expected Results nach diesem Item in den Pfad A oder Pfad B.
+                                        </p>
+                                    </div>
                                     <EditableField label="Success" value={newItemForm.successText} onChange={(v) => setNewItemForm((f) => ({ ...f, successText: v }))} />
                                     <EditableField label="Help" value={newItemForm.helpText} onChange={(v) => setNewItemForm((f) => ({ ...f, helpText: v }))} />
                                     <EditableField label="Error" value={newItemForm.errorText} onChange={(v) => setNewItemForm((f) => ({ ...f, errorText: v }))} />
@@ -1018,13 +1118,36 @@ type StoryItemCardDragProps = {
     isDragOver: boolean;
 };
 
-function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps }: { item: StoryItem; index: number; editingItemId: number | null; setEditingItemId: (id: number | null) => void; creating: boolean; dragProps?: StoryItemCardDragProps }) {
+type StoryItemCardProps = {
+    item: StoryItemWithBranches;
+    index: number;
+    editingItemId: number | null;
+    setEditingItemId: (id: number | null) => void;
+    creating: boolean;
+    dragProps?: StoryItemCardDragProps;
+    variant?: 'main' | 'branch';
+    branchPath?: BranchPath;
+    onItemUpdated: (item: StoryItemWithBranches) => void;
+    onItemDeleted: (id: number) => void;
+    onCreateBranchItem?: (parentId: number, path: BranchPath, payload: { instructionText: string; talkToAssistantExpectedResult: string; successText?: string; helpText?: string; errorText?: string }) => Promise<void>;
+    reloadStory?: (opts?: { silent?: boolean }) => Promise<void> | void;
+};
+
+function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory }: StoryItemCardProps) {
     const [showFeedback, setShowFeedback] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [modalIn, setModalIn] = useState(false);
+    const [branchError, setBranchError] = useState<{ A?: string; B?: string }>({});
+    const [branchSaving, setBranchSaving] = useState<{ A: boolean; B: boolean }>({ A: false, B: false });
+    const [branchForms, setBranchForms] = useState<Record<BranchPath, { instructionText: string; talkToAssistantExpectedResult: string; successText: string; helpText: string; errorText: string }>>({
+        A: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
+        B: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
+    });
 
+    const isBranchItem = variant === 'branch';
+    const branchLabel = branchPath ?? (item.branchPath === StoryBranchPath.A ? 'A' : item.branchPath === StoryBranchPath.B ? 'B' : undefined);
     const editing = editingItemId === item.id;
     const anotherEditing = editingItemId !== null && !editing;
 
@@ -1034,6 +1157,9 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         successText: item.successText || '',
         helpText: item.helpText || '',
         errorText: item.errorText || '',
+        isBranchingPoint: Boolean(item.isBranchingPoint),
+        decisionExpectedResultA: item.decisionExpectedResultA || '',
+        decisionExpectedResultB: item.decisionExpectedResultB || '',
     });
 
     useEffect(() => {
@@ -1045,20 +1171,74 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                 successText: item.successText || '',
                 helpText: item.helpText || '',
                 errorText: item.errorText || '',
+                isBranchingPoint: Boolean(item.isBranchingPoint),
+                decisionExpectedResultA: item.decisionExpectedResultA || '',
+                decisionExpectedResultB: item.decisionExpectedResultB || '',
             });
             setModalIn(false);
         } else {
             // trigger animate-in auf Mount
             requestAnimationFrame(() => setModalIn(true));
         }
-    }, [editing, item.id, item.instructionText, item.talkToAssistantExpectedResult, item.successText, item.helpText, item.errorText]);
+    }, [
+        editing,
+        item.id,
+        item.instructionText,
+        item.talkToAssistantExpectedResult,
+        item.successText,
+        item.helpText,
+        item.errorText,
+        item.isBranchingPoint,
+        item.decisionExpectedResultA,
+        item.decisionExpectedResultB,
+    ]);
 
     const hasFeedback = !!((editing ? form.successText : item.successText) || (editing ? form.helpText : item.helpText) || (editing ? form.errorText : item.errorText));
 
-    const dirty = form.instructionText !== (item.instructionText || '') || form.talkToAssistantExpectedResult !== (item.talkToAssistantExpectedResult || '') || form.successText !== (item.successText || '') || form.helpText !== (item.helpText || '') || form.errorText !== (item.errorText || '');
+    const dirty =
+        form.instructionText !== (item.instructionText || '') ||
+        form.talkToAssistantExpectedResult !== (item.talkToAssistantExpectedResult || '') ||
+        form.successText !== (item.successText || '') ||
+        form.helpText !== (item.helpText || '') ||
+        form.errorText !== (item.errorText || '') ||
+        form.isBranchingPoint !== Boolean(item.isBranchingPoint) ||
+        form.decisionExpectedResultA !== (item.decisionExpectedResultA || '') ||
+        form.decisionExpectedResultB !== (item.decisionExpectedResultB || '');
 
-    // Pflichtfeld-Validierung: Instruction und Expected Result müssen gesetzt sein
-    const requiredMissing = form.instructionText.trim() === '' || form.talkToAssistantExpectedResult.trim() === '';
+    // Pflichtfeld-Validierung: Instruction und Expected Result müssen gesetzt sein, bei Verzweigung auch A/B
+    const requiredMissing =
+        form.instructionText.trim() === '' ||
+        form.talkToAssistantExpectedResult.trim() === '' ||
+        (form.isBranchingPoint && (form.decisionExpectedResultA.trim() === '' || form.decisionExpectedResultB.trim() === ''));
+
+    const branchChildren = item.branchChildren || [];
+    const branchItemsByPath: Record<BranchPath, StoryItemWithBranches[]> = {
+        A: branchChildren.filter((c) => c.branchPath === StoryBranchPath.A),
+        B: branchChildren.filter((c) => c.branchPath === StoryBranchPath.B),
+    };
+
+    async function createBranchItem(path: BranchPath) {
+        if (!onCreateBranchItem) return;
+        setBranchError((prev) => ({ ...prev, [path]: undefined }));
+        const data = branchForms[path];
+        if (data.instructionText.trim() === '' || data.talkToAssistantExpectedResult.trim() === '') {
+            setBranchError((prev) => ({ ...prev, [path]: 'Instruction und Expected Result sind Pflichtfelder.' }));
+            return;
+        }
+        setBranchSaving((prev) => ({ ...prev, [path]: true }));
+        try {
+            await onCreateBranchItem(item.id, path, data);
+            setBranchForms((prev) => ({
+                ...prev,
+                [path]: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
+            }));
+            if (reloadStory) void reloadStory({ silent: true });
+        } catch (e: any) {
+            setBranchError((prev) => ({ ...prev, [path]: e?.message || 'Fehler beim Anlegen' }));
+        } finally {
+            setBranchSaving((prev) => ({ ...prev, [path]: false }));
+        }
+    }
 
     async function handleSave() {
         setError(null);
@@ -1068,17 +1248,22 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         }
         setSaving(true);
         try {
+            const payload: any = { ...form };
+            if (branchPath) payload.branchPath = branchPath;
+            if (item.branchParentId) payload.branchParentId = item.branchParentId;
             const res = await fetch(`/api/story-items/${item.id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(form),
+                body: JSON.stringify(payload),
             });
             if (!res.ok) throw new Error('Speichern fehlgeschlagen');
-            (item as any).instructionText = form.instructionText;
-            (item as any).talkToAssistantExpectedResult = form.talkToAssistantExpectedResult;
-            (item as any).successText = form.successText;
-            (item as any).helpText = form.helpText;
-            (item as any).errorText = form.errorText;
+            const updated = await res.json();
+            onItemUpdated({
+                ...item,
+                ...form,
+                ...updated,
+                branchChildren: item.branchChildren || [],
+            });
             // animate out, dann schließen
             setModalIn(false);
             window.setTimeout(() => setEditingItemId(null), 200);
@@ -1157,7 +1342,8 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                 const res = await fetch(`/api/story-items/${item.id}`, { method: 'DELETE' });
                 if (!res.ok) throw new Error('Löschen fehlgeschlagen');
                 if (editing) setEditingItemId(null);
-                (item as any)._deleted = true;
+                onItemDeleted(item.id);
+                if (reloadStory) void reloadStory({ silent: true });
             } catch (e: any) {
                 setError(e.message || 'Fehler');
             } finally {
@@ -1181,7 +1367,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
     }
 
     const liEditingClasses = editing ? 'relative ring-2 ring-blue-400 bg-white' : '';
-    const baseClasses = 'rounded border p-2 bg-white shadow-sm relative';
+    const baseClasses = `rounded border p-2 bg-white shadow-sm relative ${isBranchItem ? 'pl-3 border-l-4 border-amber-200' : ''}`;
     const draggingClasses = dragProps?.isDragging ? 'opacity-60 border-blue-400 ring-2 ring-blue-200' : dragProps?.isDragOver ? 'border-blue-200 ring-2 ring-blue-300' : '';
 
     return (
@@ -1212,6 +1398,8 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                     )}
                     <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Order {item.orderNumber}</span>
                     <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Nr. {index}</span>
+                    {branchLabel && <span className="text-[10px] rounded bg-amber-100 px-2 py-0.5 text-amber-700">Pfad {branchLabel}</span>}
+                    {item.isBranchingPoint && <span className="text-[10px] rounded bg-indigo-100 px-2 py-0.5 text-indigo-700">Entscheidung</span>}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1241,6 +1429,9 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                         successText: item.successText || '',
                                         helpText: item.helpText || '',
                                         errorText: item.errorText || '',
+                                        isBranchingPoint: Boolean(item.isBranchingPoint),
+                                        decisionExpectedResultA: item.decisionExpectedResultA || '',
+                                        decisionExpectedResultB: item.decisionExpectedResultB || '',
                                     });
                                     setEditingItemId(null);
                                 }}
@@ -1277,6 +1468,27 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                         <div className="mt-2 rounded border border-amber-100 bg-amber-50 p-3 text-sm text-amber-500">Kein Expected Result angegeben.</div>
                     )}
 
+                    {item.isBranchingPoint && (
+                        <div className="mt-2 grid gap-3 md:grid-cols-2">
+                            <div className="rounded border border-indigo-200 bg-indigo-50 p-3">
+                                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700 mb-1">Expected Result Pfad A</div>
+                                {item.decisionExpectedResultA ? (
+                                    <p className="text-sm text-black whitespace-pre-line">{item.decisionExpectedResultA}</p>
+                                ) : (
+                                    <p className="text-sm text-indigo-700">Noch nicht gesetzt.</p>
+                                )}
+                            </div>
+                            <div className="rounded border border-indigo-200 bg-indigo-50 p-3">
+                                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700 mb-1">Expected Result Pfad B</div>
+                                {item.decisionExpectedResultB ? (
+                                    <p className="text-sm text-black whitespace-pre-line">{item.decisionExpectedResultB}</p>
+                                ) : (
+                                    <p className="text-sm text-indigo-700">Noch nicht gesetzt.</p>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {hasFeedback && (
                         <div id={`feedback-${item.id}`} className={`overflow-hidden transition-[max-height,opacity] duration-300 ease-in-out ${showFeedback ? 'max-h-[500px] opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
                             <div className="rounded border border-gray-200 bg-gray-50 p-4 space-y-2">
@@ -1300,6 +1512,94 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                     </p>
                                 )}
                             </div>
+                        </div>
+                    )}
+
+                    {item.isBranchingPoint && (
+                        <div className="mt-4 grid gap-3 md:grid-cols-2">
+                            {(['A', 'B'] as BranchPath[]).map((path) => {
+                                const expected = path === 'A' ? item.decisionExpectedResultA : item.decisionExpectedResultB;
+                                const list = branchItemsByPath[path] || [];
+                                return (
+                                    <div key={path} className="rounded border border-slate-200 bg-slate-50 p-3 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <div className="text-sm font-semibold text-slate-800">Pfad {path}</div>
+                                            <span className="text-[11px] rounded bg-indigo-100 px-2 py-0.5 text-indigo-700">Abzweig</span>
+                                        </div>
+                                        {expected ? (
+                                            <p className="text-xs text-slate-700 whitespace-pre-line">Expected Result: {expected}</p>
+                                        ) : (
+                                            <p className="text-xs text-amber-700">Kein Expected Result für Pfad {path} gepflegt.</p>
+                                        )}
+                                        <p className="text-[11px] text-slate-500">Nach diesem Pfad geht es mit dem nächsten Haupt-Item weiter.</p>
+                                        <div className="space-y-2">
+                                            {list.length > 0 ? (
+                                                list.map((child, childIdx) => (
+                                                    <StoryItemCard
+                                                        key={child.id}
+                                                        item={child}
+                                                        index={childIdx + 1}
+                                                        variant="branch"
+                                                        branchPath={path}
+                                                        editingItemId={editingItemId}
+                                                        setEditingItemId={setEditingItemId}
+                                                        creating={creating}
+                                                        onItemUpdated={onItemUpdated}
+                                                        onItemDeleted={onItemDeleted}
+                                                        onCreateBranchItem={onCreateBranchItem}
+                                                        reloadStory={reloadStory}
+                                                    />
+                                                ))
+                                            ) : (
+                                                <p className="text-xs text-slate-500 italic">Noch keine Items auf diesem Pfad.</p>
+                                            )}
+                                        </div>
+                                        {onCreateBranchItem && (
+                                            <div className="space-y-2 rounded border border-dashed border-indigo-200 bg-white p-2">
+                                                <div className="text-[11px] font-semibold uppercase text-indigo-700">Neues Item für Pfad {path}</div>
+                                                {branchError[path] && <div className="text-[11px] text-red-600">{branchError[path]}</div>}
+                                                <textarea
+                                                    className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                                    placeholder="Instruction..."
+                                                    value={branchForms[path].instructionText}
+                                                    onChange={(e) => setBranchForms((prev) => ({ ...prev, [path]: { ...prev[path], instructionText: e.target.value } }))}
+                                                />
+                                                <textarea
+                                                    className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-amber-200"
+                                                    placeholder="Expected Result..."
+                                                    value={branchForms[path].talkToAssistantExpectedResult}
+                                                    onChange={(e) => setBranchForms((prev) => ({ ...prev, [path]: { ...prev[path], talkToAssistantExpectedResult: e.target.value } }))}
+                                                />
+                                                <div className="flex flex-wrap gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void createBranchItem(path)}
+                                                        disabled={branchSaving[path] || anotherEditing}
+                                                        className={`text-xs rounded px-2 py-1 transition ${
+                                                            branchSaving[path] || anotherEditing ? 'bg-gray-200 text-gray-500' : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                                        }`}
+                                                    >
+                                                        {branchSaving[path] ? 'Speichere...' : `Zu Pfad ${path} hinzufügen`}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setBranchForms((prev) => ({
+                                                                ...prev,
+                                                                [path]: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
+                                                            }))
+                                                        }
+                                                        disabled={branchSaving[path]}
+                                                        className="text-xs rounded px-2 py-1 bg-gray-100 text-gray-600 hover:bg-gray-200 transition"
+                                                    >
+                                                        Leeren
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
                 </>
@@ -1355,7 +1655,11 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                         </div>
 
                         {/* Zeige Validierungs-Hinweis, wenn Pflichtfelder fehlen */}
-                        {requiredMissing && <div className="mb-3 text-xs text-red-600">Instruction und Expected Result sind Pflichtfelder.</div>}
+                        {requiredMissing && (
+                            <div className="mb-3 text-xs text-red-600">
+                                {form.isBranchingPoint ? 'Instruction, Expected Result und beide Pfad-Expected-Results sind Pflichtfelder.' : 'Instruction und Expected Result sind Pflichtfelder.'}
+                            </div>
+                        )}
 
                         <div className="space-y-4">
                             {/* Markiere Pflichtfelder mit * im Label */}
@@ -1387,6 +1691,36 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                 />
                             </div>
 
+                            <div className="rounded border border-indigo-100 bg-indigo-50 p-3 space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Branching (Pfad A/B)</div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setForm((f) => ({ ...f, isBranchingPoint: !f.isBranchingPoint }))}
+                                        className={`text-[11px] rounded px-2 py-1 transition ${form.isBranchingPoint ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50'}`}
+                                    >
+                                        {form.isBranchingPoint ? 'Aktiv' : 'Inaktiv'}
+                                    </button>
+                                </div>
+                                <p className="text-[11px] text-indigo-700">Wenn aktiv, entscheiden die beiden Expected Results, ob nach diesem Item Pfad A oder Pfad B genutzt wird.</p>
+                                {form.isBranchingPoint && (
+                                    <div className="grid gap-3 md:grid-cols-2">
+                                        <textarea
+                                            className={`w-full rounded border ${form.decisionExpectedResultA.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
+                                            value={form.decisionExpectedResultA}
+                                            onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultA: e.target.value }))}
+                                            placeholder="Expected Result Pfad A..."
+                                        />
+                                        <textarea
+                                            className={`w-full rounded border ${form.decisionExpectedResultB.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
+                                            value={form.decisionExpectedResultB}
+                                            onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultB: e.target.value }))}
+                                            placeholder="Expected Result Pfad B..."
+                                        />
+                                    </div>
+                                )}
+                            </div>
+
                             <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
                             <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
                             <EditableField label="Error" value={form.errorText} onChange={(v) => setForm((f) => ({ ...f, errorText: v }))} />
@@ -1414,26 +1748,38 @@ function EditableField({ label, value, onChange }: { label: string; value: strin
     );
 }
 
-function sortStoryItems(items: StoryItem[]): StoryItem[] {
-    return [...items].sort((a, b) => {
-        const orderA = a.orderNumber ?? 0;
-        const orderB = b.orderNumber ?? 0;
-        if (orderA === orderB) return a.id - b.id;
-        return orderA - orderB;
-    });
+function sortStoryItems(items: StoryItemWithBranches[]): StoryItemWithBranches[] {
+    return [...items]
+        .sort((a, b) => {
+            const weight = (path?: StoryBranchPath) => {
+                if (path === StoryBranchPath.A) return 0;
+                if (path === StoryBranchPath.B) return 1;
+                return 2;
+            };
+            const pathDiff = weight(a.branchPath) - weight(b.branchPath);
+            if (pathDiff !== 0) return pathDiff;
+            const orderA = a.orderNumber ?? 0;
+            const orderB = b.orderNumber ?? 0;
+            if (orderA === orderB) return a.id - b.id;
+            return orderA - orderB;
+        })
+        .map((item) => ({
+            ...item,
+            branchChildren: item.branchChildren ? sortStoryItems(item.branchChildren) : [],
+        }));
 }
 
-function normalizeOrderNumbers(items: StoryItem[]): StoryItem[] {
+function normalizeOrderNumbers(items: StoryItemWithBranches[]): StoryItemWithBranches[] {
     return items
         .filter((item) => !(item as any)._deleted)
         .map((item, idx) => ({ ...item, orderNumber: idx + 1 }));
 }
 
-function cloneStoryItems(items: StoryItem[]): StoryItem[] {
-    return items.map((item) => ({ ...item }));
+function cloneStoryItems(items: StoryItemWithBranches[]): StoryItemWithBranches[] {
+    return items.map((item) => ({ ...item, branchChildren: item.branchChildren ? cloneStoryItems(item.branchChildren) : [] }));
 }
 
-function moveItemBeforeTarget(items: StoryItem[], sourceId: number, targetId: number): StoryItem[] | null {
+function moveItemBeforeTarget(items: StoryItemWithBranches[], sourceId: number, targetId: number): StoryItemWithBranches[] | null {
     if (sourceId === targetId) return null;
     const next = [...items];
     const fromIndex = next.findIndex((it) => it.id === sourceId);
@@ -1444,13 +1790,57 @@ function moveItemBeforeTarget(items: StoryItem[], sourceId: number, targetId: nu
     return next;
 }
 
-function moveItemToEnd(items: StoryItem[], sourceId: number): StoryItem[] | null {
+function moveItemToEnd(items: StoryItemWithBranches[], sourceId: number): StoryItemWithBranches[] | null {
     const next = [...items];
     const fromIndex = next.findIndex((it) => it.id === sourceId);
     if (fromIndex === -1) return null;
     const [moved] = next.splice(fromIndex, 1);
     next.push(moved);
     return next;
+}
+
+function replaceItemInTree(list: StoryItemWithBranches[], updated: StoryItemWithBranches): StoryItemWithBranches[] {
+    return list.map((item) => {
+        if (item.id === updated.id) {
+            return {
+                ...item,
+                ...updated,
+                branchChildren: updated.branchChildren ?? item.branchChildren ?? [],
+            };
+        }
+        if (item.branchChildren && item.branchChildren.length > 0) {
+            return { ...item, branchChildren: replaceItemInTree(item.branchChildren, updated) };
+        }
+        return item;
+    });
+}
+
+function removeItemFromTree(list: StoryItemWithBranches[], id: number): StoryItemWithBranches[] {
+    return list
+        .filter((item) => item.id !== id)
+        .map((item) => ({
+            ...item,
+            branchChildren: item.branchChildren ? removeItemFromTree(item.branchChildren, id) : [],
+        }));
+}
+
+function addChildToTree(list: StoryItemWithBranches[], parentId: number, child: StoryItemWithBranches): StoryItemWithBranches[] {
+    return list.map((item) => {
+        if (item.id === parentId) {
+            const children = item.branchChildren ? [...item.branchChildren, child] : [child];
+            return { ...item, branchChildren: sortStoryItems(children) };
+        }
+        return { ...item, branchChildren: item.branchChildren ? addChildToTree(item.branchChildren, parentId, child) : [] };
+    });
+}
+
+function findItemInTree(list: StoryItemWithBranches[], id: number): StoryItemWithBranches | null {
+    for (const item of list) {
+        if (item.id === id) return item;
+        const child = item.branchChildren ? findItemInTree(item.branchChildren, id) : null;
+        if (child) return child;
+    }
+    return null;
 }
 
 export const dynamic = 'force-dynamic';
