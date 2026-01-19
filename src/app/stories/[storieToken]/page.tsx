@@ -982,6 +982,12 @@ export default function StoryPage({ params }: PageProps) {
                                     onItemDeleted={handleItemDeleted}
                                     onCreateBranchItem={handleCreateBranchItem}
                                     reloadStory={reloadStory}
+                                    storyMeta={{
+                                        title: story.title,
+                                        subtitle: story.subtitle,
+                                        description: (story as any).description,
+                                        onboardingRequired: story.onboardingRequired,
+                                    }}
                                 />
                             );
                         })}
@@ -1118,6 +1124,8 @@ type StoryItemCardDragProps = {
     isDragOver: boolean;
 };
 
+type StoryMeta = { title: string; subtitle?: string | null; description?: string | null; onboardingRequired?: boolean };
+
 type StoryItemCardProps = {
     item: StoryItemWithBranches;
     index: number;
@@ -1131,9 +1139,10 @@ type StoryItemCardProps = {
     onItemDeleted: (id: number) => void;
     onCreateBranchItem?: (parentId: number, path: BranchPath, payload: { instructionText: string; talkToAssistantExpectedResult: string; successText?: string; helpText?: string; errorText?: string }) => Promise<void>;
     reloadStory?: (opts?: { silent?: boolean }) => Promise<void> | void;
+    storyMeta?: StoryMeta;
 };
 
-function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory }: StoryItemCardProps) {
+function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory, storyMeta }: StoryItemCardProps) {
     const [showFeedback, setShowFeedback] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -1145,6 +1154,9 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         A: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
         B: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
     });
+    const [branchFormVisible, setBranchFormVisible] = useState<Record<BranchPath, boolean>>({ A: false, B: false });
+    const [branchKiLoading, setBranchKiLoading] = useState<Record<BranchPath, boolean>>({ A: false, B: false });
+    const [branchKiError, setBranchKiError] = useState<Record<BranchPath, string | null>>({ A: null, B: null });
 
     const isBranchItem = variant === 'branch';
     const branchLabel = branchPath ?? (item.branchPath === StoryBranchPath.A ? 'A' : item.branchPath === StoryBranchPath.B ? 'B' : undefined);
@@ -1171,7 +1183,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                 successText: item.successText || '',
                 helpText: item.helpText || '',
                 errorText: item.errorText || '',
-                isBranchingPoint: Boolean(item.isBranchingPoint),
+                isBranchingPoint: variant === 'branch' ? false : Boolean(item.isBranchingPoint),
                 decisionExpectedResultA: item.decisionExpectedResultA || '',
                 decisionExpectedResultB: item.decisionExpectedResultB || '',
             });
@@ -1191,6 +1203,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         item.isBranchingPoint,
         item.decisionExpectedResultA,
         item.decisionExpectedResultB,
+        variant,
     ]);
 
     const hasFeedback = !!((editing ? form.successText : item.successText) || (editing ? form.helpText : item.helpText) || (editing ? form.errorText : item.errorText));
@@ -1240,6 +1253,62 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         }
     }
 
+    async function handleGenerateBranchSuggestion(path: BranchPath) {
+        if (branchKiLoading[path]) return;
+        setBranchKiError((prev) => ({ ...prev, [path]: null }));
+        setBranchKiLoading((prev) => ({ ...prev, [path]: true }));
+        try {
+            const expected = path === 'A' ? item.decisionExpectedResultA : item.decisionExpectedResultB;
+            const existing = branchItemsByPath[path] || [];
+            const payload = {
+                story: {
+                    title: storyMeta?.title ? `${storyMeta.title} – Pfad ${path}` : `Pfad ${path}`,
+                    subtitle: storyMeta?.subtitle ?? undefined,
+                    description: storyMeta?.description ? `${storyMeta.description}\n\nKontext Pfad ${path}: folgt auf Expected Result "${expected || ''}"` : `Pfad ${path} folgt auf Expected Result "${expected || ''}"`,
+                    onboardingRequired: storyMeta?.onboardingRequired ?? false,
+                    items: [
+                        {
+                            orderNumber: 0,
+                            instructionText: `Pfad ${path}: Folge auf die Entscheidung mit Expected Result "${expected || ''}"`,
+                            talkToAssistantExpectedResult: expected || '',
+                        },
+                        ...existing.map((it) => ({
+                            orderNumber: it.orderNumber,
+                            instructionText: it.instructionText,
+                            talkToAssistantExpectedResult: it.talkToAssistantExpectedResult,
+                            successText: it.successText,
+                            errorText: it.errorText,
+                            helpText: it.helpText,
+                        })),
+                    ],
+                },
+            };
+            const res = await fetch('/api/story-items/suggest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error || 'KI-Vorschlag fehlgeschlagen');
+            const sug = data?.suggestion;
+            if (!sug) throw new Error('Kein Vorschlag erhalten');
+            setBranchForms((prev) => ({
+                ...prev,
+                [path]: {
+                    instructionText: String(sug.instructionText || ''),
+                    talkToAssistantExpectedResult: String(sug.talkToAssistantExpectedResult || ''),
+                    successText: String(sug.successText || ''),
+                    helpText: String(sug.helpText || ''),
+                    errorText: String(sug.errorText || ''),
+                },
+            }));
+        } catch (e: any) {
+            setBranchKiError((prev) => ({ ...prev, [path]: e?.message || 'Fehler bei der KI-Erstellung' }));
+        } finally {
+            setBranchKiLoading((prev) => ({ ...prev, [path]: false }));
+        }
+    }
+
     async function handleSave() {
         setError(null);
         if (requiredMissing) {
@@ -1249,6 +1318,11 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         setSaving(true);
         try {
             const payload: any = { ...form };
+            if (variant === 'branch') {
+                payload.isBranchingPoint = false;
+                delete payload.decisionExpectedResultA;
+                delete payload.decisionExpectedResultB;
+            }
             if (branchPath) payload.branchPath = branchPath;
             if (item.branchParentId) payload.branchParentId = item.branchParentId;
             const res = await fetch(`/api/story-items/${item.id}`, {
@@ -1386,6 +1460,8 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                 if (editing || anotherEditing) return;
                 const target = e.target as HTMLElement;
                 if (target.closest('button, a, input, textarea, select, label, [role="button"]')) return;
+                // Bei Branch-Items: Klicks im Branch-Bereich sollen das Feedback nicht togglen
+                if (item.isBranchingPoint && target.closest('[data-branch-area]')) return;
                 if (hasFeedback) setShowFeedback((v) => !v);
             }}
         >
@@ -1404,14 +1480,28 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
 
                 <div className="flex items-center gap-2">
                     {!editing && (
-                        <button
-                            type="button"
-                            disabled={anotherEditing || creating}
-                            onClick={() => setEditingItemId(item.id)}
-                            className={`text-xs rounded px-2 py-1 transition ${anotherEditing || creating ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
-                        >
-                            Bearbeiten
-                        </button>
+                        <>
+                            <button
+                                type="button"
+                                disabled={anotherEditing || creating}
+                                onClick={() => setEditingItemId(item.id)}
+                                className={`text-xs rounded px-2 py-1 transition ${anotherEditing || creating ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
+                            >
+                                Bearbeiten
+                            </button>
+                            {variant === 'branch' && (
+                                <button
+                                    type="button"
+                                    disabled={anotherEditing || creating}
+                                    onClick={() => handleDelete()}
+                                    className={`text-xs rounded px-2 py-1 transition ${
+                                        anotherEditing || creating ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-red-100 text-red-600 hover:bg-red-200'
+                                    }`}
+                                >
+                                    Löschen
+                                </button>
+                            )}
+                        </>
                     )}
 
                     {editing && (
@@ -1429,7 +1519,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                         successText: item.successText || '',
                                         helpText: item.helpText || '',
                                         errorText: item.errorText || '',
-                                        isBranchingPoint: Boolean(item.isBranchingPoint),
+                                        isBranchingPoint: variant === 'branch' ? false : Boolean(item.isBranchingPoint),
                                         decisionExpectedResultA: item.decisionExpectedResultA || '',
                                         decisionExpectedResultB: item.decisionExpectedResultB || '',
                                     });
@@ -1459,14 +1549,15 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                         <div className="mt-2 rounded border border-slate-100 bg-slate-50 p-3 text-sm text-slate-400">Keine Instruction angegeben.</div>
                     )}
 
-                    {item.talkToAssistantExpectedResult ? (
-                        <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-3">
-                            <div className="text-xs font-semibold uppercase tracking-wide text-amber-700 mb-1">Expected Result</div>
-                            <p className="text-sm text-black whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
-                        </div>
-                    ) : (
-                        <div className="mt-2 rounded border border-amber-100 bg-amber-50 p-3 text-sm text-amber-500">Kein Expected Result angegeben.</div>
-                    )}
+                    {!item.isBranchingPoint &&
+                        (item.talkToAssistantExpectedResult ? (
+                            <div className="mt-2 rounded border border-amber-200 bg-amber-50 p-3">
+                                <div className="text-xs font-semibold uppercase tracking-wide text-amber-700 mb-1">Expected Result</div>
+                                <p className="text-sm text-black whitespace-pre-line">{item.talkToAssistantExpectedResult}</p>
+                            </div>
+                        ) : (
+                            <div className="mt-2 rounded border border-amber-100 bg-amber-50 p-3 text-sm text-amber-500">Kein Expected Result angegeben.</div>
+                        ))}
 
                     {item.isBranchingPoint && (
                         <div className="mt-2 grid gap-3 md:grid-cols-2">
@@ -1516,12 +1607,19 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                     )}
 
                     {item.isBranchingPoint && (
-                        <div className="mt-4 grid gap-3 md:grid-cols-2">
+                        <div className="mt-4 grid gap-3 md:grid-cols-2" data-branch-area>
                             {(['A', 'B'] as BranchPath[]).map((path) => {
                                 const expected = path === 'A' ? item.decisionExpectedResultA : item.decisionExpectedResultB;
                                 const list = branchItemsByPath[path] || [];
                                 return (
-                                    <div key={path} className="rounded border border-slate-200 bg-slate-50 p-3 space-y-3">
+                                    <div
+                                        key={path}
+                                        className="rounded border border-slate-200 bg-slate-50 p-3 space-y-3"
+                                        onClick={(e) => {
+                                            // Klicks im Pfad-Bereich sollen nicht das Feedback des Haupt-Items togglen
+                                            e.stopPropagation();
+                                        }}
+                                    >
                                         <div className="flex items-center justify-between">
                                             <div className="text-sm font-semibold text-slate-800">Pfad {path}</div>
                                             <span className="text-[11px] rounded bg-indigo-100 px-2 py-0.5 text-indigo-700">Abzweig</span>
@@ -1548,6 +1646,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                         onItemDeleted={onItemDeleted}
                                                         onCreateBranchItem={onCreateBranchItem}
                                                         reloadStory={reloadStory}
+                                                        storyMeta={storyMeta}
                                                     />
                                                 ))
                                             ) : (
@@ -1556,45 +1655,63 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                         </div>
                                         {onCreateBranchItem && (
                                             <div className="space-y-2 rounded border border-dashed border-indigo-200 bg-white p-2">
-                                                <div className="text-[11px] font-semibold uppercase text-indigo-700">Neues Item für Pfad {path}</div>
                                                 {branchError[path] && <div className="text-[11px] text-red-600">{branchError[path]}</div>}
-                                                <textarea
-                                                    className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                                    placeholder="Instruction..."
-                                                    value={branchForms[path].instructionText}
-                                                    onChange={(e) => setBranchForms((prev) => ({ ...prev, [path]: { ...prev[path], instructionText: e.target.value } }))}
-                                                />
-                                                <textarea
-                                                    className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-amber-200"
-                                                    placeholder="Expected Result..."
-                                                    value={branchForms[path].talkToAssistantExpectedResult}
-                                                    onChange={(e) => setBranchForms((prev) => ({ ...prev, [path]: { ...prev[path], talkToAssistantExpectedResult: e.target.value } }))}
-                                                />
-                                                <div className="flex flex-wrap gap-2">
+                                                {branchFormVisible[path] ? (
+                                                    <>
+                                                        {branchKiError[path] && <div className="text-[11px] text-red-600">{branchKiError[path]}</div>}
+                                                        <div className="flex flex-wrap gap-2 mb-2">
+                                                            <button
+                                                                type="button"
+                                                                disabled={branchKiLoading[path] || branchSaving[path]}
+                                                                onClick={() => void handleGenerateBranchSuggestion(path)}
+                                                                className={`text-xs rounded px-2 py-1 transition ${
+                                                                    branchKiLoading[path] || branchSaving[path] ? 'bg-gray-200 text-gray-500' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                                                                }`}
+                                                            >
+                                                                {branchKiLoading[path] ? 'KI erstellt…' : 'KI-Vorschlag'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => void createBranchItem(path)}
+                                                                disabled={branchSaving[path] || anotherEditing || branchForms[path].instructionText.trim() === '' || branchForms[path].talkToAssistantExpectedResult.trim() === ''}
+                                                                className={`text-xs rounded px-2 py-1 transition ${
+                                                                    branchSaving[path] || anotherEditing || branchForms[path].instructionText.trim() === '' || branchForms[path].talkToAssistantExpectedResult.trim() === ''
+                                                                        ? 'bg-gray-200 text-gray-500'
+                                                                        : 'bg-green-600 text-white hover:bg-green-700'
+                                                                }`}
+                                                            >
+                                                                {branchSaving[path] ? 'Speichere...' : 'Speichern'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setBranchFormVisible((prev) => ({ ...prev, [path]: false }))}
+                                                                className="text-xs rounded px-2 py-1 bg-gray-50 text-gray-600 hover:bg-gray-200 transition"
+                                                            >
+                                                                Abbrechen
+                                                            </button>
+                                                        </div>
+                                                        <textarea
+                                                            className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                                            placeholder="Instruction..."
+                                                            value={branchForms[path].instructionText}
+                                                            onChange={(e) => setBranchForms((prev) => ({ ...prev, [path]: { ...prev[path], instructionText: e.target.value } }))}
+                                                        />
+                                                        <textarea
+                                                            className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-amber-200"
+                                                            placeholder="Expected Result..."
+                                                            value={branchForms[path].talkToAssistantExpectedResult}
+                                                            onChange={(e) => setBranchForms((prev) => ({ ...prev, [path]: { ...prev[path], talkToAssistantExpectedResult: e.target.value } }))}
+                                                        />
+                                                    </>
+                                                ) : (
                                                     <button
                                                         type="button"
-                                                        onClick={() => void createBranchItem(path)}
-                                                        disabled={branchSaving[path] || anotherEditing}
-                                                        className={`text-xs rounded px-2 py-1 transition ${
-                                                            branchSaving[path] || anotherEditing ? 'bg-gray-200 text-gray-500' : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                                        }`}
+                                                        onClick={() => setBranchFormVisible((prev) => ({ ...prev, [path]: true }))}
+                                                        className="w-full rounded border-2 border-dashed border-gray-300 px-4 py-4 text-sm text-slate-700 hover:border-blue-400 hover:text-blue-600 transition"
                                                     >
-                                                        {branchSaving[path] ? 'Speichere...' : `Zu Pfad ${path} hinzufügen`}
+                                                        + Neues Item für Pfad {path} hinzufügen
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setBranchForms((prev) => ({
-                                                                ...prev,
-                                                                [path]: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
-                                                            }))
-                                                        }
-                                                        disabled={branchSaving[path]}
-                                                        className="text-xs rounded px-2 py-1 bg-gray-100 text-gray-600 hover:bg-gray-200 transition"
-                                                    >
-                                                        Leeren
-                                                    </button>
-                                                </div>
+                                                )}
                                             </div>
                                         )}
                                     </div>
@@ -1691,35 +1808,37 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                 />
                             </div>
 
-                            <div className="rounded border border-indigo-100 bg-indigo-50 p-3 space-y-3">
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Branching (Pfad A/B)</div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setForm((f) => ({ ...f, isBranchingPoint: !f.isBranchingPoint }))}
-                                        className={`text-[11px] rounded px-2 py-1 transition ${form.isBranchingPoint ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50'}`}
-                                    >
-                                        {form.isBranchingPoint ? 'Aktiv' : 'Inaktiv'}
-                                    </button>
-                                </div>
-                                <p className="text-[11px] text-indigo-700">Wenn aktiv, entscheiden die beiden Expected Results, ob nach diesem Item Pfad A oder Pfad B genutzt wird.</p>
-                                {form.isBranchingPoint && (
-                                    <div className="grid gap-3 md:grid-cols-2">
-                                        <textarea
-                                            className={`w-full rounded border ${form.decisionExpectedResultA.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
-                                            value={form.decisionExpectedResultA}
-                                            onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultA: e.target.value }))}
-                                            placeholder="Expected Result Pfad A..."
-                                        />
-                                        <textarea
-                                            className={`w-full rounded border ${form.decisionExpectedResultB.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
-                                            value={form.decisionExpectedResultB}
-                                            onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultB: e.target.value }))}
-                                            placeholder="Expected Result Pfad B..."
-                                        />
+                            {variant === 'main' && (
+                                <div className="rounded border border-indigo-100 bg-indigo-50 p-3 space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Branching (Pfad A/B)</div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setForm((f) => ({ ...f, isBranchingPoint: !f.isBranchingPoint }))}
+                                            className={`text-[11px] rounded px-2 py-1 transition ${form.isBranchingPoint ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50'}`}
+                                        >
+                                            {form.isBranchingPoint ? 'Aktiv' : 'Inaktiv'}
+                                        </button>
                                     </div>
-                                )}
-                            </div>
+                                    <p className="text-[11px] text-indigo-700">Wenn aktiv, entscheiden die beiden Expected Results, ob nach diesem Item Pfad A oder Pfad B genutzt wird.</p>
+                                    {form.isBranchingPoint && (
+                                        <div className="grid gap-3 md:grid-cols-2">
+                                            <textarea
+                                                className={`w-full rounded border ${form.decisionExpectedResultA.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
+                                                value={form.decisionExpectedResultA}
+                                                onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultA: e.target.value }))}
+                                                placeholder="Expected Result Pfad A..."
+                                            />
+                                            <textarea
+                                                className={`w-full rounded border ${form.decisionExpectedResultB.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-y min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
+                                                value={form.decisionExpectedResultB}
+                                                onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultB: e.target.value }))}
+                                                placeholder="Expected Result Pfad B..."
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
                             <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
