@@ -270,10 +270,9 @@ export default function StoryPage({ params }: PageProps) {
             if (!res.ok) throw new Error(data?.error || 'Generierung fehlgeschlagen');
             const created: StoryItemWithBranches[] = Array.isArray(data?.items) ? data.items : [];
             if (!created.length) throw new Error('Keine Items erzeugt');
-            setStory((prev) => (prev ? { ...prev, storyItems: sortStoryItems(created) } : prev));
+            await reloadStory({ silent: false });
             setCreating(false);
             setNewItemForm(emptyItemForm);
-            router.refresh();
         } catch (e: any) {
             setBulkGenerateError(e?.message || 'Fehler bei der Generierung');
         } finally {
@@ -917,7 +916,7 @@ export default function StoryPage({ params }: PageProps) {
                             <p className="text-xs text-slate-600">Erzeuge automatisch eine komplette Dialogstrecke. Einstieg, Steigerung und Abschluss basieren auf Titel, Untertitel und Beschreibung.</p>
                             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                                 <label className="flex items-center gap-2 text-xs text-slate-600">
-                                    Anzahl der Schritte
+                                    Anzahl der Story-Items (inkl. Pfade)
                                     <select
                                         value={bulkGenerateCount}
                                         onChange={(e) => setBulkGenerateCount(Number(e.target.value))}
