@@ -71,6 +71,24 @@ export default function StoryPage({ params }: PageProps) {
             const sortedItems = sortStoryItems(data.storyItems || []);
             setStory({ ...data, storyItems: sortedItems });
             setEditOnboardingRequired(Boolean(data.onboardingRequired));
+
+            // Populate languageData from items
+            const initialLangData: Record<number, { level: string; reason?: string }> = {};
+            const traverse = (items: StoryItemWithBranches[]) => {
+                for (const it of items) {
+                    if ((it as any).languageLevel) {
+                        initialLangData[it.id] = {
+                            level: (it as any).languageLevel,
+                            reason: (it as any).languageLevelReason || undefined
+                        };
+                    }
+                    if (it.branchChildren?.length) {
+                        traverse(it.branchChildren);
+                    }
+                }
+            };
+            traverse(sortedItems);
+            setLanguageData(initialLangData);
         } catch (e: any) {
             setError(e.message || 'Error');
         } finally {

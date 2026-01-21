@@ -110,6 +110,8 @@ model StoryItem {
   branchParentId                Int?
   branchParent                  StoryItem?        @relation("StoryBranching", fields: [branchParentId], references: [id])
   branchChildren                StoryItem[]       @relation("StoryBranching")
+  languageLevel                 String?
+  languageLevelReason           String?           @db.Text
 }
 
 // Named rule sets that can be reused across stories

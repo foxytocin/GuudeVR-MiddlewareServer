@@ -76,6 +76,17 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             }
         }
 
+
+
+        // Persist to database
+        await MyPrismaClient().storyItem.update({
+            where: { id: idNum },
+            data: {
+                languageLevel: detectedLevel,
+                languageLevelReason: reason,
+            },
+        });
+
         return NextResponse.json({
             level: detectedLevel,
             reason: reason,
