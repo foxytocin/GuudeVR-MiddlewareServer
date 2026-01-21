@@ -53,6 +53,8 @@ export default function StoryPage({ params }: PageProps) {
     const [dragOverEnd, setDragOverEnd] = useState(false);
     const [reorderSaving, setReorderSaving] = useState(false);
     const [reorderError, setReorderError] = useState<string | null>(null);
+    const [languageData, setLanguageData] = useState<Record<number, { level: string; reason?: string }>>({});
+    const [detectingLevel, setDetectingLevel] = useState<Record<number, boolean>>({});
 
     const reloadStory = useCallback(async (opts?: { silent?: boolean }) => {
         const silent = Boolean(opts?.silent);
@@ -280,6 +282,44 @@ export default function StoryPage({ params }: PageProps) {
             setBulkGenerateError(e?.message || 'Fehler bei der Generierung');
         } finally {
             setBulkGenerating(false);
+        }
+    }
+
+    async function handleDetectLanguageLevel(itemId: number) {
+        setDetectingLevel((prev) => ({ ...prev, [itemId]: true }));
+        try {
+            const res = await fetch(`/api/story-items/${itemId}/detect-language-level`, {
+                method: 'POST',
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err?.error || 'Detection failed');
+            }
+            const data = await res.json();
+            setLanguageData((prev) => ({ ...prev, [itemId]: { level: data.level, reason: data.reason } }));
+        } catch (e: any) {
+            alert(e.message || 'Fehler bei der Sprachniveau-Erkennung');
+        } finally {
+            setDetectingLevel((prev) => ({ ...prev, [itemId]: false }));
+        }
+    }
+
+    function getLevelColorClass(level: string): string {
+        switch (level) {
+            case 'A1':
+                return 'bg-green-100 text-green-700 hover:bg-green-200';
+            case 'A2':
+                return 'bg-green-200 text-green-800 hover:bg-green-300';
+            case 'B1':
+                return 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200';
+            case 'B2':
+                return 'bg-yellow-200 text-yellow-800 hover:bg-yellow-300';
+            case 'C1':
+                return 'bg-orange-100 text-orange-700 hover:bg-orange-200';
+            case 'C2':
+                return 'bg-red-100 text-red-700 hover:bg-red-200';
+            default:
+                return 'bg-gray-100 text-gray-600 hover:bg-gray-200';
         }
     }
 
@@ -990,6 +1030,10 @@ export default function StoryPage({ params }: PageProps) {
                                         description: (story as any).description,
                                         onboardingRequired: story.onboardingRequired,
                                     }}
+                                    languageData={languageData}
+                                    detectingLevel={detectingLevel}
+                                    onDetectLanguageLevel={handleDetectLanguageLevel}
+                                    getLevelColorClass={getLevelColorClass}
                                 />
                             );
                         })}
@@ -1142,9 +1186,13 @@ type StoryItemCardProps = {
     onCreateBranchItem?: (parentId: number, path: BranchPath, payload: { instructionText: string; talkToAssistantExpectedResult: string; successText?: string; helpText?: string; errorText?: string }) => Promise<void>;
     reloadStory?: (opts?: { silent?: boolean }) => Promise<void> | void;
     storyMeta?: StoryMeta;
+    languageData: Record<number, { level: string; reason?: string }>;
+    detectingLevel: Record<number, boolean>;
+    onDetectLanguageLevel: (itemId: number) => void;
+    getLevelColorClass: (level: string) => string;
 };
 
-function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory, storyMeta }: StoryItemCardProps) {
+function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory, storyMeta, languageData, detectingLevel, onDetectLanguageLevel, getLevelColorClass }: StoryItemCardProps) {
     const [showFeedback, setShowFeedback] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -1544,7 +1592,22 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                 <>
                     {item.instructionText ? (
                         <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-3">
-                            <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">Instruction</div>
+                            <div className="flex items-center justify-between mb-1">
+                                <div className="text-xs font-semibold uppercase tracking-wide text-slate-700">Instruction</div>
+                                <button
+                                    type="button"
+                                    onClick={() => onDetectLanguageLevel(item.id)}
+                                    disabled={detectingLevel[item.id]}
+                                    title={languageData[item.id]?.reason || ''}
+                                    className={`text-xs px-2 py-1 rounded transition font-semibold ${
+                                        languageData[item.id]?.level
+                                            ? getLevelColorClass(languageData[item.id].level)
+                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    }`}
+                                >
+                                    {detectingLevel[item.id] ? 'Analysiere...' : languageData[item.id]?.level || 'Sprachniveau prüfen'}
+                                </button>
+                            </div>
                             <p className="text-sm text-black whitespace-pre-line">{item.instructionText}</p>
                         </div>
                     ) : (
@@ -1649,6 +1712,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                         onCreateBranchItem={onCreateBranchItem}
                                                         reloadStory={reloadStory}
                                                         storyMeta={storyMeta}
+                                                        languageData={languageData}
+                                                        detectingLevel={detectingLevel}
+                                                        onDetectLanguageLevel={onDetectLanguageLevel}
+                                                        getLevelColorClass={getLevelColorClass}
                                                     />
                                                 ))
                                             ) : (
@@ -1759,6 +1826,9 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                             successText: item.successText || '',
                                             helpText: item.helpText || '',
                                             errorText: item.errorText || '',
+                                            isBranchingPoint: false,
+                                            decisionExpectedResultA: '',
+                                            decisionExpectedResultB: '',
                                         });
                                         setModalIn(false);
                                         window.setTimeout(() => setEditingItemId(null), 200);
