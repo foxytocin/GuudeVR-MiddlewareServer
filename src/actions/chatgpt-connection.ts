@@ -12,7 +12,8 @@ export async function getAnswerFromChatGPT(data: any): Promise<any> {
     const response = await axios.post(
         OPEN_AI_ENDPOINT,
         {
-            model: 'gpt-4o',
+            model: data?.model || 'gpt-4o',
+            temperature: data?.temperature ?? 0.7,
             messages: [
                 {
                     role: 'system',

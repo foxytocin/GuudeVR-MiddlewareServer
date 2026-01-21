@@ -203,70 +203,79 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         return NextResponse.json({ error: 'Ungültiger JSON-Body' }, { status: 400 });
     }
 
-    const requestedCount = Number(body?.count);
-    const count = Number.isFinite(requestedCount) ? Math.max(MIN_ITEMS, Math.min(MAX_ITEMS, requestedCount)) : 5;
+        const requestedCount = Number(body?.count);
+        const rawLevel = String(body?.level || 'A2').toUpperCase();
+        const validLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+        const targetLevel = validLevels.includes(rawLevel) ? rawLevel : 'A2';
+        
+        const count = Number.isFinite(requestedCount) ? Math.max(MIN_ITEMS, Math.min(MAX_ITEMS, requestedCount)) : 5;
 
-    try {
-        const story = await MyPrismaClient().story.findUnique({
-            where: { id: idNum },
-            include: { storyItems: true },
-        });
-        if (!story) {
-            return NextResponse.json({ error: 'Story nicht gefunden' }, { status: 404 });
-        }
-        if ((story.storyItems?.length ?? 0) > 0) {
-            return NextResponse.json({ error: 'Story besitzt bereits Items' }, { status: 400 });
-        }
-
-        const title = sanitizeString(story.title);
-        const subtitle = sanitizeString(story.subtitle);
-        const description = sanitizeString((story as any).description);
-        if (!title || !subtitle || !description) {
-            return NextResponse.json({ error: 'Titel, Untertitel und Beschreibung werden benötigt' }, { status: 400 });
-        }
-
-        // Calculate exact distribution to ensure we hit the target count
-        let distribution: { mainCount: number; branchACount: number; branchBCount: number };
         try {
-            distribution = calculateBranchDistribution(count);
-        } catch (err: any) {
-            return NextResponse.json({ error: err?.message || 'Ungültige Item-Anzahl' }, { status: 400 });
-        }
+            const story = await MyPrismaClient().story.findUnique({
+                where: { id: idNum },
+                include: { storyItems: true },
+            });
+            if (!story) {
+                return NextResponse.json({ error: 'Story nicht gefunden' }, { status: 404 });
+            }
+            if ((story.storyItems?.length ?? 0) > 0) {
+                return NextResponse.json({ error: 'Story besitzt bereits Items' }, { status: 400 });
+            }
 
-        const { mainCount, branchACount, branchBCount } = distribution;
+            const title = sanitizeString(story.title);
+            const subtitle = sanitizeString(story.subtitle);
+            const description = sanitizeString((story as any).description);
+            if (!title || !subtitle || !description) {
+                return NextResponse.json({ error: 'Titel, Untertitel und Beschreibung werden benötigt' }, { status: 400 });
+            }
 
-        const systemPrompt = [
-            'Du bist Drehbuchautor:in für dialogbasierte Lernstories in Deutsch als Fremdsprache.',
-            'Erzeuge eine Story mit genau EINER Verzweigung (Pfad A/B) und einem klaren Abschluss.',
-            'JSON-Format (ohne Markdown, ohne Kommentare):',
-            '{',
-            '  "main": [',
-            '    { "instructionText": "...", "talkToAssistantExpectedResult": "...", "successText": "...", "helpText": "...", "errorText": "..." },',
-            '    {',
-            '      "instructionText": "...",',
-            '      "talkToAssistantExpectedResult": "...",',
-            '      "successText": "...", "helpText": "...", "errorText": "...",',
-            '      "decisionExpectedResultA": "...",',
-            '      "decisionExpectedResultB": "...",',
-            '      "branchA": [ { ...Item... }, { ...Item... } ],',
-            '      "branchB": [ { ...Item... }, { ...Item... } ]',
-            '    },',
-            '    { "...": "weitere Haupt-Items, kein branch" },',
-            '    { "...": "letztes Haupt-Item, klarer Abschluss, KEIN branch" }',
-            '  ]',
-            '}',
-            'Regeln:',
-            '- main enthält die angegebene Anzahl von Items.',
-            '- Exakt EIN Main-Item enthält branchA und branchB mit der jeweils angegebenen Anzahl von Items. Keine Verschachtelung in den Branches.',
-            '- Das letzte Main-Item darf KEIN Branch haben und schließt die Story ab (Verabschiedung/Ergebnis).',
-            '- instructionText immer in wörtlicher Rede mit Anführungszeichen („…?"), immer eine Frage/Aufforderung zum Antworten.',
-            '- Das Branching-Instruction-Item muss eine klare A-oder-B-Wahl abfragen (z. B. „Möchten Sie lieber X oder Y?"), so dass die Antwort sprachlich eindeutig Pfad A oder Pfad B zuordnet.',
-            '- decisionExpectedResultA/decisionExpectedResultB sind KEINE exakten Zitate, sondern Beschreibungen/Regelsätze, welche Art von Antwort als Pfad A bzw. Pfad B gilt (Synonyme, typische Formulierungen, Absichten). Formuliere so, dass eine KI per semantischem Abgleich erkennt, ob die Nutzerantwort zu A oder B passt.',
-            '- Jeder Schritt greift Inhalte der vorherigen Schritte auf und führt logisch weiter.',
-            '- talkToAssistantExpectedResult (auch bei normalen Items) beschreibt die inhaltlichen Kriterien für eine passende Antwort (nicht wortwörtlich), inkl. Varianten/Synonyme.',
-            '- successText/helpText/errorText kurz halten.',
-            '- Sprache: Deutsch.',
-        ].join('\n');
+            // Calculate exact distribution to ensure we hit the target count
+            let distribution: { mainCount: number; branchACount: number; branchBCount: number };
+            try {
+                distribution = calculateBranchDistribution(count);
+            } catch (err: any) {
+                return NextResponse.json({ error: err?.message || 'Ungültige Item-Anzahl' }, { status: 400 });
+            }
+
+            const { mainCount, branchACount, branchBCount } = distribution;
+
+            const systemPrompt = [
+                'Du bist Drehbuchautor:in für dialogbasierte Lernstories in Deutsch als Fremdsprache (DaF).',
+                `Dein Ziel-Niveau für diese Story ist: ${targetLevel}.`,
+                'Erzeuge eine Story mit genau EINER Verzweigung (Pfad A/B) und einem klaren Abschluss.',
+                'JSON-Format (ohne Markdown, ohne Kommentare):',
+                '{',
+                '  "main": [',
+                '    { "instructionText": "...", "talkToAssistantExpectedResult": "...", "successText": "...", "helpText": "...", "errorText": "..." },',
+                '    {',
+                '      "instructionText": "...",',
+                '      "talkToAssistantExpectedResult": "...",',
+                '      "successText": "...", "helpText": "...", "errorText": "...",',
+                '      "decisionExpectedResultA": "...",',
+                '      "decisionExpectedResultB": "...",',
+                '      "branchA": [ { ...Item... }, { ...Item... } ],',
+                '      "branchB": [ { ...Item... }, { ...Item... } ]',
+                '    },',
+                '    { "...": "weitere Haupt-Items, kein branch" },',
+                '    { "...": "letztes Haupt-Item, klarer Abschluss, KEIN branch" }',
+                '  ]',
+                '}',
+                'Regeln:',
+                `- instructionText: Passe Wortwahl und Satzbau exakt an das Niveau ${targetLevel} an.`,
+                `- talkToAssistantExpectedResult: Beschreibe die erwartete Antwort passend zum Niveau ${targetLevel}. ` + 
+                   (targetLevel.startsWith('A') || targetLevel === 'B1' 
+                    ? 'Verlange nur einfache Sätze oder Stichworte. Sei tolerant.' 
+                    : 'Verlange präzise, komplexere Sätze.'),
+                '- main enthält die angegebene Anzahl von Items.',
+                '- Exakt EIN Main-Item enthält branchA und branchB mit der jeweils angegebenen Anzahl von Items. Keine Verschachtelung in den Branches.',
+                '- Das letzte Main-Item darf KEIN Branch haben und schließt die Story ab (Verabschiedung/Ergebnis).',
+                '- instructionText immer in wörtlicher Rede mit Anführungszeichen („…?"), immer eine Frage/Aufforderung zum Antworten.',
+                '- Das Branching-Instruction-Item muss eine klare A-oder-B-Wahl abfragen (z. B. „Möchten Sie lieber X oder Y?"), so dass die Antwort sprachlich eindeutig Pfad A oder Pfad B zuordnet.',
+                '- decisionExpectedResultA/decisionExpectedResultB sind KEINE exakten Zitate, sondern Beschreibungen/Regelsätze, welche Art von Antwort als Pfad A bzw. Pfad B gilt (Synonyme, typische Formulierungen, Absichten). Formuliere so, dass eine KI per semantischem Abgleich erkennt, ob die Nutzerantwort zu A oder B passt.',
+                '- Jeder Schritt greift Inhalte der vorherigen Schritte auf und führt logisch weiter.',
+                '- successText/helpText/errorText kurz halten und dem Niveau anpassen.',
+                '- Sprache: Deutsch.',
+            ].join('\n');
 
         const userPrompt = [
             `Story-Titel: ${title}`,

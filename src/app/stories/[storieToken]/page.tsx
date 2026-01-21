@@ -46,6 +46,7 @@ export default function StoryPage({ params }: PageProps) {
     const [envReadyTs, setEnvReadyTs] = useState<number | null>(null);
     const [hasEnvironment, setHasEnvironment] = useState<boolean>(false);
     const [bulkGenerateCount, setBulkGenerateCount] = useState(10);
+    const [bulkGenerateLevel, setBulkGenerateLevel] = useState<string>('A2');
     const [bulkGenerating, setBulkGenerating] = useState(false);
     const [bulkGenerateError, setBulkGenerateError] = useState<string | null>(null);
     const [draggingId, setDraggingId] = useState<number | null>(null);
@@ -287,7 +288,7 @@ export default function StoryPage({ params }: PageProps) {
             const res = await fetch(`/api/stories/${story.id}/generate-items`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ count: bulkGenerateCount }),
+                body: JSON.stringify({ count: bulkGenerateCount, level: bulkGenerateLevel }),
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data?.error || 'Generierung fehlgeschlagen');
@@ -987,6 +988,21 @@ export default function StoryPage({ params }: PageProps) {
                                         {[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((num) => (
                                             <option key={num} value={num}>
                                                 {num}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="flex items-center gap-2 text-xs text-slate-600">
+                                    Sprachniveau
+                                    <select
+                                        value={bulkGenerateLevel}
+                                        onChange={(e) => setBulkGenerateLevel(e.target.value)}
+                                        disabled={bulkGenerating}
+                                        className="h-9 rounded border border-gray-300 bg-white px-2 text-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100"
+                                    >
+                                        {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
+                                            <option key={lvl} value={lvl}>
+                                                {lvl}
                                             </option>
                                         ))}
                                     </select>

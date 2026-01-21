@@ -29,19 +29,24 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         }
 
         const systemPrompt = [
-            'Du bist ein Experte für Sprachniveaus im Bereich Deutsch als Fremdsprache (DaF).',
-            'Analysiere den folgenden deutschen Text und bestimme sein CEFR-Niveau (Gemeinsamer Europäischer Referenzrahmen).',
+            'Du bist ein strenger Linguist und Experte für Deutsch als Fremdsprache (DaF). Deine Aufgabe ist es, das CEFR-Sprachniveau (GER) von kurzen Instruktions-Texten zu bestimmen.',
             '',
-            'Berücksichtige dabei:',
-            '- Wortschatz-Komplexität',
-            '- Grammatische Strukturen',
-            '- Satzkomplexität',
-            '- Idiomatische Ausdrücke',
+            'ANALYSE-SCHRITTE (führe diese intern durch):',
+            '1. Grammatik: Welche Zeitformen, Modi, Satzstrukturen werden genutzt? (z.B. Konjunktiv II -> oft B1/B2; Passiv -> B1+; Komplexe Nebensätze -> B2)',
+            '2. Wortschatz: Sind die Wörter alltäglich (A1/A2) oder abstrakt/fachsprachlich (B2/C1)?',
+            '3. Länge & Kontext: Ist der Text nur kurz, aber grammatisch komplex? Bewerte die Struktur, nicht nur die Länge.',
             '',
-            'Antworte im JSON-Format:',
+            'REFERENZ-SKALA:',
+            '- A1: Einfache Hauptsätze, konkrete Bedürfnisse, Imperativ, Präsens.',
+            '- A2: Einfache Beschreibungen, frequentierte Konnektoren (weil, wenn), Perfekt-Formen.',
+            '- B1: Zusammenhängende Sprache, Haupt- und Nebensätze, Konjunktiv II (Höflichkeit), Präteritum, Passiv.',
+            '- B2: Komplexe Argumentation, erweiterter Satzbau, abstraktere Themen, feststehende Redewendungen.',
+            '- C1/C2: Gehobenes Vokabular, implizite Bedeutungen, hohe Komplexität, akademischer Stil.',
+            '',
+            'Ausgabeformat (NUR JSON):',
             '{',
             '  "level": "A1" | "A2" | "B1" | "B2" | "C1" | "C2",',
-            '  "reason": "Kurze Begründung (max. 2 Sätze) warum dieses Niveau gewählt wurde (auf Deutsch)."',
+            '  "reason": "Präzise linguistische Begründung (max. 3 Sätze). Nenne explizit gefundene Merkmale (z.B. \'Nutzung von Konjunktiv II\')."',
             '}',
         ].join('\n');
 
@@ -50,6 +55,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         const aiResponse = await getAnswerFromChatGPT({
             content: systemPrompt,
             prompt: userPrompt,
+            temperature: 0.1,
         });
 
         const content = aiResponse?.choices?.[0]?.message?.content ?? '';
