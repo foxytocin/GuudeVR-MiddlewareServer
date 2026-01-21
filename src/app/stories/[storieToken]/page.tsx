@@ -183,6 +183,9 @@ export default function StoryPage({ params }: PageProps) {
                 successText: String(sug.successText || ''),
                 helpText: String(sug.helpText || ''),
                 errorText: String(sug.errorText || ''),
+                isBranchingPoint: false,
+                decisionExpectedResultA: '',
+                decisionExpectedResultB: '',
             });
         } catch (e: any) {
             setKiError(e.message || 'Fehler bei der KI-Erstellung');

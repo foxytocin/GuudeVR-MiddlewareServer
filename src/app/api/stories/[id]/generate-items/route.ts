@@ -7,6 +7,50 @@ import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 const MIN_ITEMS = 5;
 const MAX_ITEMS = 20;
 
+/**
+ * Calculate the exact distribution of items to ensure we hit the target count.
+ * Returns: { mainCount, branchACount, branchBCount }
+ * - mainCount: number of main-line items (including the branching point)
+ * - branchACount: exact number of items in branch A (2-3)
+ * - branchBCount: exact number of items in branch B (2-3)
+ */
+function calculateBranchDistribution(totalCount: number): { mainCount: number; branchACount: number; branchBCount: number } {
+    const MIN_MAIN = 3; // minimum: intro, branching point, conclusion
+    const MIN_BRANCH = 2;
+    const MAX_BRANCH = 3;
+
+    // Start with minimum main items
+    let mainCount = MIN_MAIN;
+    let branchTotal = totalCount - mainCount;
+
+    // Ensure we can split branch total into valid ranges (2-3 each)
+    // Valid branch totals: 4 (2+2), 5 (2+3 or 3+2), 6 (3+3)
+    while (branchTotal < MIN_BRANCH * 2 || branchTotal > MAX_BRANCH * 2) {
+        if (branchTotal < MIN_BRANCH * 2) {
+            // Not enough items for branches, reduce main
+            mainCount--;
+            if (mainCount < MIN_MAIN) {
+                throw new Error(`Kann ${totalCount} Items nicht sinnvoll verteilen (zu wenig für Branches)`);
+            }
+        } else {
+            // Too many items for branches, increase main
+            mainCount++;
+        }
+        branchTotal = totalCount - mainCount;
+    }
+
+    // Split branch items as evenly as possible, respecting 2-3 range
+    const branchACount = Math.floor(branchTotal / 2);
+    const branchBCount = branchTotal - branchACount;
+
+    // Verify the distribution is valid
+    if (branchACount < MIN_BRANCH || branchACount > MAX_BRANCH || branchBCount < MIN_BRANCH || branchBCount > MAX_BRANCH) {
+        throw new Error(`Ungültige Branch-Verteilung: A=${branchACount}, B=${branchBCount}`);
+    }
+
+    return { mainCount, branchACount, branchBCount };
+}
+
 type GeneratedItem = {
     instructionText: string;
     talkToAssistantExpectedResult: string;
@@ -72,7 +116,7 @@ function parseGeneratedItems(raw: string): GeneratedItem[] {
     });
 }
 
-function parseGeneratedStructure(raw: string): GeneratedStructure {
+function parseGeneratedStructure(raw: string, expectedBranchACount: number, expectedBranchBCount: number): GeneratedStructure {
     if (!raw) throw new Error('Leere KI-Antwort');
     const cleansed = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
     const match = cleansed.match(/\{[\s\S]*\}/);
@@ -105,8 +149,13 @@ function parseGeneratedStructure(raw: string): GeneratedStructure {
 
         const branchA = Array.isArray(entry?.branchA) ? entry.branchA : [];
         const branchB = Array.isArray(entry?.branchB) ? entry.branchB : [];
-        if (branchA.length < 2 || branchA.length > 3 || branchB.length < 2 || branchB.length > 3) {
-            throw new Error('Branch-Pfade müssen 2-3 Items enthalten');
+        
+        // Validate exact branch sizes
+        if (branchA.length !== expectedBranchACount) {
+            throw new Error(`Branch A hat ${branchA.length} Items, erwartet ${expectedBranchACount}`);
+        }
+        if (branchB.length !== expectedBranchBCount) {
+            throw new Error(`Branch B hat ${branchB.length} Items, erwartet ${expectedBranchBCount}`);
         }
         const parsedBranch = (items: any[], label: string) =>
             items.map((it, bIdx) => {
@@ -176,6 +225,16 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             return NextResponse.json({ error: 'Titel, Untertitel und Beschreibung werden benötigt' }, { status: 400 });
         }
 
+        // Calculate exact distribution to ensure we hit the target count
+        let distribution: { mainCount: number; branchACount: number; branchBCount: number };
+        try {
+            distribution = calculateBranchDistribution(count);
+        } catch (err: any) {
+            return NextResponse.json({ error: err?.message || 'Ungültige Item-Anzahl' }, { status: 400 });
+        }
+
+        const { mainCount, branchACount, branchBCount } = distribution;
+
         const systemPrompt = [
             'Du bist Drehbuchautor:in für dialogbasierte Lernstories in Deutsch als Fremdsprache.',
             'Erzeuge eine Story mit genau EINER Verzweigung (Pfad A/B) und einem klaren Abschluss.',
@@ -189,19 +248,19 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             '      "successText": "...", "helpText": "...", "errorText": "...",',
             '      "decisionExpectedResultA": "...",',
             '      "decisionExpectedResultB": "...",',
-            '      "branchA": [ { ...Item... }, { ...Item... }, { ...Item... optional } ],',
-            '      "branchB": [ { ...Item... }, { ...Item... }, { ...Item... optional } ]',
+            '      "branchA": [ { ...Item... }, { ...Item... } ],',
+            '      "branchB": [ { ...Item... }, { ...Item... } ]',
             '    },',
             '    { "...": "weitere Haupt-Items, kein branch" },',
             '    { "...": "letztes Haupt-Item, klarer Abschluss, KEIN branch" }',
             '  ]',
             '}',
             'Regeln:',
-            '- main enthält mindestens 3 Items insgesamt.',
-            '- Exakt EIN Main-Item enthält branchA und branchB (je 2-3 Items). Keine Verschachtelung in den Branches.',
+            '- main enthält die angegebene Anzahl von Items.',
+            '- Exakt EIN Main-Item enthält branchA und branchB mit der jeweils angegebenen Anzahl von Items. Keine Verschachtelung in den Branches.',
             '- Das letzte Main-Item darf KEIN Branch haben und schließt die Story ab (Verabschiedung/Ergebnis).',
-            '- instructionText immer in wörtlicher Rede mit Anführungszeichen („…?“), immer eine Frage/Aufforderung zum Antworten.',
-            '- Das Branching-Instruction-Item muss eine klare A-oder-B-Wahl abfragen (z. B. „Möchten Sie lieber X oder Y?“), so dass die Antwort sprachlich eindeutig Pfad A oder Pfad B zuordnet.',
+            '- instructionText immer in wörtlicher Rede mit Anführungszeichen („…?"), immer eine Frage/Aufforderung zum Antworten.',
+            '- Das Branching-Instruction-Item muss eine klare A-oder-B-Wahl abfragen (z. B. „Möchten Sie lieber X oder Y?"), so dass die Antwort sprachlich eindeutig Pfad A oder Pfad B zuordnet.',
             '- decisionExpectedResultA/decisionExpectedResultB sind KEINE exakten Zitate, sondern Beschreibungen/Regelsätze, welche Art von Antwort als Pfad A bzw. Pfad B gilt (Synonyme, typische Formulierungen, Absichten). Formuliere so, dass eine KI per semantischem Abgleich erkennt, ob die Nutzerantwort zu A oder B passt.',
             '- Jeder Schritt greift Inhalte der vorherigen Schritte auf und führt logisch weiter.',
             '- talkToAssistantExpectedResult (auch bei normalen Items) beschreibt die inhaltlichen Kriterien für eine passende Antwort (nicht wortwörtlich), inkl. Varianten/Synonyme.',
@@ -214,11 +273,15 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             `Untertitel: ${subtitle}`,
             `Beschreibung: ${description}`,
             '',
-            `Erzeuge eine Story mit EXAKT ${count} Story-Items insgesamt (Hauptlinie + Pfade zusammengezählt).`,
-            '- Baue den Branch nach dem ersten oder zweiten Haupt-Item ein.',
-            '- Jeder Pfad (A/B) soll 2-3 Items haben.',
+            `Erzeuge eine Story mit folgender EXAKTER Struktur:`,
+            `- Main-Linie: EXAKT ${mainCount} Items (davon 1 Item ist der Branching-Point)`,
+            `- Branch A: EXAKT ${branchACount} Items`,
+            `- Branch B: EXAKT ${branchBCount} Items`,
+            `- Gesamt: ${count} Items (${mainCount} + ${branchACount} + ${branchBCount} = ${count})`,
+            '',
+            '- Baue den Branching-Point nach dem ersten oder zweiten Haupt-Item ein.',
             '- Nach den Pfaden soll noch mindestens 1 Abschluss-Item auf der Hauptlinie kommen (ohne Branch).',
-            '- Stelle sicher, dass die Summe aller Items (Main + Branch A + Branch B) genau die angegebene Anzahl erreicht.',
+            '- Stelle sicher, dass die Anzahl der Items in jedem Array (main, branchA, branchB) EXAKT der Vorgabe entspricht.',
             'Gib nur das JSON-Objekt laut Schema zurück.',
         ].join('\n');
 
@@ -230,15 +293,18 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         const raw = aiResponse?.choices?.[0]?.message?.content ?? '';
         let generated: GeneratedStructure;
         try {
-            generated = parseGeneratedStructure(raw);
+            generated = parseGeneratedStructure(raw, branchACount, branchBCount);
         } catch (err: any) {
             return NextResponse.json({ error: err?.message || 'KI-Antwort konnte nicht verarbeitet werden', raw }, { status: 502 });
         }
 
         const mainItems = generated.main;
-        if (!mainItems || mainItems.length < 3) {
-            return NextResponse.json({ error: 'Zu wenige Main-Items (mindestens 3 erwartet)', raw }, { status: 502 });
+        
+        // Validate main item count
+        if (mainItems.length !== mainCount) {
+            return NextResponse.json({ error: `Main-Linie hat ${mainItems.length} Items, erwartet ${mainCount}`, raw }, { status: 502 });
         }
+        
         const branchingItems = mainItems.filter((m: any) => 'branchA' in m || 'branchB' in m);
         if (branchingItems.length !== 1) {
             return NextResponse.json({ error: 'Es muss genau ein Branching-Item geben' }, { status: 502 });
