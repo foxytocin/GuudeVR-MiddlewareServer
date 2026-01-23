@@ -63,8 +63,7 @@ export async function generateEnvironmentWithOpenAI(storyId: number, overrides: 
   const maxH = Math.max(128, toNum(overrides.maxH, Number(process.env.OPENAI_ENV_MAX_H) || 1024));
 
   const { bytes, mime } = await compressBase64(base64, { target: outFmt as any, quality: outQ, maxWidth: maxW, maxHeight: maxH });
-  type ImageBytes = Parameters<ReturnType<typeof MyPrismaClient>['image']['create']>[0]['data']['imageBase64Bytes'];
-  const imageBytes = bytes as unknown as ImageBytes;
+  const imageBytes = bytes instanceof Uint8Array ? new Uint8Array(bytes) : new Uint8Array(bytes as ArrayBuffer);
 
   // Overwrite or create environment image and link on Story
   if ((story as any).environmentImageId) {

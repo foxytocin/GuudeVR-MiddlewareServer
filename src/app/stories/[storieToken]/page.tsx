@@ -1945,7 +1945,9 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                             </button>
                                                         </div>
                                                         <textarea
-                                                            ref={(el) => (branchFormRefs.current[path].instruction = el)}
+                                                            ref={(el) => {
+                                                                branchFormRefs.current[path].instruction = el;
+                                                            }}
                                                             className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200"
                                                             placeholder="Instruction..."
                                                             value={branchForms[path].instructionText}
@@ -1953,7 +1955,9 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                             onInput={(e) => autoResize(e.currentTarget)}
                                                         />
                                                         <textarea
-                                                            ref={(el) => (branchFormRefs.current[path].expected = el)}
+                                                            ref={(el) => {
+                                                                branchFormRefs.current[path].expected = el;
+                                                            }}
                                                             className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-amber-200"
                                                             placeholder="Expected Result..."
                                                             value={branchForms[path].talkToAssistantExpectedResult}
@@ -2015,9 +2019,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                             successText: item.successText || '',
                                             helpText: item.helpText || '',
                                             errorText: item.errorText || '',
-                                            isBranchingPoint: false,
-                                            decisionExpectedResultA: '',
-                                            decisionExpectedResultB: '',
+                                            allowSmalltalk: Boolean((item as any).allowSmalltalk),
+                                            isBranchingPoint: variant === 'branch' ? false : Boolean(item.isBranchingPoint),
+                                            decisionExpectedResultA: item.decisionExpectedResultA || '',
+                                            decisionExpectedResultB: item.decisionExpectedResultB || '',
                                         });
                                         setModalIn(false);
                                         window.setTimeout(() => setEditingItemId(null), 200);
