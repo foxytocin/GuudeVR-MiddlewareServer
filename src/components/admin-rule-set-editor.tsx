@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 
@@ -45,6 +45,20 @@ function normalizeDescription(value: string): string {
 
 export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefault, ruleSets, returnStory }: Props) {
   const router = useRouter();
+  const generalRef = useRef<HTMLTextAreaElement | null>(null);
+  const successRef = useRef<HTMLTextAreaElement | null>(null);
+  const helpRef = useRef<HTMLTextAreaElement | null>(null);
+  const errorRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const autoResize = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    const prevScroll = window.scrollY;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+    if (window.scrollY !== prevScroll) {
+      window.scrollTo({ top: prevScroll });
+    }
+  };
 
   const [name, setName] = useState(ruleSet.name);
   const [description, setDescription] = useState(ruleSet.description ?? "");
@@ -102,6 +116,13 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     setProcessingAll(false);
     setCreatingCopy(false);
   }, [ruleSet]);
+
+  useEffect(() => {
+    autoResize(generalRef.current);
+    autoResize(successRef.current);
+    autoResize(helpRef.current);
+    autoResize(errorRef.current);
+  }, [generalRules, successRules, helpRules, errorRules]);
 
   useEffect(() => {
     setStoryAssignment(returnStory ?? null);
@@ -322,19 +343,51 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
       </div>
       <div>
         <label className="block  mt-8 text-sm font-medium text-gray-700">Allgemeine Regeln</label>
-        <textarea className="mt-1 block w-full border rounded px-3 py-2 font-mono" rows={6} value={generalRules} onChange={(e) => setGeneralRules(e.target.value)} required></textarea>
+        <textarea
+          ref={generalRef}
+          className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden"
+          rows={1}
+          value={generalRules}
+          onChange={(e) => setGeneralRules(e.target.value)}
+          onInput={(e) => autoResize(e.currentTarget)}
+          required
+        ></textarea>
       </div>
       <div>
         <label className="block  mt-8 text-sm font-medium text-gray-700">Regeln (Success-Fall)</label>
-        <textarea className="mt-1 block w-full border rounded px-3 py-2 font-mono" rows={6} value={successRules} onChange={(e) => setSuccessRules(e.target.value)} required></textarea>
+        <textarea
+          ref={successRef}
+          className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden"
+          rows={1}
+          value={successRules}
+          onChange={(e) => setSuccessRules(e.target.value)}
+          onInput={(e) => autoResize(e.currentTarget)}
+          required
+        ></textarea>
       </div>
       <div>
         <label className="block mt-8 text-sm font-medium text-gray-700">Regeln (Help-Fall)</label>
-        <textarea className="mt-1 block w-full border rounded px-3 py-2 font-mono" rows={6} value={helpRules} onChange={(e) => setHelpRules(e.target.value)} required></textarea>
+        <textarea
+          ref={helpRef}
+          className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden"
+          rows={1}
+          value={helpRules}
+          onChange={(e) => setHelpRules(e.target.value)}
+          onInput={(e) => autoResize(e.currentTarget)}
+          required
+        ></textarea>
       </div>
       <div>
         <label className="block mt-8 text-sm font-medium text-gray-700">Regeln (Error-Fall)</label>
-        <textarea className="mt-1 block w-full border rounded px-3 py-2 font-mono" rows={6} value={errorRules} onChange={(e) => setErrorRules(e.target.value)} required></textarea>
+        <textarea
+          ref={errorRef}
+          className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden"
+          rows={1}
+          value={errorRules}
+          onChange={(e) => setErrorRules(e.target.value)}
+          onInput={(e) => autoResize(e.currentTarget)}
+          required
+        ></textarea>
       </div>
 
       {error && <div className="text-sm text-red-600">{error}</div>}
