@@ -23,6 +23,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   if (typeof body.successText === 'string') data.successText = body.successText;
   if (typeof body.helpText === 'string') data.helpText = body.helpText;
   if (typeof body.errorText === 'string') data.errorText = body.errorText;
+  if (typeof body.allowSmalltalk === 'boolean') data.allowSmalltalk = body.allowSmalltalk;
   if (typeof body.isBranchingPoint === 'boolean') data.isBranchingPoint = body.isBranchingPoint;
   if (typeof body.decisionExpectedResultA === 'string') data.decisionExpectedResultA = body.decisionExpectedResultA;
   if (typeof body.decisionExpectedResultB === 'string') data.decisionExpectedResultB = body.decisionExpectedResultB;

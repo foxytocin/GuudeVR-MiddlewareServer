@@ -32,6 +32,7 @@ export default function StoryPage({ params }: PageProps) {
         successText: '',
         helpText: '',
         errorText: '',
+        allowSmalltalk: false,
         isBranchingPoint: false,
         decisionExpectedResultA: '',
         decisionExpectedResultB: '',
@@ -146,6 +147,7 @@ export default function StoryPage({ params }: PageProps) {
                     storyId: story.id,
                     orderNumber: nextOrder,
                     ...newItemForm,
+                    allowSmalltalk: newItemForm.allowSmalltalk,
                     decisionExpectedResultA: newItemForm.decisionExpectedResultA,
                     decisionExpectedResultB: newItemForm.decisionExpectedResultB,
                 }),
@@ -204,6 +206,7 @@ export default function StoryPage({ params }: PageProps) {
                 successText: String(sug.successText || ''),
                 helpText: String(sug.helpText || ''),
                 errorText: String(sug.errorText || ''),
+                allowSmalltalk: false,
                 isBranchingPoint: false,
                 decisionExpectedResultA: '',
                 decisionExpectedResultB: '',
@@ -1159,6 +1162,19 @@ export default function StoryPage({ params }: PageProps) {
                                 <div className="space-y-4">
                                     <EditableField label="Instruction" value={newItemForm.instructionText} onChange={(v) => setNewItemForm((f) => ({ ...f, instructionText: v }))} />
                                     <EditableField label="Expected Result" value={newItemForm.talkToAssistantExpectedResult} onChange={(v) => setNewItemForm((f) => ({ ...f, talkToAssistantExpectedResult: v }))} />
+                                    <div className="flex items-center justify-between rounded border border-emerald-100 bg-emerald-50 px-3 py-2">
+                                        <div>
+                                            <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Smalltalk erlauben</div>
+                                            <p className="text-[11px] text-emerald-700">Wenn aktiv, wird Smalltalk des Gastes akzeptiert.</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewItemForm((f) => ({ ...f, allowSmalltalk: !f.allowSmalltalk }))}
+                                            className={`text-[11px] rounded px-2 py-1 transition ${newItemForm.allowSmalltalk ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`}
+                                        >
+                                            {newItemForm.allowSmalltalk ? 'Aktiv' : 'Inaktiv'}
+                                        </button>
+                                    </div>
                                     <div className="rounded border border-indigo-100 bg-indigo-50 p-3 space-y-2">
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Branching (Pfad A/B)</div>
@@ -1253,6 +1269,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         successText: item.successText || '',
         helpText: item.helpText || '',
         errorText: item.errorText || '',
+        allowSmalltalk: Boolean((item as any).allowSmalltalk),
         isBranchingPoint: Boolean(item.isBranchingPoint),
         decisionExpectedResultA: item.decisionExpectedResultA || '',
         decisionExpectedResultB: item.decisionExpectedResultB || '',
@@ -1267,6 +1284,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                 successText: item.successText || '',
                 helpText: item.helpText || '',
                 errorText: item.errorText || '',
+                allowSmalltalk: Boolean((item as any).allowSmalltalk),
                 isBranchingPoint: variant === 'branch' ? false : Boolean(item.isBranchingPoint),
                 decisionExpectedResultA: item.decisionExpectedResultA || '',
                 decisionExpectedResultB: item.decisionExpectedResultB || '',
@@ -1298,6 +1316,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         form.successText !== (item.successText || '') ||
         form.helpText !== (item.helpText || '') ||
         form.errorText !== (item.errorText || '') ||
+        form.allowSmalltalk !== Boolean((item as any).allowSmalltalk) ||
         form.isBranchingPoint !== Boolean(item.isBranchingPoint) ||
         form.decisionExpectedResultA !== (item.decisionExpectedResultA || '') ||
         form.decisionExpectedResultB !== (item.decisionExpectedResultB || '');
@@ -1560,6 +1579,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                     <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Nr. {index}</span>
                     {branchLabel && <span className="text-[10px] rounded bg-amber-100 px-2 py-0.5 text-amber-700">Pfad {branchLabel}</span>}
                     {item.isBranchingPoint && <span className="text-[10px] rounded bg-indigo-100 px-2 py-0.5 text-indigo-700">Entscheidung</span>}
+                    {(item as any).allowSmalltalk && <span className="text-[10px] rounded bg-emerald-100 px-2 py-0.5 text-emerald-700">Smalltalk erlaubt</span>}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1603,6 +1623,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                         successText: item.successText || '',
                                         helpText: item.helpText || '',
                                         errorText: item.errorText || '',
+                                        allowSmalltalk: Boolean((item as any).allowSmalltalk),
                                         isBranchingPoint: variant === 'branch' ? false : Boolean(item.isBranchingPoint),
                                         decisionExpectedResultA: item.decisionExpectedResultA || '',
                                         decisionExpectedResultB: item.decisionExpectedResultB || '',
@@ -1912,6 +1933,20 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                     onChange={(e) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: e.target.value }))}
                                     placeholder="Expected Result eingeben..."
                                 />
+                            </div>
+
+                            <div className="flex items-center justify-between rounded border border-emerald-100 bg-emerald-50 px-3 py-2">
+                                <div>
+                                    <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Smalltalk erlauben</div>
+                                    <p className="text-[11px] text-emerald-700">Wenn aktiv, wird Smalltalk des Gastes akzeptiert.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setForm((f) => ({ ...f, allowSmalltalk: !f.allowSmalltalk }))}
+                                    className={`text-[11px] rounded px-2 py-1 transition ${form.allowSmalltalk ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`}
+                                >
+                                    {form.allowSmalltalk ? 'Aktiv' : 'Inaktiv'}
+                                </button>
                             </div>
 
                             {variant === 'main' && (

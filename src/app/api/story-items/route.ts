@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
     const successText = typeof body?.successText === 'string' ? body.successText : '';
     const helpText = typeof body?.helpText === 'string' ? body.helpText : '';
     const errorText = typeof body?.errorText === 'string' ? body.errorText : '';
+    const allowSmalltalk = typeof body?.allowSmalltalk === 'boolean' ? body.allowSmalltalk : false;
     const decisionExpectedResultA = typeof body?.decisionExpectedResultA === 'string' ? body.decisionExpectedResultA : null;
     const decisionExpectedResultB = typeof body?.decisionExpectedResultB === 'string' ? body.decisionExpectedResultB : null;
 
@@ -55,6 +56,7 @@ export async function POST(request: NextRequest) {
                 successText,
                 helpText,
                 errorText,
+                allowSmalltalk,
                 branchParentId,
                 branchPath,
                 isBranchingPoint,
