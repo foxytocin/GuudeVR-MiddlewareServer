@@ -1639,7 +1639,8 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
     }
 
     const liEditingClasses = editing ? 'relative ring-2 ring-blue-400 bg-white' : '';
-    const baseClasses = `rounded border p-2 bg-white shadow-sm relative ${isBranchItem ? 'pl-3 border-l-4 border-amber-200' : ''}`;
+    const groupClass = isBranchItem ? 'group-branch' : 'group-main';
+    const baseClasses = `${groupClass} rounded border p-2 bg-white shadow-sm relative ${isBranchItem ? 'pl-3 border-l-4 border-amber-200' : ''}`;
     const draggingClasses = dragProps?.isDragging ? 'opacity-60 border-blue-400 ring-2 ring-blue-200' : dragProps?.isDragOver ? 'border-blue-200 ring-2 ring-blue-300' : '';
 
     return (
@@ -1670,8 +1671,6 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                             ::
                         </span>
                     )}
-                    <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Order {item.orderNumber}</span>
-                    <span className="text-xs rounded bg-gray-100 px-2 py-0.5 text-slate-700">Nr. {index}</span>
                     {branchLabel && <span className="text-[10px] rounded bg-amber-100 px-2 py-0.5 text-amber-700">Pfad {branchLabel}</span>}
                     {item.isBranchingPoint && <span className="text-[10px] rounded bg-indigo-100 px-2 py-0.5 text-indigo-700">Entscheidung</span>}
                     {(item as any).allowSmalltalk && <span className="text-[10px] rounded bg-emerald-100 px-2 py-0.5 text-emerald-700">Smalltalk erlaubt</span>}
@@ -1684,7 +1683,13 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                 type="button"
                                 disabled={anotherEditing || creating}
                                 onClick={() => setEditingItemId(item.id)}
-                                className={`text-xs rounded px-2 py-1 transition ${anotherEditing || creating ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
+                                className={`text-xs rounded px-2 py-1 transition ${
+                                    anotherEditing || creating
+                                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                        : isBranchItem
+                                        ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-blue-100 group-branch-hover:text-blue-700 hover:bg-blue-200'
+                                        : 'bg-gray-100 text-gray-600 group-main-hover:bg-blue-100 group-main-hover:text-blue-700 hover:bg-blue-200'
+                                }`}
                             >
                                 Bearbeiten
                             </button>
@@ -1694,12 +1699,33 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                     disabled={anotherEditing || creating}
                                     onClick={() => handleDelete()}
                                     className={`text-xs rounded px-2 py-1 transition ${
-                                        anotherEditing || creating ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-red-100 text-red-600 hover:bg-red-200'
+                                        anotherEditing || creating
+                                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                            : isBranchItem
+                                            ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-red-100 group-branch-hover:text-red-700 hover:bg-red-200'
+                                            : 'bg-gray-100 text-gray-600 group-main-hover:bg-red-100 group-main-hover:text-red-700 hover:bg-red-200'
                                     }`}
                                 >
                                     Löschen
                                 </button>
                             )}
+                            <button
+                                type="button"
+                                onClick={() => onDetectLanguageLevel(item.id)}
+                                disabled={detectingLevel[item.id]}
+                                title={languageData[item.id]?.reason || ''}
+                                className={`text-xs px-2 py-1 rounded transition font-semibold ${
+                                    detectingLevel[item.id]
+                                        ? 'bg-gray-200 text-gray-400 cursor-wait'
+                                        : languageData[item.id]?.level
+                                        ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+                                        : isBranchItem
+                                        ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-emerald-100 group-branch-hover:text-emerald-700 hover:bg-emerald-200'
+                                        : 'bg-gray-100 text-gray-600 group-main-hover:bg-emerald-100 group-main-hover:text-emerald-700 hover:bg-emerald-200'
+                                }`}
+                            >
+                                {detectingLevel[item.id] ? 'Analysiere...' : languageData[item.id]?.level || 'Sprachniveau prüfen'}
+                            </button>
                         </>
                     )}
 
@@ -1744,19 +1770,6 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                         <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-3">
                             <div className="flex items-center justify-between mb-1">
                                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-700">Instruction</div>
-                                <button
-                                    type="button"
-                                    onClick={() => onDetectLanguageLevel(item.id)}
-                                    disabled={detectingLevel[item.id]}
-                                    title={languageData[item.id]?.reason || ''}
-                                    className={`text-xs px-2 py-1 rounded transition font-semibold ${
-                                        languageData[item.id]?.level
-                                            ? getLevelColorClass(languageData[item.id].level)
-                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                                    }`}
-                                >
-                                    {detectingLevel[item.id] ? 'Analysiere...' : languageData[item.id]?.level || 'Sprachniveau prüfen'}
-                                </button>
                             </div>
                             <p className="text-sm text-black whitespace-pre-line">{item.instructionText}</p>
                         </div>
