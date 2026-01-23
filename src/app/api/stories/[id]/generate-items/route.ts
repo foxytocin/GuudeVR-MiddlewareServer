@@ -205,7 +205,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
         const requestedCount = Number(body?.count);
         const rawLevel = String(body?.level || 'A2').toUpperCase();
-        const validLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+        const validLevels = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+        // A0 catches very simple drills if ever used; default to A2 if unknown
         const targetLevel = validLevels.includes(rawLevel) ? rawLevel : 'A2';
         
         const count = Number.isFinite(requestedCount) ? Math.max(MIN_ITEMS, Math.min(MAX_ITEMS, requestedCount)) : 5;
@@ -261,11 +262,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
                 '  ]',
                 '}',
                 'Regeln:',
-                `- instructionText: Passe Wortwahl und Satzbau exakt an das Niveau ${targetLevel} an.`,
-                `- talkToAssistantExpectedResult: Beschreibe die erwartete Antwort passend zum Niveau ${targetLevel}. ` + 
-                   (targetLevel.startsWith('A') || targetLevel === 'B1' 
-                    ? 'Verlange nur einfache Sätze oder Stichworte. Sei tolerant.' 
-                    : 'Verlange präzise, komplexere Sätze.'),
+                `- instructionText: Erzeuge offene Fragen/Aufforderungen im Story-Kontext, keine Ja/Nein-Fragen. Passe Wortwahl und Satzbau exakt an das Niveau ${targetLevel} an (A1 sehr einfach, A2/B1 einfach, B2 gehoben, C1/C2 komplex).`,
+                `- talkToAssistantExpectedResult: KEIN exaktes Zitat, sondern ein Regel-/Kriterien-Set (2–4 Spiegelstriche) mit Synonymen/Varianten, Absichten und tolerierten Fehlern, damit eine KI prüfen kann, ob die Nutzerantwort die Frage aus instructionText angemessen beantwortet. Niveau berücksichtigen (${targetLevel}).`,
+                '- decisionExpectedResultA/decisionExpectedResultB: ebenfalls keine Zitate, sondern Regel-/Kriterien-Sets, die definieren, welche Antworten semantisch Pfad A bzw. B entsprechen; Beispiele und Synonyme nennen.',
                 '- main enthält die angegebene Anzahl von Items.',
                 '- Exakt EIN Main-Item enthält branchA und branchB mit der jeweils angegebenen Anzahl von Items. Keine Verschachtelung in den Branches.',
                 '- Das letzte Main-Item darf KEIN Branch haben und schließt die Story ab (Verabschiedung/Ergebnis).',
