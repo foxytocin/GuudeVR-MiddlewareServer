@@ -23,7 +23,10 @@ type IncomingStory = {
 function enforceDirectSpeechQuestion(value: string): string {
     const trimmed = typeof value === 'string' ? value.trim() : '';
     if (!trimmed) return trimmed;
-    const withoutQuotes = trimmed.replace(/^[„“"']+/, '').replace(/[„“"']+$/, '').trim();
+    const withoutQuotes = trimmed
+        .replace(/^[„“"']+/, '')
+        .replace(/[„“"']+$/, '')
+        .trim();
     let core = withoutQuotes.replace(/\s+/g, ' ');
     if (!core.endsWith('?')) {
         core = core.replace(/[\s.!\u2026]+$/u, '').trim();
@@ -72,7 +75,7 @@ export async function POST(request: NextRequest) {
             '- Nur verbale Aufgaben (Fragen, Rechnen, Aufzählen, Beschreiben, Sich-Vorstellen etc.). Keine physischen/technischen Handlungen.',
             '- talkToAssistantExpectedResult: präzise Beschreibung der erwarteten verbalen Antwort (Inhalt/Struktur/Kriterien).',
             '- talkToAssistantExpectedResult beschreibt den passenden Beitrag an genau dieser Stelle des Dialogs (inkl. Bezug auf bereits bekannte Informationen).',
-            '- successText: kurz, was eine gute Antwort ausmacht.',
+            '- successText: WÖRTLICHE Kurz-Reaktion des Avatars auf eine korrekte Antwort, z. B. „Genau, das passt – dann nehmen wir …“; muss direkt sprechen, nicht beschreiben.',
             '- errorText: typische Fehler/Missverständnisse.',
             '- helpText: kurzer Hinweis/Beispiel zur Hilfestellung.',
             '- Rollenspiel-Charakter: Erzeuge einen natürlich wirkenden Dialog zwischen zwei Personen (z. B. Hotelrezeption – Bewerber, Arzt – Patient, Restaurant – Gast, Kino – Freund:innen etc.).',

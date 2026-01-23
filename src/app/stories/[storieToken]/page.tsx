@@ -1265,6 +1265,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         A: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
         B: { instructionText: '', talkToAssistantExpectedResult: '', successText: '', helpText: '', errorText: '' },
     });
+    const branchFormRefs = useRef<Record<BranchPath, { instruction?: HTMLTextAreaElement | null; expected?: HTMLTextAreaElement | null }>>({
+        A: { instruction: null, expected: null },
+        B: { instruction: null, expected: null },
+    });
     const [branchFormVisible, setBranchFormVisible] = useState<Record<BranchPath, boolean>>({ A: false, B: false });
     const [branchKiLoading, setBranchKiLoading] = useState<Record<BranchPath, boolean>>({ A: false, B: false });
     const [branchKiError, setBranchKiError] = useState<Record<BranchPath, string | null>>({ A: null, B: null });
@@ -1343,6 +1347,24 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         item.decisionExpectedResultB,
         variant,
     ]);
+
+    useEffect(() => {
+        (['A', 'B'] as BranchPath[]).forEach((p) => {
+            if (branchFormVisible[p]) {
+                autoResize(branchFormRefs.current[p].instruction || null);
+                autoResize(branchFormRefs.current[p].expected || null);
+            }
+        });
+    }, [branchForms, branchFormVisible]);
+
+    useEffect(() => {
+        (['A', 'B'] as BranchPath[]).forEach((p) => {
+            if (branchFormVisible[p]) {
+                autoResize(branchFormRefs.current[p].instruction || null);
+                autoResize(branchFormRefs.current[p].expected || null);
+            }
+        });
+    }, [branchForms, branchFormVisible]);
 
     const branchChildren = item.branchChildren || [];
     const branchItemsByPath: Record<BranchPath, StoryItemWithBranches[]> = {
@@ -1923,6 +1945,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                             </button>
                                                         </div>
                                                         <textarea
+                                                            ref={(el) => (branchFormRefs.current[path].instruction = el)}
                                                             className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-blue-200"
                                                             placeholder="Instruction..."
                                                             value={branchForms[path].instructionText}
@@ -1930,6 +1953,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                             onInput={(e) => autoResize(e.currentTarget)}
                                                         />
                                                         <textarea
+                                                            ref={(el) => (branchFormRefs.current[path].expected = el)}
                                                             className="w-full rounded border border-gray-300 bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-amber-200"
                                                             placeholder="Expected Result..."
                                                             value={branchForms[path].talkToAssistantExpectedResult}
