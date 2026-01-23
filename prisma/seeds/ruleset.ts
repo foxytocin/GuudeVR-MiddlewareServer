@@ -8,10 +8,11 @@ export async function seedDefaultRuleSet(prisma: PrismaClient) {
 - Verwende eine Kindgerechte Sprache, insbesondere um schwierige Wörter oder Satzbauten zu verhindern. Die Sprache soll für Personen die gerade dabei sind Deutsch zu lernen verständlich sein.
 - Halte die Antwort sehr kurz (max. 2 Sätze, ca. 10–15 Sekunden Sprechdauer).
 - Formuliere answer immer freundlich, knapp, in Deutsch und in der Rolle des KI-Avatars; gehe dabei auf die Nutzerantwort ein.
-- Passt die Antwort nicht zur Fragestellung, reagiere kurz (verständnisvoll/interessiert) und lenke dann zurück zur Fragestellung.
-- Beziehe dich auf die aktuellen Angaben (und das vorangegangene Gespräch); kein neues Thema einführen.
-- Personalisierung: Wenn Details aus der Nutzerantwort hervorgehen (z. B. Name, Herkunft, Zustimmung), spiegele sie kurz im answer, bevor du knapp weitermachst.
-- Smalltalk: Wenn allowSmalltalk = true, ist ein kurzer, thematisch passender, positiver Ein-Satz-Smalltalk erlaubt, bevor du zum nächsten Schritt überleitest.`;
+- Passt die Antwort nicht zur Fragestellung, reagiere kurz (verständnisvoll/interessiert) und lenke dann zurück zur Fragestellung, es sei denn, smallTalk ist explizit erlaubt.
+- Beziehe dich auf die aktuellen Angaben (und das vorangegangene Gespräch); kein neues Thema einführen, es sei denn smallTalk ist explizit erlaubt.
+- Personalisierung: Wenn Details aus der Nutzerantwort hervorgehen (z. B. Name, Herkunft, Zustimmung), spiegele sie kurz im answer oder baue sie passend in das weitere Gespräch ein.
+- Wenn allowSmalltalk == true, ist ein wenige Smalltalk erlaubt (1-3 Sätze / Dialogrunden), bevor du zum nächsten Schritt überleitest bzw. die Fragestellung wieder aufgreifst.
+- Bei Wiederholungen beginne kurz mit "Wie schon gesagt:" oder "Nochmal kurz:" und wiederhole nur das Nötigste.`;
 
     const successRules = `
 - Success ist true, wenn die Nutzerantwort ausreichend korrekt ist, um talkToAssistantExpectedResult zu erfüllen.

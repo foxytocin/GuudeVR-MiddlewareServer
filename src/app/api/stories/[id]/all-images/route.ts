@@ -49,7 +49,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         const result = await Promise.all(
             imgs.map(async ({ kind, img }) => {
                 const u8 = toUint8Array(img.imageBase64Bytes as unknown);
-                let bytes = Buffer.from(u8);
+                let bytes: Buffer = Buffer.from(u8);
                 let mime = img.imageMimeType || 'image/png';
 
                 if (wantTarget) {

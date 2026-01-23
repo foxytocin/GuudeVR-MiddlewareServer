@@ -43,7 +43,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         const buf = Buffer.from(raw as any);
         u8 = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
     }
-    let bytes = Buffer.from(u8);
+    let bytes: Buffer = Buffer.from(u8);
 
     if (wantTarget) {
         const { bytes: out, mime: outMime } = await compressBuffer(bytes, {
