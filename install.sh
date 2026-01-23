@@ -70,7 +70,7 @@ while getopts 'i:' FLAG; do
         node)       INSTALL_NODE=1 ;;
         mysql)      INSTALL_MYSQL=1 ;;
         server)     INSTALL_SERVER=1 ;;
-        spacy)      INSTALL_SPACY=1 ;;
+        spacy)      INSTALL_SPACY=0 ;;
         apache)     INSTALL_APACHE=1 ;;
         ssl)        REQUEST_CERTIFICATE=1 ;;
         ssh)        INSTALL_SSH=1 ;;
@@ -273,7 +273,7 @@ EOF
   as_ubuntu "cd '${TARGET_DIR}'; npx prisma db push --accept-data-loss"
   as_ubuntu "cd '${TARGET_DIR}'; npx prisma db seed"
   as_ubuntu "cd '${TARGET_DIR}'; npm run build"
-  as_ubuntu "cd '${TARGET_DIR}'; npm run restore || true"
+  #as_ubuntu "cd '${TARGET_DIR}'; npm run restore || true"
 
   # -------- VARIANTE A: systemd (empfohlen) --------
   log "Server: systemd-Service anlegen (guudevr.service)"
