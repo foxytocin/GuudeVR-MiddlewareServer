@@ -215,6 +215,13 @@ do_ssl(){
 </VirtualHost>
 </IfModule>
 EOF
+  sudo tee /etc/apache2/sites-available/guudevr.conf >/dev/null <<'EOF'
+  <VirtualHost *:80>
+    ServerName guudevr.de
+    RewriteEngine On
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  </VirtualHost>
+EOF
   retry sudo a2ensite 000-default-le-ssl.conf
   retry sudo systemctl reload apache2
 }
