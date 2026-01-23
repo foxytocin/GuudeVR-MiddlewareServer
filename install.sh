@@ -199,18 +199,16 @@ do_ssl(){
   apt_refresh; apt_fix
   apt_install certbot python3-certbot-apache
   as_ubuntu certbot --apache -n --agree-tos --email "${SSL_MAIL}" -d "${SSL_DOMAIN_DEFAULT}"
-  as_ubuntu tee /etc/apache2/sites-available/000-default-le-ssl.conf >/dev/null <<EOF
+  as_ubuntu tee /etc/apache2/sites-available/guudevr-ssl.conf >/dev/null <<EOF
 <IfModule mod_ssl.c>
 <VirtualHost *:443>
   ServerName ${SSL_DOMAIN_DEFAULT}
-  ServerAdmin ${SSL_MAIL}
-  DocumentRoot /var/www/html
-  ErrorLog \${APACHE_LOG_DIR}/error.log
-  CustomLog \${APACHE_LOG_DIR}/access.log combined
+
   SSLEngine on
   SSLCertificateFile /etc/letsencrypt/live/${SSL_DOMAIN_DEFAULT}/fullchain.pem
   SSLCertificateKeyFile /etc/letsencrypt/live/${SSL_DOMAIN_DEFAULT}/privkey.pem
   Include /etc/letsencrypt/options-ssl-apache.conf
+  
   ProxyPreserveHost On
   ProxyPass        / http://127.0.0.1:3000/
   ProxyPassReverse / http://127.0.0.1:3000/
@@ -224,7 +222,9 @@ EOF
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
   </VirtualHost>
 EOF
-  retry sudo a2ensite 000-default-le-ssl.conf
+  retry sudo a2dissite 000-default.conf
+  retry sudo a2enmod ssl proxy proxy_http rewrite
+  retry sudo a2ensite guudevr.conf guudevr-ssl.conf
   retry sudo systemctl reload apache2
 }
 
