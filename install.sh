@@ -187,17 +187,19 @@ do_spacy(){
 
 # ===================== Optional: Apache & SSL =====================
 do_apache(){
+  ensure_ubuntu
   log "Install: Apache + Module"
   apt_install apache2
   sudo a2enmod proxy proxy_http ssl rewrite
   retry sudo systemctl restart apache2
 }
 do_ssl(){
-  log "SSL: Certbot + vHost"
+  ensure_ubuntu
+  as_ubuntu log "SSL: Certbot + vHost"
   apt_refresh; apt_fix
   apt_install certbot python3-certbot-apache
-  sudo certbot --apache -n --agree-tos --email "${SSL_MAIL}" -d "${SSL_DOMAIN_DEFAULT}"
-  sudo tee /etc/apache2/sites-available/000-default-le-ssl.conf >/dev/null <<EOF
+  as_ubuntu certbot --apache -n --agree-tos --email "${SSL_MAIL}" -d "${SSL_DOMAIN_DEFAULT}"
+  as_ubuntu tee /etc/apache2/sites-available/000-default-le-ssl.conf >/dev/null <<EOF
 <IfModule mod_ssl.c>
 <VirtualHost *:443>
   ServerName ${SSL_DOMAIN_DEFAULT}
@@ -215,7 +217,7 @@ do_ssl(){
 </VirtualHost>
 </IfModule>
 EOF
-  sudo tee /etc/apache2/sites-available/guudevr.conf >/dev/null <<'EOF'
+  as_ubuntu tee /etc/apache2/sites-available/guudevr.conf >/dev/null <<'EOF'
   <VirtualHost *:80>
     ServerName guudevr.de
     RewriteEngine On
