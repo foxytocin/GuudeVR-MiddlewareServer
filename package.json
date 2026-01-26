@@ -5,8 +5,8 @@
         "build": "next build",
         "start": "next start -p 3000",
         "type-check": "tsc",
-        "backup": "mysqldump fuelsme > database_backup.sql",
-        "restore": "mysql fuelsme < database_backup.sql"
+        "backup": "mysqldump guudevr > database_backup.sql",
+        "restore": "mysql guudevr < database_backup.sql"
     },
     "prisma": {
         "seed": "tsx prisma/seeds/main.ts"
