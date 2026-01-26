@@ -112,7 +112,7 @@ CREATE TABLE `Image` (
   `lessonId` int DEFAULT NULL,
   `canvasId` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'undefined',
   `playerNetId` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'undefined',
-  `visionDescription` text COLLATE utf8mb4_unicode_ci,
+  `visionDescription` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   PRIMARY KEY (`id`),
   UNIQUE KEY `Image_token_key` (`token`),
   KEY `Image_lessonId_fkey` (`lessonId`),
@@ -242,4 +242,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-01-26 15:55:26
+-- Dump completed on 2026-01-26 17:16:31
