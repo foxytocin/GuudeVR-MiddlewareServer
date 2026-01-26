@@ -282,7 +282,7 @@ EOF
   as_ubuntu "cd '${TARGET_DIR}'; npx prisma db push --accept-data-loss"
   as_ubuntu "cd '${TARGET_DIR}'; npx prisma db seed"
   as_ubuntu "cd '${TARGET_DIR}'; npm run build"
-  #as_ubuntu "cd '${TARGET_DIR}'; npm run restore || true"
+  as_ubuntu "cd '${TARGET_DIR}'; npm run restore || true"
 
   # -------- VARIANTE A: systemd (empfohlen) --------
   log "Server: systemd-Service anlegen (guudevr.service)"
