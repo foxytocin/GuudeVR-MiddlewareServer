@@ -29,6 +29,8 @@ export default function StoriesPage() {
     const [selectedRuleSetId, setSelectedRuleSetId] = useState<number | undefined>(undefined);
     const [ruleSetsLoading, setRuleSetsLoading] = useState(false);
     const [ruleSetsError, setRuleSetsError] = useState<string | null>(null);
+    const [currentUser, setCurrentUser] = useState<{ id: number; admin: boolean; teacher: boolean } | null>(null);
+    const canCreateStory = !!(currentUser && (currentUser.admin || currentUser.teacher));
     const titleHasContent = title.trim().length > 0;
     const subtitleHasContent = subtitle.trim().length > 0;
     const descriptionHasContent = description.trim().length > 0;
@@ -50,6 +52,33 @@ export default function StoriesPage() {
     useEffect(() => {
         fetchStories();
     }, [fetchStories]);
+
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch('/api/auth/me', { cache: 'no-store' });
+                const data = await res.json();
+                if (cancelled) return;
+                if (data?.authenticated && data.user) {
+                    setCurrentUser({ id: Number(data.user.id), admin: !!data.user.admin, teacher: !!data.user.teacher });
+                } else {
+                    setCurrentUser(null);
+                }
+            } catch {
+                /* ignore */
+            } finally {
+                /* ignore */
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!canCreateStory) setCreating(false);
+    }, [canCreateStory]);
 
     // Refresh list when window regains focus (after editing a story)
     useEffect(() => {
@@ -152,6 +181,10 @@ export default function StoriesPage() {
     }, [creating]);
 
     async function handleSuggestDescription() {
+        if (!canCreateStory) {
+            setDescriptionError('Keine Berechtigung, um Beschreibungen zu erstellen.');
+            return;
+        }
         if (descriptionGenerating) return;
         if (!titleHasContent || !subtitleHasContent) {
             setDescriptionError('Bitte gib Titel und Untertitel an, um eine Beschreibung zu erhalten.');
@@ -180,6 +213,10 @@ export default function StoriesPage() {
     }
 
     async function handleGenerateStoryImage() {
+        if (!canCreateStory) {
+            setImageError('Keine Berechtigung zum Generieren von Story-Bildern.');
+            return;
+        }
         if (imageGenerating) return;
         if (!titleHasContent || !subtitleHasContent) {
             setImageError('Bitte gib Titel und Untertitel an, um ein Bild zu generieren.');
@@ -217,6 +254,11 @@ export default function StoriesPage() {
     }
 
     async function handleCreateStory() {
+        if (!canCreateStory) {
+            setCreateError('Keine Berechtigung zum Anlegen von Stories.');
+            setCreateSaving(false);
+            return;
+        }
         setCreateError(null);
         setCreateSaving(true);
         try {
@@ -278,11 +320,15 @@ export default function StoriesPage() {
             <h1>Stories</h1>
             <p>Welcome to the Stories page!</p>
             <div className="mb-6 p-4 border border-gray-200 rounded-lg bg-white">
-                <button className="text-sm rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 transition" onClick={() => setCreating(true)}>
-                    Neue Story anlegen
-                </button>
+                {canCreateStory ? (
+                    <button className="text-sm rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 transition" onClick={() => setCreating(true)}>
+                        Neue Story anlegen
+                    </button>
+                ) : (
+                    <p className="text-sm text-slate-600">Story-Erstellung ist nur für Teacher oder Admin möglich.</p>
+                )}
             </div>
-            {creating && (
+            {canCreateStory && creating && (
                 <div
                     className={`fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 transition-opacity duration-200 ${createModalIn ? 'opacity-100 bg-black/40' : 'opacity-0 bg-black/0'}`}
                     onClick={() => {
@@ -502,4 +548,3 @@ export default function StoriesPage() {
         </div>
     );
 }
-

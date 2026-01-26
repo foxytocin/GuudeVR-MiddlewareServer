@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
 import { StoryBranchPath } from '@prisma/client';
+import { ensureStoryEditorByStoryId } from '@/utils/permissions';
 
 export async function PUT(request: NextRequest) {
     let body: any;
@@ -31,6 +32,9 @@ export async function PUT(request: NextRequest) {
     if (branchParentId !== null && !Number.isFinite(branchParentId)) {
         return NextResponse.json({ error: 'branchParentId ist ungültig' }, { status: 400 });
     }
+
+    const guard = await ensureStoryEditorByStoryId(storyId);
+    if ('response' in guard) return guard.response;
 
     let branchPath: StoryBranchPath = StoryBranchPath.MAIN;
     if (branchParentId !== null) {

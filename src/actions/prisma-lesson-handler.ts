@@ -9,6 +9,7 @@ export async function getStoryByToken(token: string): Promise<Story | null> {
         const story = await MyPrismaClient().story.findUnique({
             where: { token },
             include: {
+                user: { select: { id: true } },
                 storyItems: {
                     where: { branchPath: StoryBranchPath.MAIN, branchParentId: null },
                     orderBy: { orderNumber: 'asc' },
@@ -26,6 +27,7 @@ export async function getStoryByToken(token: string): Promise<Story | null> {
             const story = await MyPrismaClient().story.findUnique({
                 where: { token },
                 include: {
+                    user: { select: { id: true } },
                     storyItems: {
                         where: { branchPath: StoryBranchPath.MAIN, branchParentId: null },
                         orderBy: { orderNumber: 'asc' },

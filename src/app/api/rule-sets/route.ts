@@ -5,6 +5,7 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
+import { canCreateOrEditStories, getSessionUser } from '@/utils/permissions';
 
 export async function GET() {
   noStore();
@@ -31,6 +32,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) return NextResponse.json({ error: 'Nicht angemeldet' }, { status: 401 });
+  if (!canCreateOrEditStories(sessionUser)) return NextResponse.json({ error: 'Keine Berechtigung für Rule-Sets' }, { status: 403 });
+
   let body: any;
   try {
     body = await request.json();
@@ -60,6 +65,7 @@ export async function POST(request: NextRequest) {
         successRules,
         helpRules,
         errorRules,
+        createdById: sessionUser.id,
       },
     });
     return NextResponse.json(created, { status: 201 });
@@ -68,4 +74,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
-

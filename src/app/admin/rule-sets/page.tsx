@@ -4,19 +4,27 @@ export const runtime = 'nodejs';
 
 import Link from 'next/link';
 import MyPrismaClient from '@/utils/prisma-client';
-import { isLoggedInAsAdmin } from '@/utils/helper';
+import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import { redirect } from 'next/navigation';
 import { unstable_noStore as noStore } from 'next/cache';
 
 const RuleSetsPage = async () => {
   noStore();
-  const admin = await isLoggedInAsAdmin();
-  if (!admin) return redirect('/');
+  const canEdit = await hasStoryEditorRole();
+  if (!canEdit) return redirect('/');
 
-  const ruleSets = await MyPrismaClient().ruleSet.findMany({
+  const sessionUser = await fetchUserDataFromSession();
+  const rawRuleSets = await MyPrismaClient().ruleSet.findMany({
     orderBy: { name: 'asc' },
-    include: { _count: { select: { stories: true } } } as any,
+    include: { _count: { select: { stories: true } }, stories: { select: { userId: true } } } as any,
   });
+  const ruleSets = sessionUser?.admin
+    ? rawRuleSets
+    : rawRuleSets.filter((rs: any) => {
+        const ownsAnyStory = (rs.stories || []).some((s: any) => s.userId === sessionUser?.id);
+        const ownsRuleSet = rs.createdById === sessionUser?.id || rs.createdById === null;
+        return ownsAnyStory || ownsRuleSet;
+      });
 
   return (
     <div className="w-full flex justify-center">

@@ -33,6 +33,8 @@ model User {
   fuelsId   String?
   forename  String?
   surename  String?
+  stories   Story[]  @relation("UserStories")
+  ruleSets  RuleSet[] @relation("UserRuleSets")
   lessons   Lesson[]
 }
 
@@ -80,6 +82,8 @@ model Story {
   onboardingRequired Boolean     @default(false)
   description        String?     @db.Text
   storyItems         StoryItem[]
+  user               User?       @relation("UserStories", fields: [userId], references: [id])
+  userId             Int?
   // Dedicated image links (no array)
   logoImage          Image?      @relation("LogoImage", fields: [logoImageId], references: [id])
   logoImageId        Int?        @unique
@@ -126,6 +130,8 @@ model RuleSet {
   successRules  String    @db.Text
   helpRules     String    @db.Text
   errorRules    String    @db.Text
+  createdBy     User?     @relation("UserRuleSets", fields: [createdById], references: [id])
+  createdById   Int?
   stories       Story[]
 }
 

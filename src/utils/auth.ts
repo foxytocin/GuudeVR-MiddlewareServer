@@ -45,6 +45,7 @@ export const authOptions: NextAuthOptions = {
                     email: user.email,
                     name: user.name,
                     admin: user.admin,
+                    teacher: user.teacher,
                     forename: user.forename,
                     surename: user.surename,
                 };
@@ -60,6 +61,7 @@ export const authOptions: NextAuthOptions = {
                     ...session.user,
                     id: token.id,
                     admin: token.admin,
+                    teacher: token.teacher,
                     forename: token.forename,
                     surename: token.surename,
                 },
@@ -73,6 +75,7 @@ export const authOptions: NextAuthOptions = {
                     ...token,
                     id: u.id,
                     admin: u.admin,
+                    teacher: u.teacher,
                     forename: u.forename,
                     surename: u.surename,
                 };

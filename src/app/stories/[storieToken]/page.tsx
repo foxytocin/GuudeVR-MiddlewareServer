@@ -67,6 +67,10 @@ export default function StoryPage({ params }: PageProps) {
     const [reorderError, setReorderError] = useState<string | null>(null);
     const [languageData, setLanguageData] = useState<Record<number, { level: string; reason?: string }>>({});
     const [detectingLevel, setDetectingLevel] = useState<Record<number, boolean>>({});
+    const [sessionUser, setSessionUser] = useState<{ id: number; admin: boolean; teacher: boolean } | null>(null);
+
+    const canEdit = !!(sessionUser && (sessionUser.admin || (story?.userId && sessionUser.teacher && story.userId === sessionUser.id)));
+    const canManageRuleSet = !!(sessionUser && (sessionUser.admin || (story?.userId && sessionUser.teacher && story.userId === sessionUser.id)));
 
     const reloadStory = useCallback(async (opts?: { silent?: boolean }) => {
         const silent = Boolean(opts?.silent);
@@ -108,6 +112,29 @@ export default function StoryPage({ params }: PageProps) {
         }
     }, [storieToken]);
 
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch('/api/auth/me', { cache: 'no-store' });
+                const data = await res.json();
+                if (cancelled) return;
+                if (data?.authenticated && data.user) {
+                    setSessionUser({ id: Number(data.user.id), admin: !!data.user.admin, teacher: !!data.user.teacher });
+                } else {
+                    setSessionUser(null);
+                }
+            } catch {
+                /* ignore */
+            } finally {
+                /* ignore */
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
     // Falls ein Edit beginnt, Erstellvorgang abbrechen
     useEffect(() => {
         if (editingItemId) {
@@ -116,6 +143,13 @@ export default function StoryPage({ params }: PageProps) {
             setCreateError(null);
         }
     }, [editingItemId]);
+
+    useEffect(() => {
+        if (!canEdit) {
+            setCreating(false);
+            setEditingItemId(null);
+        }
+    }, [canEdit]);
 
     useEffect(() => {
         void reloadStory();
@@ -140,6 +174,7 @@ export default function StoryPage({ params }: PageProps) {
 
     async function handleCreateNewItem() {
         if (!story) return;
+        if (!canEdit) return;
         const branchingActive = !!newItemForm.isBranchingPoint;
         if (branchingActive && (newItemForm.decisionExpectedResultA.trim() === '' || newItemForm.decisionExpectedResultB.trim() === '')) {
             setCreateError('Beide Expected Results (Pfad A/B) sind erforderlich, wenn verzweigt wird.');
@@ -176,7 +211,7 @@ export default function StoryPage({ params }: PageProps) {
     }
 
     async function handleGenerateByAI() {
-        if (!story || kiLoading) return;
+        if (!story || kiLoading || !canEdit) return;
         setKiError(null);
         setKiLoading(true);
         try {
@@ -230,6 +265,7 @@ export default function StoryPage({ params }: PageProps) {
 
     async function handleGenerateStoryImage(button?: HTMLButtonElement | null) {
         if (!story) return;
+        if (!canEdit) return;
         const description = String((story as any).description || '').trim();
         if (!description) {
             alert('Bitte ergänze zuerst eine Beschreibung.');
@@ -260,6 +296,7 @@ export default function StoryPage({ params }: PageProps) {
 
     async function handleGenerateEnvironment(button?: HTMLButtonElement | null) {
         if (!story) return;
+        if (!canEdit) return;
         const description = String((story as any).description || '').trim();
         if (!description) {
             alert('Bitte ergänze zuerst eine Beschreibung.');
@@ -289,7 +326,7 @@ export default function StoryPage({ params }: PageProps) {
     }
 
     async function handleGenerateInitialItems() {
-        if (!story || bulkGenerating) return;
+        if (!story || bulkGenerating || !canEdit) return;
         setBulkGenerateError(null);
         const description = String((story as any).description || '').trim();
         if (!description) {
@@ -318,6 +355,7 @@ export default function StoryPage({ params }: PageProps) {
     }
 
     async function handleDetectLanguageLevel(itemId: number) {
+        if (!canEdit) return;
         setDetectingLevel((prev) => ({ ...prev, [itemId]: true }));
         try {
             const res = await fetch(`/api/story-items/${itemId}/detect-language-level`, {
@@ -355,7 +393,7 @@ export default function StoryPage({ params }: PageProps) {
         }
     }
 
-    const dragInteractionDisabled = () => !story || story.storyItems.length < 2 || editingItemId !== null || creating || reorderSaving;
+    const dragInteractionDisabled = () => !canEdit || !story || story.storyItems.length < 2 || editingItemId !== null || creating || reorderSaving;
 
     const updateStoryItems = (items: StoryItemWithBranches[]) => {
         setStory((prev) => (prev ? { ...prev, storyItems: items } : prev));
@@ -410,6 +448,7 @@ export default function StoryPage({ params }: PageProps) {
             payload: { instructionText: string; talkToAssistantExpectedResult: string; successText?: string; helpText?: string; errorText?: string }
         ) => {
             if (!story) throw new Error('Keine Story geladen');
+            if (!canEdit) throw new Error('Keine Berechtigung');
             const parent = story.storyItems ? findItemInTree(story.storyItems, parentId) : null;
             if (!parent) throw new Error('Parent-Item nicht gefunden');
             const siblings = (parent.branchChildren || []).filter((c) => c.branchPath === (path === 'A' ? StoryBranchPath.A : StoryBranchPath.B));
@@ -569,9 +608,13 @@ export default function StoryPage({ params }: PageProps) {
                                 <div className="text-sm text-slate-600">
                                     Aktuelles Rule-Set: <span className="font-medium">{(story as any)?.ruleSet?.name ?? 'Default VR Rules'}</span>
                                 </div>
-                                <Link href={`/admin/rule-sets/${(story as any)?.ruleSet?.id}?returnTo=/stories/${storieToken}`} className="text-xs rounded bg-blue-600 text-white px-3 py-2 hover:bg-blue-700" prefetch={false}>
-                                    Rule-Set bearbeiten
-                                </Link>
+                                {canManageRuleSet && (story as any)?.ruleSet?.id ? (
+                                    <Link href={`/admin/rule-sets/${(story as any)?.ruleSet?.id}?returnTo=/stories/${storieToken}`} className="text-xs rounded bg-blue-600 text-white px-3 py-2 hover:bg-blue-700" prefetch={false}>
+                                        Rule-Set bearbeiten
+                                    </Link>
+                                ) : (
+                                    <span className="text-[11px] text-slate-500">Rule-Set schreibgeschützt</span>
+                                )}
                             </div>
                             <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
                                 {(hasImage || hasEnvironment) && (
@@ -613,6 +656,7 @@ export default function StoryPage({ params }: PageProps) {
                                                 type="button"
                                                 id="suggest-description-btn"
                                                 onClick={async () => {
+                                                    if (!canEdit) return;
                                                     try {
                                                         const btn = document.getElementById('suggest-description-btn') as HTMLButtonElement | null;
                                                         if (btn) {
@@ -642,7 +686,10 @@ export default function StoryPage({ params }: PageProps) {
                                                         }
                                                     }
                                                 }}
-                                                className="w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 bg-blue-600 text-white hover:bg-blue-700 transition"
+                                                disabled={!canEdit}
+                                                className={`w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 transition ${
+                                                    canEdit ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                                                }`}
                                             >
                                                 Beschreibung mit KI erstellen
                                             </button>
@@ -657,20 +704,29 @@ export default function StoryPage({ params }: PageProps) {
                                             {story.updatedAt && <span>Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
                                         </div>
                                     </div>
+                                    {!canEdit && (
+                                        <div className="text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded px-3 py-2 w-full">
+                                            Schreibgeschützt: Fremde Stories können nur angesehen werden.
+                                        </div>
+                                    )}
                                     <div className="flex flex-wrap gap-2">
                                         <button
                                             type="button"
                                             onClick={(e) => handleGenerateStoryImage(e.currentTarget as HTMLButtonElement)}
-                                            disabled={!descriptionAvailable}
-                                            className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                            disabled={!descriptionAvailable || !canEdit}
+                                            className={`text-xs rounded px-3 py-1 transition ${
+                                                descriptionAvailable && canEdit ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                            }`}
                                         >
                                             {hasImage ? 'Neues Logo mit KI erstellen' : 'Logo mit KI erstellen'}
                                         </button>
                                         <button
                                             type="button"
                                             onClick={(e) => handleGenerateEnvironment(e.currentTarget as HTMLButtonElement)}
-                                            disabled={!descriptionAvailable}
-                                            className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                            disabled={!descriptionAvailable || !canEdit}
+                                            className={`text-xs rounded px-3 py-1 transition ${
+                                                descriptionAvailable && canEdit ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                            }`}
                                         >
                                             Umgebung (SD, 2:1) erstellen
                                         </button>
@@ -802,8 +858,10 @@ export default function StoryPage({ params }: PageProps) {
                                         document.body.appendChild(overlay);
                                         animateIn();
                                     }}
-                                    disabled={creating || (editingItemId !== null && editingItemId !== -1)}
-                                    className={`text-xs rounded px-2 py-1 transition ${creating || (editingItemId !== null && editingItemId !== -1) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
+                                    disabled={!canEdit || creating || (editingItemId !== null && editingItemId !== -1)}
+                                    className={`text-xs rounded px-2 py-1 transition ${
+                                        !canEdit || creating || (editingItemId !== null && editingItemId !== -1) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
+                                    }`}
                                 >
                                     Bearbeiten
                                 </button>
@@ -897,13 +955,16 @@ export default function StoryPage({ params }: PageProps) {
                                         document.body.appendChild(overlay);
                                         animateIn();
                                     }}
-                                    className="text-xs rounded px-2 py-1 bg-red-100 text-red-600 hover:bg-red-200 transition"
+                                    disabled={!canEdit}
+                                    className={`text-xs rounded px-2 py-1 transition ${
+                                        canEdit ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                    }`}
                                 >
                                     Löschen
                                 </button>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
                         </>
                     )}
 
@@ -986,7 +1047,7 @@ export default function StoryPage({ params }: PageProps) {
                         {story.storyItems.length > 1 && <span className={`text-xs ${reorderSaving ? 'text-blue-600' : dragDisabled ? 'text-slate-400' : 'text-slate-600'}`}>{dragHint}</span>}
                     </div>
                     {reorderError && <p className="mb-3 text-xs text-red-600">{reorderError}</p>}
-                    {noItems && (
+                    {noItems && canEdit && (
                         <div className="mb-4 rounded border border-dashed border-gray-300 bg-white p-4 sm:p-5 space-y-3">
                             <div className="text-sm font-medium text-slate-800">Noch keine Story-Items</div>
                             <p className="text-xs text-slate-600">Erzeuge automatisch eine komplette Dialogstrecke. Einstieg, Steigerung und Abschluss basieren auf Titel, Untertitel und Beschreibung.</p>
@@ -1082,6 +1143,7 @@ export default function StoryPage({ params }: PageProps) {
                                     detectingLevel={detectingLevel}
                                     onDetectLanguageLevel={handleDetectLanguageLevel}
                                     getLevelColorClass={getLevelColorClass}
+                                    readOnly={!canEdit}
                                 />
                             );
                         })}
@@ -1111,7 +1173,7 @@ export default function StoryPage({ params }: PageProps) {
                         )}
 
                         {/* Neues Item nur, wenn kein Edit aktiv */}
-                        {!editingItemId && !creating && (
+                        {canEdit && !editingItemId && !creating && (
                             <li>
                                 <button type="button" onClick={() => setCreating(true)} className="w-full rounded border-2 border-dashed border-gray-300 px-4 py-6 text-sm text-slate-700 hover:border-blue-400 hover:text-blue-600 transition">
                                     + Neues Item hinzufügen
@@ -1121,7 +1183,7 @@ export default function StoryPage({ params }: PageProps) {
 
                         {editingItemId && <li className="text-xs text-center text-gray-400 italic">Speichern oder Abbrechen des aktuellen Items, um ein neues hinzuzufügen.</li>}
 
-                        {!editingItemId && creating && (
+                        {canEdit && !editingItemId && creating && (
                             <li className="rounded border p-3 sm:p-5 bg-white shadow-sm relative">
                                 <div className="mb-2">
                                     <span className="text-[11px] rounded bg-blue-100 px-2 py-0.5 text-blue-600">Neues Item</span>
@@ -1251,9 +1313,10 @@ type StoryItemCardProps = {
     detectingLevel: Record<number, boolean>;
     onDetectLanguageLevel: (itemId: number) => void;
     getLevelColorClass: (level: string) => string;
+    readOnly?: boolean;
 };
 
-function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory, storyMeta, languageData, detectingLevel, onDetectLanguageLevel, getLevelColorClass }: StoryItemCardProps) {
+function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory, storyMeta, languageData, detectingLevel, onDetectLanguageLevel, getLevelColorClass, readOnly = false }: StoryItemCardProps) {
     const [showFeedback, setShowFeedback] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -1414,7 +1477,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         : form.instructionText.trim() === '' || form.talkToAssistantExpectedResult.trim() === '';
 
     async function createBranchItem(path: BranchPath) {
-        if (!onCreateBranchItem) return;
+        if (!onCreateBranchItem || readOnly) return;
         setBranchError((prev) => ({ ...prev, [path]: undefined }));
         const data = branchForms[path];
         if (data.instructionText.trim() === '' || data.talkToAssistantExpectedResult.trim() === '') {
@@ -1437,7 +1500,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
     }
 
     async function handleGenerateBranchSuggestion(path: BranchPath) {
-        if (branchKiLoading[path]) return;
+        if (branchKiLoading[path] || readOnly) return;
         setBranchKiError((prev) => ({ ...prev, [path]: null }));
         setBranchKiLoading((prev) => ({ ...prev, [path]: true }));
         try {
@@ -1493,6 +1556,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
     }
 
     async function handleSave() {
+        if (readOnly) {
+            setError('Keine Berechtigung zum Bearbeiten');
+            return;
+        }
         setError(null);
         if (requiredMissing) {
             setError('Instruction und Expected Result sind Pflichtfelder.');
@@ -1569,6 +1636,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
     }
 
     function handleDelete() {
+        if (readOnly) return;
         if (document.getElementById(`delete-modal-${item.id}`)) return;
         const overlay = document.createElement('div');
         overlay.id = `delete-modal-${item.id}`;
@@ -1703,10 +1771,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                         <>
                             <button
                                 type="button"
-                                disabled={anotherEditing || creating}
+                                disabled={anotherEditing || creating || readOnly}
                                 onClick={() => setEditingItemId(item.id)}
                                 className={`text-xs rounded px-2 py-1 transition ${
-                                    anotherEditing || creating
+                                    anotherEditing || creating || readOnly
                                         ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                         : isBranchItem
                                         ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-blue-100 group-branch-hover:text-blue-700 hover:bg-blue-200'
@@ -1718,10 +1786,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                             {variant === 'branch' && (
                                 <button
                                     type="button"
-                                    disabled={anotherEditing || creating}
+                                    disabled={anotherEditing || creating || readOnly}
                                     onClick={() => handleDelete()}
                                     className={`text-xs rounded px-2 py-1 transition ${
-                                        anotherEditing || creating
+                                        anotherEditing || creating || readOnly
                                             ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                             : isBranchItem
                                             ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-red-100 group-branch-hover:text-red-700 hover:bg-red-200'
@@ -1734,10 +1802,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                             <button
                                 type="button"
                                 onClick={() => onDetectLanguageLevel(item.id)}
-                                disabled={detectingLevel[item.id]}
+                                disabled={detectingLevel[item.id] || readOnly}
                                 title={languageData[item.id]?.reason || ''}
                                 className={`text-xs px-2 py-1 rounded transition font-semibold ${
-                                    detectingLevel[item.id]
+                                    detectingLevel[item.id] || readOnly
                                         ? 'bg-gray-200 text-gray-400 cursor-wait'
                                         : languageData[item.id]?.level
                                         ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
@@ -1753,7 +1821,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
 
                     {editing && (
                         <>
-                            <button type="button" disabled={!dirty || saving || requiredMissing} onClick={handleSave} className={`text-xs rounded px-2 py-1 transition ${dirty && !requiredMissing ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                            <button type="button" disabled={!dirty || saving || requiredMissing || readOnly} onClick={handleSave} className={`text-xs rounded px-2 py-1 transition ${dirty && !requiredMissing && !readOnly ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
                                 {saving ? 'Speichere...' : 'Speichern'}
                             </button>
                             <button
@@ -1901,13 +1969,14 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                         detectingLevel={detectingLevel}
                                                         onDetectLanguageLevel={onDetectLanguageLevel}
                                                         getLevelColorClass={getLevelColorClass}
+                                                        readOnly={readOnly}
                                                     />
                                                 ))
                                             ) : (
                                                 <p className="text-xs text-slate-500 italic">Noch keine Items auf diesem Pfad.</p>
                                             )}
                                         </div>
-                                        {onCreateBranchItem && (
+                                        {onCreateBranchItem && !readOnly && (
                                             <div className="space-y-2 rounded border border-dashed border-indigo-200 bg-white p-2">
                                                 {branchError[path] && <div className="text-[11px] text-red-600">{branchError[path]}</div>}
                                                 {branchFormVisible[path] ? (
@@ -2031,7 +2100,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                 >
                                     Abbrechen
                                 </button>
-                                <button type="button" disabled={!dirty || saving || requiredMissing} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty && !requiredMissing ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                                <button type="button" disabled={!dirty || saving || requiredMissing || readOnly} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty && !requiredMissing && !readOnly ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
                                     {saving ? 'Speichere...' : 'Speichern'}
                                 </button>
                             </div>

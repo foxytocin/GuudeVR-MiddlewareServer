@@ -5,6 +5,7 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
+import { ensureRuleSetEditor } from '@/utils/permissions';
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   noStore();
@@ -27,6 +28,9 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   if (!Number.isFinite(idNum)) {
     return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
   }
+
+  const guard = await ensureRuleSetEditor(idNum);
+  if ('response' in guard) return guard.response;
   let body: any;
   try {
     body = await request.json();
@@ -62,6 +66,9 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
   if (!Number.isFinite(idNum)) {
     return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
   }
+
+  const guard = await ensureRuleSetEditor(idNum);
+  if ('response' in guard) return guard.response;
   try {
     // Ensure no stories still reference this RuleSet
     const count = await MyPrismaClient().story.count({ where: { ruleSetId: idNum } });

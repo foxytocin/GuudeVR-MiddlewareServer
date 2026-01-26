@@ -4,8 +4,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 import { generateOpenAIImageBase64 } from '@/actions/openai-images';
 import { compressBase64 } from '@/utils/image-compress';
+import { ensureStoryCreator } from '@/utils/permissions';
 
 export async function POST(request: NextRequest) {
+    const guard = await ensureStoryCreator();
+    if ('response' in guard) return guard.response;
+
     let body: any;
     try {
         body = await request.json();

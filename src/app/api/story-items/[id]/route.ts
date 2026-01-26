@@ -3,12 +3,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
 import { StoryBranchPath } from '@prisma/client';
+import { ensureStoryEditorByItemId } from '@/utils/permissions';
 
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   const idNum = Number(params.id);
   if (!Number.isFinite(idNum)) {
     return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
   }
+
+  const guard = await ensureStoryEditorByItemId(idNum);
+  if ('response' in guard) return guard.response;
 
   let body: any;
   try {
@@ -64,6 +68,9 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
   if (!Number.isFinite(idNum)) {
     return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
   }
+
+  const guard = await ensureStoryEditorByItemId(idNum);
+  if ('response' in guard) return guard.response;
 
   try {
     const prisma = MyPrismaClient();

@@ -3,6 +3,7 @@
 import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
+import { ensureStoryCreator } from '@/utils/permissions';
 
 const DEFAULT_RULESET_NAME = 'Default VR Rules';
 
@@ -14,6 +15,10 @@ function generateToken(len = 6) {
 }
 
 export async function POST(request: NextRequest) {
+    const creator = await ensureStoryCreator();
+    if ('response' in creator) return creator.response;
+    const { user } = creator;
+
     let body: any;
     try {
         body = await request.json();
@@ -62,7 +67,11 @@ export async function POST(request: NextRequest) {
         subtitle,
         onboardingRequired,
         ...(typeof description === 'string' ? { description } : {}),
+        userId: user.id,
     };
+    if (user.admin && Number.isFinite(Number(body?.userId))) {
+        baseData.userId = Number(body.userId);
+    }
     // RuleSet handling: default assign or create new per request
     try {
         // Optional: client can create a brand new ruleset during story creation
@@ -77,7 +86,7 @@ export async function POST(request: NextRequest) {
                 return NextResponse.json({ error: 'Ungültiges newRuleSet (name und alle 4 Regel-Texte sind erforderlich).' }, { status: 400 });
             }
             const createdRuleSet = await MyPrismaClient().ruleSet.create({
-                data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er },
+                data: { name, generalRules: gr, successRules: sr, helpRules: hr, errorRules: er, createdById: user.id },
             });
             baseData.ruleSetId = createdRuleSet.id;
         } else if (ruleSetId) {

@@ -2,12 +2,16 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { generateEnvironmentPanoramaForStory } from '@/actions/story-environment';
+import { ensureStoryEditorByStoryId } from '@/utils/permissions';
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   const idNum = Number(params.id);
   if (!Number.isFinite(idNum)) {
     return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
   }
+
+  const guard = await ensureStoryEditorByStoryId(idNum);
+  if ('response' in guard) return guard.response;
 
   try {
     const url = new URL(request.url);
@@ -31,4 +35,3 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
-

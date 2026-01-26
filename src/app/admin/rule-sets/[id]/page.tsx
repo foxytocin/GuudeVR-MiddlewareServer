@@ -1,11 +1,13 @@
 ﻿import { notFound, redirect } from 'next/navigation';
-import { isLoggedInAsAdmin } from '@/utils/helper';
+import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import AdminRuleSetEditor from '@/components/admin-rule-set-editor';
 
 const EditRuleSetPage = async ({ params, searchParams }: { params: { id: string }; searchParams: { returnTo?: string } }) => {
-    const admin = await isLoggedInAsAdmin();
-    if (!admin) return redirect('/');
+    const canEdit = await hasStoryEditorRole();
+    if (!canEdit) return redirect('/');
+    const sessionUser = await fetchUserDataFromSession();
+    if (!sessionUser) return redirect('/');
 
     const idNum = Number(params.id);
     if (!Number.isFinite(idNum)) return notFound();
@@ -13,8 +15,26 @@ const EditRuleSetPage = async ({ params, searchParams }: { params: { id: string 
     const ruleSet = await MyPrismaClient().ruleSet.findUnique({ where: { id: idNum } });
     if (!ruleSet) return notFound();
     const isDefault = ruleSet.name === 'Default VR Rules';
-    const usedBy = await MyPrismaClient().story.findMany({ where: { ruleSetId: idNum }, select: { id: true, title: true, token: true } });
-    const allRuleSets = await MyPrismaClient().ruleSet.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+    const usedBy = await MyPrismaClient().story.findMany({ where: { ruleSetId: idNum }, select: { id: true, title: true, token: true, userId: true } });
+    if (!sessionUser.admin) {
+        const ownsAnyStory = usedBy.some((s) => s.userId === sessionUser.id);
+        const ownsRuleSet = ruleSet.createdById === sessionUser.id || ruleSet.createdById === null;
+        if (!ownsAnyStory && !ownsRuleSet) return redirect('/');
+    }
+    const allRuleSets = sessionUser.admin
+        ? await MyPrismaClient().ruleSet.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
+        : await MyPrismaClient().ruleSet.findMany({
+              select: { id: true, name: true, createdById: true, stories: { select: { userId: true } } },
+              orderBy: { name: 'asc' },
+          }).then((list) =>
+              list
+                  .filter((rs: any) => {
+                      const ownsAnyStory = (rs.stories || []).some((s: any) => s.userId === sessionUser.id);
+                      const ownsRuleSet = rs.createdById === sessionUser.id || rs.createdById === null;
+                      return ownsAnyStory || ownsRuleSet;
+                  })
+                  .map((rs: any) => ({ id: rs.id, name: rs.name }))
+          );
     const returnToRaw = typeof (searchParams as any)?.returnTo === 'string' && (searchParams as any).returnTo.startsWith('/') ? (searchParams as any).returnTo : null;
     let returnStory: { id: number; token: string; ruleSetId: number | null } | null = null;
     if (returnToRaw && returnToRaw.startsWith('/stories/')) {

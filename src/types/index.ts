@@ -197,6 +197,9 @@ export type Session = {
         email: string;
         image: string;
         admin: boolean;
+        teacher?: boolean;
+        forename?: string;
+        surename?: string;
     };
 };
 
@@ -220,4 +223,3 @@ export type Access = {
     sunday?: boolean;
     lessons?: Lesson[];
 };
-

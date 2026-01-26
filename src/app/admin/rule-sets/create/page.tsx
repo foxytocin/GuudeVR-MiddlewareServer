@@ -1,13 +1,13 @@
 import { redirect } from 'next/navigation';
-import { isLoggedInAsAdmin } from '@/utils/helper';
+import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import Link from 'next/link';
 
 const DEFAULT_RULESET_NAME = 'Default VR Rules';
 
 const CreateRuleSetPage = async () => {
-  const admin = await isLoggedInAsAdmin();
-  if (!admin) return redirect('/');
+  const canEdit = await hasStoryEditorRole();
+  if (!canEdit) return redirect('/');
   const defaultSet = await MyPrismaClient().ruleSet
     .findUnique({ where: { name: DEFAULT_RULESET_NAME } })
     .catch((): null => null);
@@ -27,8 +27,9 @@ const CreateRuleSetPage = async () => {
             const helpRules = (formData.get('helpRules') as string) || '';
             const errorRules = (formData.get('errorRules') as string) || '';
             if (!name) return;
+            const sessionUser = await fetchUserDataFromSession();
             await MyPrismaClient().ruleSet.create({
-              data: { name, description, generalRules, successRules, helpRules, errorRules },
+              data: { name, description, generalRules, successRules, helpRules, errorRules, createdById: sessionUser?.id },
             });
             redirect('/admin/rule-sets');
           }}

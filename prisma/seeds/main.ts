@@ -24,8 +24,32 @@ async function main() {
         },
     });
 
+    const user1 = await prisma.user.upsert({
+        where: { email: 'user@h-da.de' },
+        update: {},
+        create: {
+            email: 'user@h-da.de',
+            name: 'HDA User',
+            password: await hash('HDAUser', 2),
+            admin: false,
+            teacher: true,
+        },
+    });
+
+    const user2 = await prisma.user.upsert({
+        where: { email: 'user@lmu.de' },
+        update: {},
+        create: {
+            email: 'user@lmu.de',
+            name: 'LMU User',
+            password: await hash('LMUUser', 2),
+            admin: false,
+            teacher: true,
+        },
+    });
+
     // Seed demo story with 10 story items
-    await seedStory(prisma);
+    // await seedStory(prisma);
 
     // Seed default rule set and assign to all stories (if missing)
     await seedDefaultRuleSet(prisma);

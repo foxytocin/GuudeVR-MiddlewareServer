@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
+import { canCreateOrEditStories, getSessionUser } from '@/utils/permissions';
 
 type IncomingStoryItem = {
     orderNumber?: number;
@@ -39,6 +40,10 @@ function enforceDirectSpeechQuestion(value: string): string {
 
 export async function POST(request: NextRequest) {
     try {
+        const sessionUser = await getSessionUser();
+        if (!sessionUser) return NextResponse.json({ error: 'Nicht angemeldet' }, { status: 401 });
+        if (!canCreateOrEditStories(sessionUser)) return NextResponse.json({ error: 'Keine Berechtigung' }, { status: 403 });
+
         const body = await request.json();
         const story: IncomingStory | undefined = body?.story;
         if (!story || !Array.isArray(story.items)) {

@@ -2,12 +2,16 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { generateImageForStory } from '@/actions/story-image';
+import { ensureStoryEditorByStoryId } from '@/utils/permissions';
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
     const idNum = Number(params.id);
     if (!Number.isFinite(idNum)) {
         return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }
+
+    const guard = await ensureStoryEditorByStoryId(idNum);
+    if ('response' in guard) return guard.response;
 
     try {
         // Optional Performance-Parameter aus Query oder ENV

@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
+import { ensureStoryCreator } from '@/utils/permissions';
 
 type ItemInput = {
     orderNumber?: number;
@@ -24,6 +25,9 @@ function formatItemsBrief(items: ItemInput[]): string {
 }
 
 export async function POST(request: NextRequest) {
+    const guard = await ensureStoryCreator();
+    if ('response' in guard) return guard.response;
+
     let body: any;
     try {
         body = await request.json();

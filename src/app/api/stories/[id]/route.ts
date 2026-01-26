@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 import { StoryBranchPath } from '@prisma/client';
+import { ensureStoryEditorByStoryId } from '@/utils/permissions';
 
 const DEFAULT_RULESET_NAME = 'Default VR Rules';
 
@@ -25,6 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                     orderBy: { orderNumber: 'asc' },
                     include: { branchChildren: { orderBy: { orderNumber: 'asc' }, include: { branchChildren: { orderBy: { orderNumber: 'asc' } } } } },
                 },
+                user: { select: { id: true } },
                 ruleSet: true,
             },
         });
@@ -42,6 +44,10 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }
 
+    const guard = await ensureStoryEditorByStoryId(idNum);
+    if ('response' in guard) return guard.response;
+    const sessionUser = guard.user;
+
     let body: any;
     try {
         body = await request.json();
@@ -58,6 +64,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     if (typeof body.subtitle === 'string') data.subtitle = body.subtitle;
     if (typeof body.onboardingRequired === 'boolean') data.onboardingRequired = body.onboardingRequired;
     if (typeof body.description === 'string') data.description = body.description;
+    if (sessionUser.admin && Number.isFinite(Number(body.userId))) data.userId = Number(body.userId);
 
     const requestedRuleSetId = Number.isFinite(Number(body.ruleSetId)) ? Number(body.ruleSetId) : undefined;
     const newRuleSet = body?.newRuleSet;
@@ -121,6 +128,9 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     if (!Number.isFinite(idNum)) {
         return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }
+
+    const guard = await ensureStoryEditorByStoryId(idNum);
+    if ('response' in guard) return guard.response;
 
     try {
         // Erst Child-Records löschen, dann Story (da Relation restriktiv sein kann)

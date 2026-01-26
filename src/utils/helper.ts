@@ -61,6 +61,11 @@ export const isLoggedInAsAdmin = async () => {
     return isAdmin;
 };
 
+export const hasStoryEditorRole = async () => {
+    const session: Session = await getServerSession(authOptions);
+    return Boolean(session?.user?.admin || session?.user?.teacher);
+};
+
 export const formatDateForForm = async (date: Date) => {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
