@@ -72,45 +72,48 @@ export default function StoryPage({ params }: PageProps) {
     const canEdit = !!(sessionUser && (sessionUser.admin || (story?.userId && sessionUser.teacher && story.userId === sessionUser.id)));
     const canManageRuleSet = !!(sessionUser && (sessionUser.admin || (story?.userId && sessionUser.teacher && story.userId === sessionUser.id)));
 
-    const reloadStory = useCallback(async (opts?: { silent?: boolean }) => {
-        const silent = Boolean(opts?.silent);
-        if (!silent) setLoading(true);
-        setError(null);
-        try {
-            const res = await fetch(`/api/get-story-by-token/${storieToken}`, { cache: 'no-store' });
-            if (res.status === 404) {
-                setStory(null);
-                return;
-            }
-            if (!res.ok) throw new Error('Failed to load story');
-            const data: StoryWithItems = await res.json();
-            const sortedItems = sortStoryItems(data.storyItems || []);
-            setStory({ ...data, storyItems: sortedItems });
-            setEditOnboardingRequired(Boolean(data.onboardingRequired));
-
-            // Populate languageData from items
-            const initialLangData: Record<number, { level: string; reason?: string }> = {};
-            const traverse = (items: StoryItemWithBranches[]) => {
-                for (const it of items) {
-                    if ((it as any).languageLevel) {
-                        initialLangData[it.id] = {
-                            level: (it as any).languageLevel,
-                            reason: (it as any).languageLevelReason || undefined
-                        };
-                    }
-                    if (it.branchChildren?.length) {
-                        traverse(it.branchChildren);
-                    }
+    const reloadStory = useCallback(
+        async (opts?: { silent?: boolean }) => {
+            const silent = Boolean(opts?.silent);
+            if (!silent) setLoading(true);
+            setError(null);
+            try {
+                const res = await fetch(`/api/get-story-by-token/${storieToken}`, { cache: 'no-store' });
+                if (res.status === 404) {
+                    setStory(null);
+                    return;
                 }
-            };
-            traverse(sortedItems);
-            setLanguageData(initialLangData);
-        } catch (e: any) {
-            setError(e.message || 'Error');
-        } finally {
-            if (!silent) setLoading(false);
-        }
-    }, [storieToken]);
+                if (!res.ok) throw new Error('Failed to load story');
+                const data: StoryWithItems = await res.json();
+                const sortedItems = sortStoryItems(data.storyItems || []);
+                setStory({ ...data, storyItems: sortedItems });
+                setEditOnboardingRequired(Boolean(data.onboardingRequired));
+
+                // Populate languageData from items
+                const initialLangData: Record<number, { level: string; reason?: string }> = {};
+                const traverse = (items: StoryItemWithBranches[]) => {
+                    for (const it of items) {
+                        if ((it as any).languageLevel) {
+                            initialLangData[it.id] = {
+                                level: (it as any).languageLevel,
+                                reason: (it as any).languageLevelReason || undefined,
+                            };
+                        }
+                        if (it.branchChildren?.length) {
+                            traverse(it.branchChildren);
+                        }
+                    }
+                };
+                traverse(sortedItems);
+                setLanguageData(initialLangData);
+            } catch (e: any) {
+                setError(e.message || 'Error');
+            } finally {
+                if (!silent) setLoading(false);
+            }
+        },
+        [storieToken],
+    );
 
     useEffect(() => {
         let cancelled = false;
@@ -278,7 +281,7 @@ export default function StoryPage({ params }: PageProps) {
         try {
             const res = await fetch(`/api/stories/${story.id}/generate-image?size=1024x1024&quality=standard&style=vivid`, { method: 'POST' });
             if (!res.ok) {
-                const err = await res.json().catch(() => ({} as any));
+                const err = await res.json().catch(() => ({}) as any);
                 throw new Error(err?.error || 'Generierung fehlgeschlagen');
             }
             setImageReadyTs(Date.now());
@@ -309,7 +312,7 @@ export default function StoryPage({ params }: PageProps) {
         try {
             const res = await fetch(`/api/stories/${story.id}/generate-environment`, { method: 'POST' });
             if (!res.ok) {
-                const err = await res.json().catch(() => ({} as any));
+                const err = await res.json().catch(() => ({}) as any);
                 throw new Error(err?.error || 'Generierung fehlgeschlagen');
             }
             setEnvReadyTs(Date.now());
@@ -405,7 +408,6 @@ export default function StoryPage({ params }: PageProps) {
         setDragOverEnd(false);
     };
 
-
     async function persistOrderChange(storyId: number, nextItems: StoryItemWithBranches[], previousItems: StoryItemWithBranches[]) {
         setReorderSaving(true);
         try {
@@ -442,11 +444,7 @@ export default function StoryPage({ params }: PageProps) {
     }, []);
 
     const handleCreateBranchItem = useCallback(
-        async (
-            parentId: number,
-            path: BranchPath,
-            payload: { instructionText: string; talkToAssistantExpectedResult: string; successText?: string; helpText?: string; errorText?: string }
-        ) => {
+        async (parentId: number, path: BranchPath, payload: { instructionText: string; talkToAssistantExpectedResult: string; successText?: string; helpText?: string; errorText?: string }) => {
             if (!story) throw new Error('Keine Story geladen');
             if (!canEdit) throw new Error('Keine Berechtigung');
             const parent = story.storyItems ? findItemInTree(story.storyItems, parentId) : null;
@@ -475,7 +473,7 @@ export default function StoryPage({ params }: PageProps) {
             const created: StoryItemWithBranches = { ...(await res.json()), branchChildren: [] };
             setStory((prev) => (prev ? { ...prev, storyItems: addChildToTree(prev.storyItems, parentId, created) } : prev));
         },
-        [story]
+        [story],
     );
 
     const handleDragStart = (event: DragEvent<HTMLLIElement>, itemId: number) => {
@@ -589,10 +587,7 @@ export default function StoryPage({ params }: PageProps) {
     const noItems = !story.storyItems || story.storyItems.length === 0;
     const dragDisabled = dragInteractionDisabled();
     const dragHint = reorderSaving ? 'Sortierung wird gespeichert...' : dragDisabled ? 'Sortieren während Bearbeitung deaktiviert' : 'Per Drag & Drop sortieren';
-    const createRequiredMissing =
-        newItemForm.instructionText.trim() === '' ||
-        newItemForm.talkToAssistantExpectedResult.trim() === '' ||
-        (newItemForm.isBranchingPoint && (newItemForm.decisionExpectedResultA.trim() === '' || newItemForm.decisionExpectedResultB.trim() === ''));
+    const createRequiredMissing = newItemForm.instructionText.trim() === '' || newItemForm.talkToAssistantExpectedResult.trim() === '' || (newItemForm.isBranchingPoint && (newItemForm.decisionExpectedResultA.trim() === '' || newItemForm.decisionExpectedResultB.trim() === ''));
 
     return (
         <main className="relative mx-auto max-w-6xl px-2 sm:px-6 py-3 sm:py-6 text-slate-800">
@@ -621,20 +616,12 @@ export default function StoryPage({ params }: PageProps) {
                                     <div className="order-1 flex flex-col gap-3 justify-center md:justify-start">
                                         {hasImage && (
                                             <div className="relative w-full max-w-full md:max-w-md aspect-square overflow-hidden rounded border border-slate-200 shadow-sm">
-                                                <img
-                                                    src={`/api/stories/${story.id}/logo-image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`}
-                                                    alt="Story Bild"
-                                                    className="absolute inset-0 h-full w-full object-cover"
-                                                />
+                                                <img src={`/api/stories/${story.id}/logo-image${imageReadyTs ? `?t=${imageReadyTs}` : ''}`} alt="Story Bild" className="absolute inset-0 h-full w-full object-cover" />
                                             </div>
                                         )}
                                         {hasEnvironment && (
                                             <div className="relative w-full max-w-full md:max-w-2xl aspect-[2/1] overflow-hidden rounded border border-slate-200 shadow-sm">
-                                                <img
-                                                    src={`/api/stories/${story.id}/environment-image?fmt=jpeg&max=2048&q=85${envReadyTs ? `&t=${envReadyTs}` : ''}`}
-                                                    alt="Umgebungsbild (Panorama)"
-                                                    className="absolute inset-0 h-full w-full object-cover"
-                                                />
+                                                <img src={`/api/stories/${story.id}/environment-image?fmt=jpeg&max=2048&q=85${envReadyTs ? `&t=${envReadyTs}` : ''}`} alt="Umgebungsbild (Panorama)" className="absolute inset-0 h-full w-full object-cover" />
                                             </div>
                                         )}
                                     </div>
@@ -648,10 +635,7 @@ export default function StoryPage({ params }: PageProps) {
                                         <p className="text-slate-700 whitespace-pre-line">{descriptionText}</p>
                                     ) : (
                                         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
-                                            <p className="flex-1 text-xs text-slate-600">
-                                                Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis von Titel, Untertitel und ggf. vorhandenen Items vorschlagen lassen – danach steht dir auch die Bildgenerierung mit KI
-                                                zur Verfügung.
-                                            </p>
+                                            <p className="flex-1 text-xs text-slate-600">Keine Beschreibung vorhanden. Du kannst eine KI-Beschreibung auf Basis von Titel, Untertitel und ggf. vorhandenen Items vorschlagen lassen – danach steht dir auch die Bildgenerierung mit KI zur Verfügung.</p>
                                             <button
                                                 type="button"
                                                 id="suggest-description-btn"
@@ -687,36 +671,26 @@ export default function StoryPage({ params }: PageProps) {
                                                     }
                                                 }}
                                                 disabled={!canEdit}
-                                                className={`w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 transition ${
-                                                    canEdit ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                                                }`}
+                                                className={`w-full sm:w-auto text-xs rounded px-3 py-2 h-fit sm:mt-0 transition ${canEdit ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed'}`}
                                             >
                                                 Beschreibung mit KI erstellen
                                             </button>
                                         </div>
                                     )}
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'} px-2 py-1 rounded`}>
-                                            {story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}
-                                        </span>
+                                        <span className={`text-xs text-center text-slate-600 ${story.onboardingRequired ? 'bg-orange-100 text-orange-700' : 'bg-gray-100'} px-2 py-1 rounded`}>{story.onboardingRequired ? 'Onboarding Pflicht' : 'Ohne Onboarding'}</span>
                                         <div className="text-xs text-slate-500 flex flex-wrap gap-3">
                                             {story.createdAt && <span>Created: {new Date(story.createdAt).toLocaleString()}</span>}
                                             {story.updatedAt && <span>Updated: {new Date(story.updatedAt).toLocaleString()}</span>}
                                         </div>
                                     </div>
-                                    {!canEdit && (
-                                        <div className="text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded px-3 py-2 w-full">
-                                            Schreibgeschützt: Fremde Stories können nur angesehen werden.
-                                        </div>
-                                    )}
+                                    {!canEdit && <div className="text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded px-3 py-2 w-full">Schreibgeschützt: Fremde Stories können nur angesehen werden.</div>}
                                     <div className="flex flex-wrap gap-2">
                                         <button
                                             type="button"
                                             onClick={(e) => handleGenerateStoryImage(e.currentTarget as HTMLButtonElement)}
                                             disabled={!descriptionAvailable || !canEdit}
-                                            className={`text-xs rounded px-3 py-1 transition ${
-                                                descriptionAvailable && canEdit ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                            }`}
+                                            className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable && canEdit ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
                                         >
                                             {hasImage ? 'Neues Logo mit KI erstellen' : 'Logo mit KI erstellen'}
                                         </button>
@@ -724,9 +698,7 @@ export default function StoryPage({ params }: PageProps) {
                                             type="button"
                                             onClick={(e) => handleGenerateEnvironment(e.currentTarget as HTMLButtonElement)}
                                             disabled={!descriptionAvailable || !canEdit}
-                                            className={`text-xs rounded px-3 py-1 transition ${
-                                                descriptionAvailable && canEdit ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                            }`}
+                                            className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable && canEdit ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
                                         >
                                             Umgebung (SD, 2:1) erstellen
                                         </button>
@@ -738,11 +710,11 @@ export default function StoryPage({ params }: PageProps) {
                                                 overlay.id = 'edit-modal-story';
                                                 overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 sm:p-6 opacity-0 transition-opacity duration-200';
 
-                                        const titleVal = String(story.title || '');
-                                        const subtitleVal = String(story.subtitle || '');
-                                        const onboarding = !!story.onboardingRequired;
+                                                const titleVal = String(story.title || '');
+                                                const subtitleVal = String(story.subtitle || '');
+                                                const onboarding = !!story.onboardingRequired;
 
-                                        overlay.innerHTML = `
+                                                overlay.innerHTML = `
                                         <div class="w-full max-w-2xl rounded-none sm:rounded-lg bg-white shadow-lg border border-gray-200 transform opacity-0 scale-95 transition-all duration-200 ease-out max-h-[85vh] overflow-y-auto">
                                             <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-gray-100">
                                                 <h2 class="text-sm font-semibold text-gray-800">Story bearbeiten</h2>
@@ -776,105 +748,103 @@ export default function StoryPage({ params }: PageProps) {
                                         </div>
                                     `;
 
-                                        const modal = overlay.firstElementChild as HTMLDivElement;
-                                        let onboardingActive = onboarding;
+                                                const modal = overlay.firstElementChild as HTMLDivElement;
+                                                let onboardingActive = onboarding;
 
-                                        function animateIn() {
-                                            requestAnimationFrame(() => {
-                                                overlay.classList.remove('opacity-0');
-                                                overlay.classList.add('opacity-100');
-                                                modal.classList.remove('opacity-0', 'scale-95');
-                                                modal.classList.add('opacity-100', 'scale-100');
-                                            });
-                                        }
-
-                                        function animateOut(onDone: () => void) {
-                                            overlay.classList.add('opacity-0');
-                                            modal.classList.add('opacity-0', 'scale-95');
-                                            let finished = false;
-                                            const cleanup = () => {
-                                                if (finished) return;
-                                                finished = true;
-                                                onDone();
-                                            };
-                                            const handler = (e: TransitionEvent) => {
-                                                if (e.target === modal) cleanup();
-                                            };
-                                            modal.addEventListener('transitionend', handler, { once: true });
-                                            window.setTimeout(cleanup, 350);
-                                        }
-
-                                        const toggleBtn = overlay.querySelector('#edit-onboarding-toggle') as HTMLButtonElement | null;
-                                        if (toggleBtn) {
-                                            toggleBtn.addEventListener('click', () => {
-                                                onboardingActive = !onboardingActive;
-                                                toggleBtn.className = `text-xs rounded px-3 py-1 transition ${onboardingActive ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'}`;
-                                                toggleBtn.textContent = onboardingActive ? 'Onboarding Pflicht' : 'Ohne Onboarding';
-                                            });
-                                        }
-
-                                        const cancel = () => animateOut(() => overlay.remove());
-
-                                        const confirm = async () => {
-                                            const confirmBtn = overlay.querySelector('[data-confirm]') as HTMLButtonElement | null;
-                                            if (confirmBtn) {
-                                                confirmBtn.disabled = true;
-                                                confirmBtn.textContent = 'Speichere...';
-                                            }
-                                            try {
-                                                const titleEl = overlay.querySelector('#edit-story-title') as HTMLTextAreaElement | null;
-                                                const subtitleEl = overlay.querySelector('#edit-story-subtitle') as HTMLTextAreaElement | null;
-                                                const descEl = overlay.querySelector('#edit-story-description') as HTMLTextAreaElement | null;
-                                                const payload: any = {
-                                                    onboardingRequired: !!onboardingActive,
-                                                };
-                                                if (titleEl) payload.title = titleEl.value;
-                                                if (subtitleEl) payload.subtitle = subtitleEl.value;
-                                                if (descEl) payload.description = descEl.value;
-                                                const res = await fetch(`/api/stories/${story.id}`, {
-                                                    method: 'PUT',
-                                                    headers: { 'Content-Type': 'application/json' },
-                                                    body: JSON.stringify(payload),
-                                                });
-                                                if (!res.ok) throw new Error('Speichern fehlgeschlagen');
-                                                const updated = await res.json();
-                                                setStory((prev) => (prev ? { ...prev, ...updated } : prev));
-                                                animateOut(() => overlay.remove());
-                                            } catch (e: any) {
-                                                alert(e.message || 'Fehler beim Speichern');
-                                                if (confirmBtn) {
-                                                    confirmBtn.disabled = false;
-                                                    confirmBtn.textContent = 'Speichern';
+                                                function animateIn() {
+                                                    requestAnimationFrame(() => {
+                                                        overlay.classList.remove('opacity-0');
+                                                        overlay.classList.add('opacity-100');
+                                                        modal.classList.remove('opacity-0', 'scale-95');
+                                                        modal.classList.add('opacity-100', 'scale-100');
+                                                    });
                                                 }
-                                            }
-                                        };
 
-                                        overlay.addEventListener('click', (e) => {
-                                            if (e.target === overlay) cancel();
-                                        });
-                                        overlay.querySelector('[data-cancel]')?.addEventListener('click', cancel);
-                                        overlay.querySelector('[data-confirm]')?.addEventListener('click', confirm);
+                                                function animateOut(onDone: () => void) {
+                                                    overlay.classList.add('opacity-0');
+                                                    modal.classList.add('opacity-0', 'scale-95');
+                                                    let finished = false;
+                                                    const cleanup = () => {
+                                                        if (finished) return;
+                                                        finished = true;
+                                                        onDone();
+                                                    };
+                                                    const handler = (e: TransitionEvent) => {
+                                                        if (e.target === modal) cleanup();
+                                                    };
+                                                    modal.addEventListener('transitionend', handler, { once: true });
+                                                    window.setTimeout(cleanup, 350);
+                                                }
 
-                                        document.body.appendChild(overlay);
-                                        animateIn();
-                                    }}
-                                    disabled={!canEdit || creating || (editingItemId !== null && editingItemId !== -1)}
-                                    className={`text-xs rounded px-2 py-1 transition ${
-                                        !canEdit || creating || (editingItemId !== null && editingItemId !== -1) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
-                                    }`}
-                                >
-                                    Bearbeiten
-                                </button>
+                                                const toggleBtn = overlay.querySelector('#edit-onboarding-toggle') as HTMLButtonElement | null;
+                                                if (toggleBtn) {
+                                                    toggleBtn.addEventListener('click', () => {
+                                                        onboardingActive = !onboardingActive;
+                                                        toggleBtn.className = `text-xs rounded px-3 py-1 transition ${onboardingActive ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'}`;
+                                                        toggleBtn.textContent = onboardingActive ? 'Onboarding Pflicht' : 'Ohne Onboarding';
+                                                    });
+                                                }
 
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (document.getElementById('delete-modal-story')) return;
-                                        const overlay = document.createElement('div');
-                                        overlay.id = 'delete-modal-story';
-                                        overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 sm:p-6 opacity-0 transition-opacity duration-200';
+                                                const cancel = () => animateOut(() => overlay.remove());
 
-                                        overlay.innerHTML = `
+                                                const confirm = async () => {
+                                                    const confirmBtn = overlay.querySelector('[data-confirm]') as HTMLButtonElement | null;
+                                                    if (confirmBtn) {
+                                                        confirmBtn.disabled = true;
+                                                        confirmBtn.textContent = 'Speichere...';
+                                                    }
+                                                    try {
+                                                        const titleEl = overlay.querySelector('#edit-story-title') as HTMLTextAreaElement | null;
+                                                        const subtitleEl = overlay.querySelector('#edit-story-subtitle') as HTMLTextAreaElement | null;
+                                                        const descEl = overlay.querySelector('#edit-story-description') as HTMLTextAreaElement | null;
+                                                        const payload: any = {
+                                                            onboardingRequired: !!onboardingActive,
+                                                        };
+                                                        if (titleEl) payload.title = titleEl.value;
+                                                        if (subtitleEl) payload.subtitle = subtitleEl.value;
+                                                        if (descEl) payload.description = descEl.value;
+                                                        const res = await fetch(`/api/stories/${story.id}`, {
+                                                            method: 'PUT',
+                                                            headers: { 'Content-Type': 'application/json' },
+                                                            body: JSON.stringify(payload),
+                                                        });
+                                                        if (!res.ok) throw new Error('Speichern fehlgeschlagen');
+                                                        const updated = await res.json();
+                                                        setStory((prev) => (prev ? { ...prev, ...updated } : prev));
+                                                        animateOut(() => overlay.remove());
+                                                    } catch (e: any) {
+                                                        alert(e.message || 'Fehler beim Speichern');
+                                                        if (confirmBtn) {
+                                                            confirmBtn.disabled = false;
+                                                            confirmBtn.textContent = 'Speichern';
+                                                        }
+                                                    }
+                                                };
+
+                                                overlay.addEventListener('click', (e) => {
+                                                    if (e.target === overlay) cancel();
+                                                });
+                                                overlay.querySelector('[data-cancel]')?.addEventListener('click', cancel);
+                                                overlay.querySelector('[data-confirm]')?.addEventListener('click', confirm);
+
+                                                document.body.appendChild(overlay);
+                                                animateIn();
+                                            }}
+                                            disabled={!canEdit || creating || (editingItemId !== null && editingItemId !== -1)}
+                                            className={`text-xs rounded px-2 py-1 transition ${!canEdit || creating || (editingItemId !== null && editingItemId !== -1) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 text-blue-600 hover:bg-blue-200'}`}
+                                        >
+                                            Bearbeiten
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (document.getElementById('delete-modal-story')) return;
+                                                const overlay = document.createElement('div');
+                                                overlay.id = 'delete-modal-story';
+                                                overlay.className = 'fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4 sm:p-6 opacity-0 transition-opacity duration-200';
+
+                                                overlay.innerHTML = `
                                         <div class="w-full max-w-sm rounded-none sm:rounded-lg bg-white shadow-lg border border-gray-200 transform opacity-0 scale-95 transition-all duration-200 ease-out max-h-[85vh] overflow-y-auto">
                                             <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-gray-100">
                                                 <h2 class="text-sm font-semibold text-gray-800">Story löschen</h2>
@@ -893,75 +863,73 @@ export default function StoryPage({ params }: PageProps) {
                                         </div>
                                     `;
 
-                                        const modal = overlay.firstElementChild as HTMLDivElement;
+                                                const modal = overlay.firstElementChild as HTMLDivElement;
 
-                                        function animateIn() {
-                                            requestAnimationFrame(() => {
-                                                overlay.classList.remove('opacity-0');
-                                                overlay.classList.add('opacity-100');
-                                                modal.classList.remove('opacity-0', 'scale-95');
-                                                modal.classList.add('opacity-100', 'scale-100');
-                                            });
-                                        }
-
-                                        function animateOut(onDone: () => void) {
-                                            overlay.classList.add('opacity-0');
-                                            modal.classList.add('opacity-0', 'scale-95');
-                                            let finished = false;
-                                            const cleanup = () => {
-                                                if (finished) return;
-                                                finished = true;
-                                                onDone();
-                                            };
-                                            const handler = (e: TransitionEvent) => {
-                                                if (e.target === modal) cleanup();
-                                            };
-                                            modal.addEventListener('transitionend', handler, { once: true });
-                                            window.setTimeout(cleanup, 350);
-                                        }
-
-                                        const cancel = () => {
-                                            animateOut(() => overlay.remove());
-                                        };
-
-                                        const confirm = async () => {
-                                            const confirmBtn = overlay.querySelector('[data-confirm]') as HTMLButtonElement | null;
-                                            if (confirmBtn) {
-                                                confirmBtn.disabled = true;
-                                                confirmBtn.innerText = 'Lösche...';
-                                            }
-                                            try {
-                                                const res = await fetch(`/api/stories/${story.id}`, { method: 'DELETE' });
-                                                if (!res.ok) throw new Error('Löschen fehlgeschlagen');
-                                                // navigate away after deletion
-                                                router.push('/stories');
-                                            } catch (e: any) {
-                                                alert(e.message || 'Fehler beim Löschen');
-                                                if (confirmBtn) {
-                                                    confirmBtn.disabled = false;
-                                                    confirmBtn.innerText = 'Löschen';
+                                                function animateIn() {
+                                                    requestAnimationFrame(() => {
+                                                        overlay.classList.remove('opacity-0');
+                                                        overlay.classList.add('opacity-100');
+                                                        modal.classList.remove('opacity-0', 'scale-95');
+                                                        modal.classList.add('opacity-100', 'scale-100');
+                                                    });
                                                 }
-                                            } finally {
-                                                animateOut(() => overlay.remove());
-                                            }
-                                        };
 
-                                        overlay.addEventListener('click', (e) => {
-                                            if (e.target === overlay) cancel();
-                                        });
-                                        overlay.querySelector('[data-cancel]')?.addEventListener('click', cancel);
-                                        overlay.querySelector('[data-confirm]')?.addEventListener('click', confirm);
+                                                function animateOut(onDone: () => void) {
+                                                    overlay.classList.add('opacity-0');
+                                                    modal.classList.add('opacity-0', 'scale-95');
+                                                    let finished = false;
+                                                    const cleanup = () => {
+                                                        if (finished) return;
+                                                        finished = true;
+                                                        onDone();
+                                                    };
+                                                    const handler = (e: TransitionEvent) => {
+                                                        if (e.target === modal) cleanup();
+                                                    };
+                                                    modal.addEventListener('transitionend', handler, { once: true });
+                                                    window.setTimeout(cleanup, 350);
+                                                }
 
-                                        document.body.appendChild(overlay);
-                                        animateIn();
-                                    }}
-                                    disabled={!canEdit}
-                                    className={`text-xs rounded px-2 py-1 transition ${
-                                        canEdit ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                    }`}
-                                >
-                                    Löschen
-                                </button>
+                                                const cancel = () => {
+                                                    animateOut(() => overlay.remove());
+                                                };
+
+                                                const confirm = async () => {
+                                                    const confirmBtn = overlay.querySelector('[data-confirm]') as HTMLButtonElement | null;
+                                                    if (confirmBtn) {
+                                                        confirmBtn.disabled = true;
+                                                        confirmBtn.innerText = 'Lösche...';
+                                                    }
+                                                    try {
+                                                        const res = await fetch(`/api/stories/${story.id}`, { method: 'DELETE' });
+                                                        if (!res.ok) throw new Error('Löschen fehlgeschlagen');
+                                                        // navigate away after deletion
+                                                        router.push('/stories');
+                                                    } catch (e: any) {
+                                                        alert(e.message || 'Fehler beim Löschen');
+                                                        if (confirmBtn) {
+                                                            confirmBtn.disabled = false;
+                                                            confirmBtn.innerText = 'Löschen';
+                                                        }
+                                                    } finally {
+                                                        animateOut(() => overlay.remove());
+                                                    }
+                                                };
+
+                                                overlay.addEventListener('click', (e) => {
+                                                    if (e.target === overlay) cancel();
+                                                });
+                                                overlay.querySelector('[data-cancel]')?.addEventListener('click', cancel);
+                                                overlay.querySelector('[data-confirm]')?.addEventListener('click', confirm);
+
+                                                document.body.appendChild(overlay);
+                                                animateIn();
+                                            }}
+                                            disabled={!canEdit}
+                                            className={`text-xs rounded px-2 py-1 transition ${canEdit ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                        >
+                                            Löschen
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -1054,12 +1022,7 @@ export default function StoryPage({ params }: PageProps) {
                             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                                 <label className="flex items-center gap-2 text-xs text-slate-600">
                                     Anzahl der Story-Items (inkl. Pfade)
-                                    <select
-                                        value={bulkGenerateCount}
-                                        onChange={(e) => setBulkGenerateCount(Number(e.target.value))}
-                                        disabled={bulkGenerating}
-                                        className="h-9 rounded border border-gray-300 bg-white px-2 text-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100"
-                                    >
+                                    <select value={bulkGenerateCount} onChange={(e) => setBulkGenerateCount(Number(e.target.value))} disabled={bulkGenerating} className="h-9 rounded border border-gray-300 bg-white px-2 text-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100">
                                         {[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((num) => (
                                             <option key={num} value={num}>
                                                 {num}
@@ -1069,12 +1032,7 @@ export default function StoryPage({ params }: PageProps) {
                                 </label>
                                 <label className="flex items-center gap-2 text-xs text-slate-600">
                                     Sprachniveau
-                                    <select
-                                        value={bulkGenerateLevel}
-                                        onChange={(e) => setBulkGenerateLevel(e.target.value)}
-                                        disabled={bulkGenerating}
-                                        className="h-9 rounded border border-gray-300 bg-white px-2 text-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100"
-                                    >
+                                    <select value={bulkGenerateLevel} onChange={(e) => setBulkGenerateLevel(e.target.value)} disabled={bulkGenerating} className="h-9 rounded border border-gray-300 bg-white px-2 text-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100">
                                         {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
                                             <option key={lvl} value={lvl}>
                                                 {lvl}
@@ -1086,13 +1044,7 @@ export default function StoryPage({ params }: PageProps) {
                                     type="button"
                                     onClick={handleGenerateInitialItems}
                                     disabled={bulkGenerating || !descriptionAvailable}
-                                    className={`text-xs rounded px-3 py-2 transition ${
-                                        bulkGenerating
-                                            ? 'bg-blue-300 text-white cursor-wait'
-                                            : !descriptionAvailable
-                                            ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                                            : 'bg-blue-600 text-white hover:bg-blue-700'
-                                    }`}
+                                    className={`text-xs rounded px-3 py-2 transition ${bulkGenerating ? 'bg-blue-300 text-white cursor-wait' : !descriptionAvailable ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
                                 >
                                     {bulkGenerating ? 'Generiere Story...' : 'Story mit KI erstellen'}
                                 </button>
@@ -1201,9 +1153,7 @@ export default function StoryPage({ params }: PageProps) {
                                         type="button"
                                         disabled={createSaving || createRequiredMissing}
                                         onClick={handleCreateNewItem}
-                                        className={`flex-1 w-full sm:flex-none sm:w-auto text-xs rounded px-2 py-2 transition ${
-                                             createSaving || createRequiredMissing ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'
-                                         } disabled:opacity-50`}
+                                        className={`flex-1 w-full sm:flex-none sm:w-auto text-xs rounded px-2 py-2 transition ${createSaving || createRequiredMissing ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'} disabled:opacity-50`}
                                     >
                                         {createSaving ? 'Speichere...' : 'Speichern'}
                                     </button>
@@ -1224,13 +1174,7 @@ export default function StoryPage({ params }: PageProps) {
                                 {createError && <div className="mb-3 text-xs text-red-600">{createError}</div>}
                                 {kiError && <div className="mb-3 text-xs text-red-600">{kiError}</div>}
 
-                                {createRequiredMissing && (
-                                    <div className="mb-3 text-xs text-red-600">
-                                        {newItemForm.isBranchingPoint
-                                            ? 'Instruction, Expected Result und beide Pfad-Expected-Results sind Pflichtfelder.'
-                                            : 'Instruction und Expected Result sind Pflichtfelder.'}
-                                    </div>
-                                )}
+                                {createRequiredMissing && <div className="mb-3 text-xs text-red-600">{newItemForm.isBranchingPoint ? 'Instruction, Expected Result und beide Pfad-Expected-Results sind Pflichtfelder.' : 'Instruction und Expected Result sind Pflichtfelder.'}</div>}
 
                                 <div className="space-y-4">
                                     <EditableField label="Instruction" value={newItemForm.instructionText} onChange={(v) => setNewItemForm((f) => ({ ...f, instructionText: v }))} />
@@ -1246,33 +1190,31 @@ export default function StoryPage({ params }: PageProps) {
                                                 {newItemForm.isBranchingPoint ? 'Aktiv' : 'Inaktiv'}
                                             </button>
                                         </div>
-                                    {newItemForm.isBranchingPoint && (
-                                        <div className="grid gap-3 md:grid-cols-2">
-                                            <EditableField label="Expected Result Pfad A" value={newItemForm.decisionExpectedResultA} onChange={(v) => setNewItemForm((f) => ({ ...f, decisionExpectedResultA: v }))} />
-                                            <EditableField label="Expected Result Pfad B" value={newItemForm.decisionExpectedResultB} onChange={(v) => setNewItemForm((f) => ({ ...f, decisionExpectedResultB: v }))} />
-                                        </div>
-                                    )}
-                                    <p className="text-[11px] text-indigo-700">
-                                        Wenn die Verzweigung aktiv ist, führen die beiden Expected Results nach diesem Item in den Pfad A oder Pfad B.
-                                    </p>
-                                </div>
-                                <div className="flex items-center justify-between rounded border border-emerald-100 bg-emerald-50 px-3 py-2">
-                                    <div>
-                                        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Smalltalk erlauben</div>
-                                        <p className="text-[11px] text-emerald-700">Wenn aktiv, wird Smalltalk des Gastes akzeptiert.</p>
+                                        {newItemForm.isBranchingPoint && (
+                                            <div className="grid gap-3 md:grid-cols-2">
+                                                <EditableField label="Expected Result Pfad A" value={newItemForm.decisionExpectedResultA} onChange={(v) => setNewItemForm((f) => ({ ...f, decisionExpectedResultA: v }))} />
+                                                <EditableField label="Expected Result Pfad B" value={newItemForm.decisionExpectedResultB} onChange={(v) => setNewItemForm((f) => ({ ...f, decisionExpectedResultB: v }))} />
+                                            </div>
+                                        )}
+                                        <p className="text-[11px] text-indigo-700">Wenn die Verzweigung aktiv ist, führen die beiden Expected Results nach diesem Item in den Pfad A oder Pfad B.</p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setNewItemForm((f) => ({ ...f, allowSmalltalk: !f.allowSmalltalk }))}
-                                        className={`text-[11px] rounded px-2 py-1 transition ${newItemForm.allowSmalltalk ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`}
-                                    >
-                                        {newItemForm.allowSmalltalk ? 'Aktiv' : 'Inaktiv'}
-                                    </button>
+                                    <div className="flex items-center justify-between rounded border border-emerald-100 bg-emerald-50 px-3 py-2">
+                                        <div>
+                                            <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Smalltalk erlauben</div>
+                                            <p className="text-[11px] text-emerald-700">Wenn aktiv, wird Smalltalk des Gastes akzeptiert.</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewItemForm((f) => ({ ...f, allowSmalltalk: !f.allowSmalltalk }))}
+                                            className={`text-[11px] rounded px-2 py-1 transition ${newItemForm.allowSmalltalk ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`}
+                                        >
+                                            {newItemForm.allowSmalltalk ? 'Aktiv' : 'Inaktiv'}
+                                        </button>
+                                    </div>
+                                    <EditableField label="Success" value={newItemForm.successText} onChange={(v) => setNewItemForm((f) => ({ ...f, successText: v }))} />
+                                    <EditableField label="Help" value={newItemForm.helpText} onChange={(v) => setNewItemForm((f) => ({ ...f, helpText: v }))} />
+                                    <EditableField label="Error" value={newItemForm.errorText} onChange={(v) => setNewItemForm((f) => ({ ...f, errorText: v }))} />
                                 </div>
-                                <EditableField label="Success" value={newItemForm.successText} onChange={(v) => setNewItemForm((f) => ({ ...f, successText: v }))} />
-                                <EditableField label="Help" value={newItemForm.helpText} onChange={(v) => setNewItemForm((f) => ({ ...f, helpText: v }))} />
-                                <EditableField label="Error" value={newItemForm.errorText} onChange={(v) => setNewItemForm((f) => ({ ...f, errorText: v }))} />
-                            </div>
                             </li>
                         )}
                     </ol>
@@ -1316,7 +1258,26 @@ type StoryItemCardProps = {
     readOnly?: boolean;
 };
 
-function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating, dragProps, variant = 'main', branchPath, onItemUpdated, onItemDeleted, onCreateBranchItem, reloadStory, storyMeta, languageData, detectingLevel, onDetectLanguageLevel, getLevelColorClass, readOnly = false }: StoryItemCardProps) {
+function StoryItemCard({
+    item,
+    index,
+    editingItemId,
+    setEditingItemId,
+    creating,
+    dragProps,
+    variant = 'main',
+    branchPath,
+    onItemUpdated,
+    onItemDeleted,
+    onCreateBranchItem,
+    reloadStory,
+    storyMeta,
+    languageData,
+    detectingLevel,
+    onDetectLanguageLevel,
+    getLevelColorClass,
+    readOnly = false,
+}: StoryItemCardProps) {
     const [showFeedback, setShowFeedback] = useState(false);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -1397,19 +1358,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                 errorText: branchItemsByPath.B[0]?.errorText || '',
             },
         });
-    }, [
-        editing,
-        item.id,
-        item.instructionText,
-        item.talkToAssistantExpectedResult,
-        item.successText,
-        item.helpText,
-        item.errorText,
-        item.isBranchingPoint,
-        item.decisionExpectedResultA,
-        item.decisionExpectedResultB,
-        variant,
-    ]);
+    }, [editing, item.id, item.instructionText, item.talkToAssistantExpectedResult, item.successText, item.helpText, item.errorText, item.isBranchingPoint, item.decisionExpectedResultA, item.decisionExpectedResultB, variant]);
 
     useEffect(() => {
         (['A', 'B'] as BranchPath[]).forEach((p) => {
@@ -1472,9 +1421,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
         branchFeedbackChanged;
 
     // Pflichtfeld-Validierung: Instruction und Expected Result müssen gesetzt sein, bei Verzweigung auch A/B
-    const requiredMissing = form.isBranchingPoint
-        ? form.instructionText.trim() === '' || form.decisionExpectedResultA.trim() === '' || form.decisionExpectedResultB.trim() === ''
-        : form.instructionText.trim() === '' || form.talkToAssistantExpectedResult.trim() === '';
+    const requiredMissing = form.isBranchingPoint ? form.instructionText.trim() === '' || form.decisionExpectedResultA.trim() === '' || form.decisionExpectedResultB.trim() === '' : form.instructionText.trim() === '' || form.talkToAssistantExpectedResult.trim() === '';
 
     async function createBranchItem(path: BranchPath) {
         if (!onCreateBranchItem || readOnly) return;
@@ -1590,7 +1537,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                     helpText: branchFeedback[path].helpText,
                                     errorText: branchFeedback[path].errorText,
                                 }),
-                            })
+                            }),
                         );
                     }
                 });
@@ -1777,8 +1724,8 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                     anotherEditing || creating || readOnly
                                         ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                         : isBranchItem
-                                        ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-blue-100 group-branch-hover:text-blue-700 hover:bg-blue-200'
-                                        : 'bg-gray-100 text-gray-600 group-main-hover:bg-blue-100 group-main-hover:text-blue-700 hover:bg-blue-200'
+                                          ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-blue-100 group-branch-hover:text-blue-700 hover:bg-blue-200'
+                                          : 'bg-gray-100 text-gray-600 group-main-hover:bg-blue-100 group-main-hover:text-blue-700 hover:bg-blue-200'
                                 }`}
                             >
                                 Bearbeiten
@@ -1792,8 +1739,8 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                         anotherEditing || creating || readOnly
                                             ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                             : isBranchItem
-                                            ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-red-100 group-branch-hover:text-red-700 hover:bg-red-200'
-                                            : 'bg-gray-100 text-gray-600 group-main-hover:bg-red-100 group-main-hover:text-red-700 hover:bg-red-200'
+                                              ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-red-100 group-branch-hover:text-red-700 hover:bg-red-200'
+                                              : 'bg-gray-100 text-gray-600 group-main-hover:bg-red-100 group-main-hover:text-red-700 hover:bg-red-200'
                                     }`}
                                 >
                                     Löschen
@@ -1808,10 +1755,10 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                     detectingLevel[item.id] || readOnly
                                         ? 'bg-gray-200 text-gray-400 cursor-wait'
                                         : languageData[item.id]?.level
-                                        ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                                        : isBranchItem
-                                        ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-emerald-100 group-branch-hover:text-emerald-700 hover:bg-emerald-200'
-                                        : 'bg-gray-100 text-gray-600 group-main-hover:bg-emerald-100 group-main-hover:text-emerald-700 hover:bg-emerald-200'
+                                          ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+                                          : isBranchItem
+                                            ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-emerald-100 group-branch-hover:text-emerald-700 hover:bg-emerald-200'
+                                            : 'bg-gray-100 text-gray-600 group-main-hover:bg-emerald-100 group-main-hover:text-emerald-700 hover:bg-emerald-200'
                                 }`}
                             >
                                 {detectingLevel[item.id] ? 'Analysiere...' : languageData[item.id]?.level || 'Sprachniveau prüfen'}
@@ -1821,7 +1768,12 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
 
                     {editing && (
                         <>
-                            <button type="button" disabled={!dirty || saving || requiredMissing || readOnly} onClick={handleSave} className={`text-xs rounded px-2 py-1 transition ${dirty && !requiredMissing && !readOnly ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                            <button
+                                type="button"
+                                disabled={!dirty || saving || requiredMissing || readOnly}
+                                onClick={handleSave}
+                                className={`text-xs rounded px-2 py-1 transition ${dirty && !requiredMissing && !readOnly ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                            >
                                 {saving ? 'Speichere...' : 'Speichern'}
                             </button>
                             <button
@@ -1881,19 +1833,11 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                         <div className="mt-2 grid gap-3 md:grid-cols-2">
                             <div className="rounded border border-indigo-200 bg-indigo-50 p-3">
                                 <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700 mb-1">Expected Result Pfad A</div>
-                                {item.decisionExpectedResultA ? (
-                                    <p className="text-sm text-black whitespace-pre-line">{item.decisionExpectedResultA}</p>
-                                ) : (
-                                    <p className="text-sm text-indigo-700">Noch nicht gesetzt.</p>
-                                )}
+                                {item.decisionExpectedResultA ? <p className="text-sm text-black whitespace-pre-line">{item.decisionExpectedResultA}</p> : <p className="text-sm text-indigo-700">Noch nicht gesetzt.</p>}
                             </div>
                             <div className="rounded border border-indigo-200 bg-indigo-50 p-3">
                                 <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700 mb-1">Expected Result Pfad B</div>
-                                {item.decisionExpectedResultB ? (
-                                    <p className="text-sm text-black whitespace-pre-line">{item.decisionExpectedResultB}</p>
-                                ) : (
-                                    <p className="text-sm text-indigo-700">Noch nicht gesetzt.</p>
-                                )}
+                                {item.decisionExpectedResultB ? <p className="text-sm text-black whitespace-pre-line">{item.decisionExpectedResultB}</p> : <p className="text-sm text-indigo-700">Noch nicht gesetzt.</p>}
                             </div>
                         </div>
                     )}
@@ -1942,11 +1886,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                             <div className="text-sm font-semibold text-slate-800">Pfad {path}</div>
                                             <span className="text-[11px] rounded bg-indigo-100 px-2 py-0.5 text-indigo-700">Abzweig</span>
                                         </div>
-                                        {expected ? (
-                                            <p className="text-xs text-slate-700 whitespace-pre-line">Expected Result: {expected}</p>
-                                        ) : (
-                                            <p className="text-xs text-amber-700">Kein Expected Result für Pfad {path} gepflegt.</p>
-                                        )}
+                                        {expected ? <p className="text-xs text-slate-700 whitespace-pre-line">Expected Result: {expected}</p> : <p className="text-xs text-amber-700">Kein Expected Result für Pfad {path} gepflegt.</p>}
                                         <p className="text-[11px] text-slate-500">Nach diesem Pfad geht es mit dem nächsten Haupt-Item weiter.</p>
                                         <div className="space-y-2">
                                             {list.length > 0 ? (
@@ -1987,9 +1927,7 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                                 type="button"
                                                                 disabled={branchKiLoading[path] || branchSaving[path]}
                                                                 onClick={() => void handleGenerateBranchSuggestion(path)}
-                                                                className={`text-xs rounded px-2 py-1 transition ${
-                                                                    branchKiLoading[path] || branchSaving[path] ? 'bg-gray-200 text-gray-500' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-                                                                }`}
+                                                                className={`text-xs rounded px-2 py-1 transition ${branchKiLoading[path] || branchSaving[path] ? 'bg-gray-200 text-gray-500' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
                                                             >
                                                                 {branchKiLoading[path] ? 'KI erstellt…' : 'KI-Vorschlag'}
                                                             </button>
@@ -1998,18 +1936,12 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                                                 onClick={() => void createBranchItem(path)}
                                                                 disabled={branchSaving[path] || anotherEditing || branchForms[path].instructionText.trim() === '' || branchForms[path].talkToAssistantExpectedResult.trim() === ''}
                                                                 className={`text-xs rounded px-2 py-1 transition ${
-                                                                    branchSaving[path] || anotherEditing || branchForms[path].instructionText.trim() === '' || branchForms[path].talkToAssistantExpectedResult.trim() === ''
-                                                                        ? 'bg-gray-200 text-gray-500'
-                                                                        : 'bg-green-600 text-white hover:bg-green-700'
+                                                                    branchSaving[path] || anotherEditing || branchForms[path].instructionText.trim() === '' || branchForms[path].talkToAssistantExpectedResult.trim() === '' ? 'bg-gray-200 text-gray-500' : 'bg-green-600 text-white hover:bg-green-700'
                                                                 }`}
                                                             >
                                                                 {branchSaving[path] ? 'Speichere...' : 'Speichern'}
                                                             </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setBranchFormVisible((prev) => ({ ...prev, [path]: false }))}
-                                                                className="text-xs rounded px-2 py-1 bg-gray-50 text-gray-600 hover:bg-gray-200 transition"
-                                                            >
+                                                            <button type="button" onClick={() => setBranchFormVisible((prev) => ({ ...prev, [path]: false }))} className="text-xs rounded px-2 py-1 bg-gray-50 text-gray-600 hover:bg-gray-200 transition">
                                                                 Abbrechen
                                                             </button>
                                                         </div>
@@ -2063,21 +1995,146 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                         window.setTimeout(() => setEditingItemId(null), 200);
                     }}
                 >
-                    <div className={`relative w-full max-w-2xl rounded-none sm:rounded-lg bg-white p-4 sm:p-6 shadow-2xl transform transition-all duration-200 ease-out max-h-[85vh] overflow-y-auto ${modalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`} onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-start justify-between mb-4">
-                            <h3 className="text-lg font-semibold">Item bearbeiten</h3>
-                            <div className="flex gap-2">
-                                <button
-                                    type="button"
-                                    disabled={deleting || saving}
-                                    onClick={() => {
-                                        // Optional: Modal offen lassen; Bestätigungsdialog erscheint darüber.
-                                        handleDelete();
-                                    }}
-                                    className="text-xs rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700 transition disabled:opacity-50"
-                                >
-                                    {deleting ? 'Lösche...' : 'Löschen'}
-                                </button>
+                    <div
+                        className={`relative w-full max-w-2xl rounded-none sm:rounded-lg bg-white p-4 sm:p-6 shadow-2xl transform transition-all duration-200 ease-out max-h-[85vh] overflow-hidden flex flex-col ${modalIn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="mb-0">
+                            <h3 className="pb-2 text-lg border-b font-semibold">Item bearbeiten</h3>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto pr-1 min-h-0">
+                            <div className="space-y-4">
+                                {/* Zeige Validierungs-Hinweis, wenn Pflichtfelder fehlen */}
+                                {requiredMissing && <div className="text-xs text-red-600">{form.isBranchingPoint ? 'Instruction sowie Expected Result Pfad A und B sind Pflichtfelder.' : 'Instruction und Expected Result sind Pflichtfelder.'}</div>}
+
+                                {/* Markiere Pflichtfelder mit * im Label */}
+                                <div>
+                                    <div className="flex items-baseline justify-between">
+                                        <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1 mt-2">
+                                            Instruction <span className="text-red-600">*</span>
+                                        </div>
+                                    </div>
+                                    <textarea
+                                        ref={instructionRef}
+                                        className={`w-full rounded border ${form.instructionText.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[70px] focus:outline-none focus:ring-2 focus:ring-blue-200`}
+                                        value={form.instructionText}
+                                        onChange={(e) => setForm((f) => ({ ...f, instructionText: e.target.value }))}
+                                        onInput={(e) => autoResize(e.currentTarget)}
+                                        placeholder="Instruction eingeben..."
+                                    />
+                                </div>
+
+                                {!form.isBranchingPoint && (
+                                    <div>
+                                        <div className="flex items-baseline justify-between">
+                                            <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">
+                                                Expected Result <span className="text-red-600">*</span>
+                                            </div>
+                                        </div>
+                                        <textarea
+                                            ref={expectedRef}
+                                            className={`w-full rounded border ${form.talkToAssistantExpectedResult.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[70px] focus:outline-none focus:ring-2 focus:ring-amber-200`}
+                                            value={form.talkToAssistantExpectedResult}
+                                            onChange={(e) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: e.target.value }))}
+                                            onInput={(e) => autoResize(e.currentTarget)}
+                                            placeholder="Expected Result eingeben..."
+                                        />
+                                    </div>
+                                )}
+
+                                {variant === 'main' && (
+                                    <div className="rounded border border-indigo-100 bg-indigo-50 p-3 space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Branching (Pfad A/B)</div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setForm((f) => ({ ...f, isBranchingPoint: !f.isBranchingPoint }))}
+                                                className={`text-[11px] rounded px-2 py-1 transition ${form.isBranchingPoint ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50'}`}
+                                            >
+                                                {form.isBranchingPoint ? 'Aktiv' : 'Inaktiv'}
+                                            </button>
+                                        </div>
+                                        <p className="text-[11px] text-indigo-700">Wenn aktiv, entscheiden die beiden Expected Results, ob nach diesem Item Pfad A oder Pfad B genutzt wird.</p>
+                                        {form.isBranchingPoint && (
+                                            <div className="grid gap-3 md:grid-cols-2">
+                                                <textarea
+                                                    ref={decisionARef}
+                                                    className={`w-full rounded border ${form.decisionExpectedResultA.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
+                                                    value={form.decisionExpectedResultA}
+                                                    onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultA: e.target.value }))}
+                                                    onInput={(e) => autoResize(e.currentTarget)}
+                                                    placeholder="Expected Result Pfad A..."
+                                                />
+                                                <textarea
+                                                    ref={decisionBRef}
+                                                    className={`w-full rounded border ${form.decisionExpectedResultB.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
+                                                    value={form.decisionExpectedResultB}
+                                                    onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultB: e.target.value }))}
+                                                    onInput={(e) => autoResize(e.currentTarget)}
+                                                    placeholder="Expected Result Pfad B..."
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                                <div className="flex items-center justify-between rounded border border-emerald-100 bg-emerald-50 px-3 py-2">
+                                    <div>
+                                        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Smalltalk erlauben</div>
+                                        <p className="text-[11px] text-emerald-700">Wenn aktiv, wird Smalltalk des Gastes akzeptiert.</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setForm((f) => ({ ...f, allowSmalltalk: !f.allowSmalltalk }))}
+                                        className={`text-[11px] rounded px-2 py-1 transition ${form.allowSmalltalk ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`}
+                                    >
+                                        {form.allowSmalltalk ? 'Aktiv' : 'Inaktiv'}
+                                    </button>
+                                </div>
+
+                                {!form.isBranchingPoint && (
+                                    <>
+                                        <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
+                                        <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
+                                        <EditableField label="Error" value={form.errorText} onChange={(v) => setForm((f) => ({ ...f, errorText: v }))} />
+                                    </>
+                                )}
+
+                                {form.isBranchingPoint && (
+                                    <div className="grid gap-3 md:grid-cols-2">
+                                        {(['A', 'B'] as BranchPath[]).map((path) => (
+                                            <div key={path} className="rounded border border-amber-100 bg-amber-50 p-3 space-y-2">
+                                                <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">Feedback Pfad {path}</div>
+                                                <EditableField label="Success" value={branchFeedback[path].successText} onChange={(v) => setBranchFeedback((prev) => ({ ...prev, [path]: { ...prev[path], successText: v } }))} />
+                                                <EditableField label="Help" value={branchFeedback[path].helpText} onChange={(v) => setBranchFeedback((prev) => ({ ...prev, [path]: { ...prev[path], helpText: v } }))} />
+                                                <EditableField label="Error" value={branchFeedback[path].errorText} onChange={(v) => setBranchFeedback((prev) => ({ ...prev, [path]: { ...prev[path], errorText: v } }))} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {item.createdAt && (
+                                    <div className="text-xs text-slate-600">
+                                        Created: {new Date(item.createdAt).toLocaleString()}
+                                        {dirty && <span className="ml-2 text-yellow-600">Änderungen nicht gespeichert</span>}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="mt-0 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3 bg-white">
+                            <button
+                                type="button"
+                                disabled={deleting || saving}
+                                onClick={() => {
+                                    // Optional: Modal offen lassen; Bestätigungsdialog erscheint darüber.
+                                    handleDelete();
+                                }}
+                                className="text-xs rounded border border-red-200 bg-red-50 px-3 py-1 text-red-700 transition hover:border-red-600 hover:bg-red-600 hover:text-white disabled:opacity-60 disabled:hover:border-red-200 disabled:hover:bg-red-50 disabled:hover:text-red-700"
+                            >
+                                {deleting ? 'Lösche...' : 'Löschen'}
+                            </button>
+                            <div className="flex flex-wrap items-center justify-end gap-2">
                                 <button
                                     type="button"
                                     disabled={saving}
@@ -2100,144 +2157,16 @@ function StoryItemCard({ item, index, editingItemId, setEditingItemId, creating,
                                 >
                                     Abbrechen
                                 </button>
-                                <button type="button" disabled={!dirty || saving || requiredMissing || readOnly} onClick={handleSave} className={`text-xs rounded px-3 py-1 transition ${dirty && !requiredMissing && !readOnly ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+                                <button
+                                    type="button"
+                                    disabled={!dirty || saving || requiredMissing || readOnly}
+                                    onClick={handleSave}
+                                    className={`text-xs rounded px-3 py-1 border transition ${dirty && !requiredMissing && !readOnly ? 'border-green-600 bg-green-500 text-white hover:bg-green-600' : 'cursor-not-allowed border-green-200 bg-green-50 text-green-500'}`}
+                                >
                                     {saving ? 'Speichere...' : 'Speichern'}
                                 </button>
                             </div>
                         </div>
-
-                        {/* Zeige Validierungs-Hinweis, wenn Pflichtfelder fehlen */}
-                        {requiredMissing && (
-                            <div className="mb-3 text-xs text-red-600">
-                                {form.isBranchingPoint ? 'Instruction sowie Expected Result Pfad A und B sind Pflichtfelder.' : 'Instruction und Expected Result sind Pflichtfelder.'}
-                            </div>
-                        )}
-
-                        <div className="space-y-4">
-                            {/* Markiere Pflichtfelder mit * im Label */}
-                            <div>
-                                <div className="flex items-baseline justify-between">
-                                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">
-                                        Instruction <span className="text-red-600">*</span>
-                                    </div>
-                                </div>
-                                <textarea
-                                    ref={instructionRef}
-                                    className={`w-full rounded border ${form.instructionText.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[70px] focus:outline-none focus:ring-2 focus:ring-blue-200`}
-                                    value={form.instructionText}
-                                    onChange={(e) => setForm((f) => ({ ...f, instructionText: e.target.value }))}
-                                    onInput={(e) => autoResize(e.currentTarget)}
-                                    placeholder="Instruction eingeben..."
-                                />
-                            </div>
-
-                            {!form.isBranchingPoint && (
-                                <div>
-                                    <div className="flex items-baseline justify-between">
-                                        <div className="text-xs font-semibold uppercase tracking-wide text-slate-700 mb-1">
-                                            Expected Result <span className="text-red-600">*</span>
-                                        </div>
-                                    </div>
-                                    <textarea
-                                        ref={expectedRef}
-                                        className={`w-full rounded border ${form.talkToAssistantExpectedResult.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[70px] focus:outline-none focus:ring-2 focus:ring-amber-200`}
-                                        value={form.talkToAssistantExpectedResult}
-                                        onChange={(e) => setForm((f) => ({ ...f, talkToAssistantExpectedResult: e.target.value }))}
-                                        onInput={(e) => autoResize(e.currentTarget)}
-                                        placeholder="Expected Result eingeben..."
-                                    />
-                                </div>
-                            )}
-
-                            {variant === 'main' && (
-                                <div className="rounded border border-indigo-100 bg-indigo-50 p-3 space-y-3">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Branching (Pfad A/B)</div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setForm((f) => ({ ...f, isBranchingPoint: !f.isBranchingPoint }))}
-                                            className={`text-[11px] rounded px-2 py-1 transition ${form.isBranchingPoint ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50'}`}
-                                        >
-                                            {form.isBranchingPoint ? 'Aktiv' : 'Inaktiv'}
-                                        </button>
-                                    </div>
-                                    <p className="text-[11px] text-indigo-700">Wenn aktiv, entscheiden die beiden Expected Results, ob nach diesem Item Pfad A oder Pfad B genutzt wird.</p>
-                                    {form.isBranchingPoint && (
-                                        <div className="grid gap-3 md:grid-cols-2">
-                                            <textarea
-                                                ref={decisionARef}
-                                                className={`w-full rounded border ${form.decisionExpectedResultA.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
-                                                value={form.decisionExpectedResultA}
-                                                onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultA: e.target.value }))}
-                                                onInput={(e) => autoResize(e.currentTarget)}
-                                                placeholder="Expected Result Pfad A..."
-                                            />
-                                            <textarea
-                                                ref={decisionBRef}
-                                                className={`w-full rounded border ${form.decisionExpectedResultB.trim() === '' ? 'border-red-300' : 'border-gray-300'} bg-white p-2 text-sm font-mono resize-none overflow-hidden min-h-[60px] focus:outline-none focus:ring-2 focus:ring-indigo-200`}
-                                                value={form.decisionExpectedResultB}
-                                                onChange={(e) => setForm((f) => ({ ...f, decisionExpectedResultB: e.target.value }))}
-                                                onInput={(e) => autoResize(e.currentTarget)}
-                                                placeholder="Expected Result Pfad B..."
-                                            />
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                            <div className="flex items-center justify-between rounded border border-emerald-100 bg-emerald-50 px-3 py-2">
-                                <div>
-                                    <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Smalltalk erlauben</div>
-                                    <p className="text-[11px] text-emerald-700">Wenn aktiv, wird Smalltalk des Gastes akzeptiert.</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setForm((f) => ({ ...f, allowSmalltalk: !f.allowSmalltalk }))}
-                                    className={`text-[11px] rounded px-2 py-1 transition ${form.allowSmalltalk ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`}
-                                >
-                                    {form.allowSmalltalk ? 'Aktiv' : 'Inaktiv'}
-                                </button>
-                            </div>
-
-                            {!form.isBranchingPoint && (
-                                <>
-                                    <EditableField label="Success" value={form.successText} onChange={(v) => setForm((f) => ({ ...f, successText: v }))} />
-                                    <EditableField label="Help" value={form.helpText} onChange={(v) => setForm((f) => ({ ...f, helpText: v }))} />
-                                    <EditableField label="Error" value={form.errorText} onChange={(v) => setForm((f) => ({ ...f, errorText: v }))} />
-                                </>
-                            )}
-
-                            {form.isBranchingPoint && (
-                                <div className="grid gap-3 md:grid-cols-2">
-                                    {(['A', 'B'] as BranchPath[]).map((path) => (
-                                        <div key={path} className="rounded border border-amber-100 bg-amber-50 p-3 space-y-2">
-                                            <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">Feedback Pfad {path}</div>
-                                            <EditableField
-                                                label="Success"
-                                                value={branchFeedback[path].successText}
-                                                onChange={(v) => setBranchFeedback((prev) => ({ ...prev, [path]: { ...prev[path], successText: v } }))}
-                                            />
-                                            <EditableField
-                                                label="Help"
-                                                value={branchFeedback[path].helpText}
-                                                onChange={(v) => setBranchFeedback((prev) => ({ ...prev, [path]: { ...prev[path], helpText: v } }))}
-                                            />
-                                            <EditableField
-                                                label="Error"
-                                                value={branchFeedback[path].errorText}
-                                                onChange={(v) => setBranchFeedback((prev) => ({ ...prev, [path]: { ...prev[path], errorText: v } }))}
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        {item.createdAt && (
-                            <div className="mt-4 text-xs text-slate-600">
-                                Created: {new Date(item.createdAt).toLocaleString()}
-                                {dirty && <span className="ml-2 text-yellow-600">Änderungen nicht gespeichert</span>}
-                            </div>
-                        )}
                     </div>
                 </div>
             )}
@@ -2302,9 +2231,7 @@ function sortStoryItems(items: StoryItemWithBranches[]): StoryItemWithBranches[]
 }
 
 function normalizeOrderNumbers(items: StoryItemWithBranches[]): StoryItemWithBranches[] {
-    return items
-        .filter((item) => !(item as any)._deleted)
-        .map((item, idx) => ({ ...item, orderNumber: idx + 1 }));
+    return items.filter((item) => !(item as any)._deleted).map((item, idx) => ({ ...item, orderNumber: idx + 1 }));
 }
 
 function cloneStoryItems(items: StoryItemWithBranches[]): StoryItemWithBranches[] {
