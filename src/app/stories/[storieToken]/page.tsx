@@ -2122,7 +2122,7 @@ function StoryItemCard({
                             </div>
                         </div>
 
-                        <div className="mt-0 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3 bg-white">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-5 bg-white">
                             <button
                                 type="button"
                                 disabled={deleting || saving}
