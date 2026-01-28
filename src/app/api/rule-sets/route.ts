@@ -9,8 +9,25 @@ import { canCreateOrEditStories, getSessionUser } from '@/utils/permissions';
 
 export async function GET() {
   noStore();
+  const sessionUser = await getSessionUser();
+  if (!sessionUser) return NextResponse.json({ error: 'Nicht angemeldet' }, { status: 401 });
+
   try {
+    const whereClause = sessionUser.admin
+      ? {}
+      : {
+          OR: [
+            { createdById: sessionUser.id },
+            {
+              createdBy: {
+                admin: true,
+              },
+            },
+          ],
+        };
+
     const ruleSets = await MyPrismaClient().ruleSet.findMany({
+      where: whereClause,
       orderBy: { name: 'asc' },
       select: {
         id: true,
@@ -22,6 +39,13 @@ export async function GET() {
         successRules: true,
         helpRules: true,
         errorRules: true,
+        createdById: true,
+        createdBy: {
+          select: {
+            id: true,
+            admin: true,
+          },
+        },
       },
     });
     return NextResponse.json(ruleSets ?? []);
