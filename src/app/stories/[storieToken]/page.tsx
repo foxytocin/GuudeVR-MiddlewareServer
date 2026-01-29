@@ -1526,14 +1526,16 @@ function StoryItemCard({
         }
     }
 
-    async function speakText(text: string) {
+    const preferredVoice = 'alloy';
+
+    async function speakText(text: string, voice: string = preferredVoice) {
         if (!text) return;
         setTestError(null);
         try {
             const res = await fetch('/api/tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text }),
+                body: JSON.stringify({ text, voice }),
             });
             const data = await res.json();
             if (!res.ok || !data?.audioBase64) throw new Error(data?.error || 'TTS fehlgeschlagen');
@@ -1569,10 +1571,11 @@ function StoryItemCard({
 
         const instruction = item.instructionText || 'Keine Instruction hinterlegt.';
         try {
-            await speakText(instruction);
             setTestModalOpen(true);
-            setTestStatus('ready');
+            setTestStatus('playing');
             setConversation([{ role: 'assistant', content: instruction }]);
+            await speakText(instruction, preferredVoice);
+            setTestStatus('ready');
         } finally {
             setTestBusy(false);
         }
@@ -1612,7 +1615,7 @@ function StoryItemCard({
             const nextConv = [...conversation, { role: 'user' as const, content: clean }, { role: 'assistant' as const, content: data.reply }];
             setConversation(nextConv);
             setTestReply(data.reply || '');
-            await speakText(data.reply || '');
+            await speakText(data.reply || '', preferredVoice);
             setTestStatus(data.status === 'success' ? 'success' : 'ready');
             resetTranscript();
             setLiveTranscript('');
@@ -2135,7 +2138,7 @@ function StoryItemCard({
             {testModalOpen && (
                 <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/50 px-3 py-6" onClick={closeTestModal}>
                     <div
-                        className="w-full max-w-2xl rounded-lg bg-white shadow-xl border border-slate-200 relative overflow-hidden"
+                        className="w-full max-w-2xl rounded-lg bg-white shadow-xl border border-slate-200 relative overflow-hidden modal-fade-in"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
@@ -2143,66 +2146,65 @@ function StoryItemCard({
                                 <p className="text-xs uppercase tracking-wide text-slate-500">Story-Item testen</p>
                                 <h3 className="text-lg font-semibold text-slate-900">Instruction anhören &amp; antworten</h3>
                             </div>
-                            <button onClick={closeTestModal} className="text-sm text-slate-500 hover:text-slate-800">
-                                ×
-                            </button>
+                            <span
+                                className={`text-xs font-semibold px-3 py-1 rounded-full border ${
+                                    testStatus === 'success'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : testStatus === 'evaluating'
+                                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                          : testStatus === 'listening'
+                                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                            : testStatus === 'playing'
+                                              ? 'bg-slate-50 text-slate-700 border-slate-200'
+                                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                                }`}
+                            >
+                                {testStatus === 'playing'
+                                    ? 'Spielt Instruction...'
+                                    : testStatus === 'listening'
+                                      ? 'Hört zu'
+                                      : testStatus === 'evaluating'
+                                        ? 'Bewertet...'
+                                        : testStatus === 'success'
+                                          ? 'Erfolgreich'
+                                          : 'Bereit'}
+                            </span>
                         </div>
 
                         <div className="p-4 space-y-3">
-                            <div className="rounded bg-slate-50 border border-slate-100 p-3">
-                                <div className="text-[11px] uppercase tracking-wide text-slate-600 mb-1">Instruction</div>
-                                <p className="text-sm text-slate-900 whitespace-pre-line">{item.instructionText}</p>
-                                {!item.isBranchingPoint && item.talkToAssistantExpectedResult && (
-                                    <p className="mt-2 text-xs text-amber-700">
-                                        Erwartetes Ergebnis: <span className="font-medium text-slate-900">{item.talkToAssistantExpectedResult}</span>
-                                    </p>
-                                )}
+                            <div className="rounded bg-slate-50 border border-slate-100 p-4 space-y-2">
+                                <div className="text-[11px] uppercase tracking-wide text-slate-600">Instruction</div>
+                                <p className="text-base font-medium text-slate-900 whitespace-pre-line leading-relaxed">{item.instructionText}</p>
                             </div>
+                            {!item.isBranchingPoint && item.talkToAssistantExpectedResult && (
+                                <p className="text-xs text-slate-500">
+                                    Erwartetes Ergebnis:{' '}
+                                    <span className="font-medium text-slate-700">{item.talkToAssistantExpectedResult}</span>
+                                </p>
+                            )}
 
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <div className="text-xs text-slate-600">
-                                    Status:{' '}
-                                    <span
-                                        className={`font-semibold ${
-                                            testStatus === 'success'
-                                                ? 'text-emerald-600'
-                                                : testStatus === 'listening'
-                                                  ? 'text-blue-600'
-                                                  : testStatus === 'evaluating'
-                                                    ? 'text-amber-600'
-                                                    : 'text-slate-800'
-                                        }`}
-                                    >
-                                        {testStatus === 'idle'
-                                            ? 'Bereit'
-                                            : testStatus === 'listening'
-                                              ? 'Hört zu...'
-                                              : testStatus === 'evaluating'
-                                                ? 'Bewertung läuft...'
-                                                : testStatus === 'success'
-                                                  ? 'Erfolgreich'
-                                                  : 'Bereit für Antwort'}
-                                    </span>
-                                </div>
-                                {!browserSupportsSpeechRecognition && <div className="text-xs text-red-600">Browser unterstützt kein Speech-to-Text.</div>}
-                            </div>
+                            {!browserSupportsSpeechRecognition && <div className="text-xs text-red-600">Browser unterstützt kein Speech-to-Text.</div>}
 
-                            <div className="space-y-2">
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => void toggleRecording()}
-                                        disabled={testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition}
-                                        className={`rounded px-4 py-2 text-sm font-semibold text-white transition ${
-                                            listening ? 'bg-red-600 animate-pulse' : 'bg-blue-600 hover:bg-blue-700'
-                                        } ${testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition ? 'opacity-60 cursor-not-allowed' : ''}`}
-                                    >
-                                        {listening ? 'Aufnahme stoppen' : testStatus === 'success' ? 'Test abgeschlossen' : 'Antwort aufnehmen'}
-                                    </button>
-                                    <span className="text-xs text-slate-600">
-                                        {testStatus === 'evaluating' ? 'KI bewertet deine Antwort...' : listening ? 'Sprich jetzt, klicke erneut zum Stoppen.' : 'Nach dem Anhören antworten.'}
-                                    </span>
-                                </div>
+                            <div className="space-y-3">
+                                <button
+                                    type="button"
+                                    onClick={() => void toggleRecording()}
+                                    disabled={testStatus === 'playing' || testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition}
+                                    className={`w-full sm:w-auto rounded px-4 py-2 text-sm font-semibold text-white transition ${
+                                        listening ? 'bg-red-600 animate-pulse' : 'bg-blue-600 hover:bg-blue-700'
+                                    } ${testStatus === 'playing' || testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                >
+                                    {listening ? 'Aufnahme stoppen' : testStatus === 'success' ? 'Test abgeschlossen' : 'Antwort aufnehmen'}
+                                </button>
+                                <p className="text-xs text-slate-600 m-0">
+                                    {testStatus === 'playing'
+                                        ? 'Instruction wird abgespielt...'
+                                        : testStatus === 'evaluating'
+                                          ? 'KI bewertet deine Antwort...'
+                                          : listening
+                                            ? 'Sprich jetzt, klicke erneut zum Stoppen.'
+                                            : 'Nach dem Anhören antworten.'}
+                                </p>
                                 <div className="rounded border border-slate-200 bg-slate-50 p-3 min-h-[64px]">
                                     <div className="text-[11px] uppercase tracking-wide text-slate-600 mb-1">Live-Transkript</div>
                                     <p className="text-sm text-slate-900 whitespace-pre-line">{liveTranscript || 'Noch nichts erkannt...'}</p>
