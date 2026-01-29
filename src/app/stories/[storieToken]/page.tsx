@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
+import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition';
 import type { DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Story, StoryBranchPath, StoryItem } from '@prisma/client';
@@ -1321,6 +1322,15 @@ function StoryItemCard({
     const expectedRef = useRef<HTMLTextAreaElement | null>(null);
     const decisionARef = useRef<HTMLTextAreaElement | null>(null);
     const decisionBRef = useRef<HTMLTextAreaElement | null>(null);
+    const { transcript, listening, resetTranscript, browserSupportsSpeechRecognition } = useSpeechRecognition();
+    const [liveTranscript, setLiveTranscript] = useState('');
+    const [testModalOpen, setTestModalOpen] = useState(false);
+    const [testBusy, setTestBusy] = useState(false);
+    const [testStatus, setTestStatus] = useState<'idle' | 'ready' | 'listening' | 'evaluating' | 'success'>('idle');
+    const [testError, setTestError] = useState<string | null>(null);
+    const [testReply, setTestReply] = useState<string | null>(null);
+    const [conversation, setConversation] = useState<{ role: 'assistant' | 'user'; content: string }[]>([]);
+    const audioRef = useRef<HTMLAudioElement | null>(null);
 
     useEffect(() => {
         if (!editing) {
@@ -1377,6 +1387,20 @@ function StoryItemCard({
             }
         });
     }, [branchForms, branchFormVisible]);
+
+    useEffect(() => {
+        setLiveTranscript(transcript);
+    }, [transcript]);
+
+    useEffect(() => {
+        return () => {
+            if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current = null;
+            }
+            SpeechRecognition.stopListening();
+        };
+    }, []);
 
     const branchChildren = item.branchChildren || [];
     const branchItemsByPath: Record<BranchPath, StoryItemWithBranches[]> = {
@@ -1499,6 +1523,121 @@ function StoryItemCard({
             setBranchKiError((prev) => ({ ...prev, [path]: e?.message || 'Fehler bei der KI-Erstellung' }));
         } finally {
             setBranchKiLoading((prev) => ({ ...prev, [path]: false }));
+        }
+    }
+
+    async function speakText(text: string) {
+        if (!text) return;
+        setTestError(null);
+        try {
+            const res = await fetch('/api/tts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data?.audioBase64) throw new Error(data?.error || 'TTS fehlgeschlagen');
+            const audio = new Audio(`data:${data.mime || 'audio/mpeg'};base64,${data.audioBase64}`);
+            audioRef.current = audio;
+            setTestStatus((prev) => (prev === 'idle' ? 'ready' : prev));
+            await audio.play();
+            await new Promise<void>((resolve) => {
+                audio.onended = () => resolve();
+                audio.onerror = () => resolve();
+            });
+        } catch (e: any) {
+            setTestError(e?.message || 'Konnte Sprachausgabe nicht starten.');
+        }
+    }
+
+    function stopAudio() {
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+        }
+    }
+
+    async function startTestFlow() {
+        if (testBusy) return;
+        setTestBusy(true);
+        setTestError(null);
+        setTestReply(null);
+        setConversation([]);
+        setLiveTranscript('');
+        resetTranscript();
+        stopAudio();
+
+        const instruction = item.instructionText || 'Keine Instruction hinterlegt.';
+        try {
+            await speakText(instruction);
+            setTestModalOpen(true);
+            setTestStatus('ready');
+            setConversation([{ role: 'assistant', content: instruction }]);
+        } finally {
+            setTestBusy(false);
+        }
+    }
+
+    function closeTestModal() {
+        setTestModalOpen(false);
+        setTestStatus('idle');
+        setTestReply(null);
+        setTestError(null);
+        setConversation([]);
+        setLiveTranscript('');
+        resetTranscript();
+        stopAudio();
+        SpeechRecognition.stopListening();
+    }
+
+    async function submitTranscript(finalText: string) {
+        const clean = finalText.trim();
+        if (!clean) {
+            setTestError('Keine Antwort erkannt.');
+            setTestStatus('ready');
+            return;
+        }
+        setTestError(null);
+        setTestStatus('evaluating');
+        try {
+            const payload = { transcript: clean, history: [...conversation] };
+            const res = await fetch(`/api/story-items/${item.id}/test`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error || 'Bewertung fehlgeschlagen');
+
+            const nextConv = [...conversation, { role: 'user' as const, content: clean }, { role: 'assistant' as const, content: data.reply }];
+            setConversation(nextConv);
+            setTestReply(data.reply || '');
+            await speakText(data.reply || '');
+            setTestStatus(data.status === 'success' ? 'success' : 'ready');
+            resetTranscript();
+            setLiveTranscript('');
+        } catch (e: any) {
+            setTestError(e?.message || 'Bewertung fehlgeschlagen.');
+            setTestStatus('ready');
+        }
+    }
+
+    async function toggleRecording() {
+        if (!browserSupportsSpeechRecognition) {
+            setTestError('Browser unterstützt keine Sprachaufnahme.');
+            return;
+        }
+        setTestError(null);
+        if (!listening) {
+            setTestStatus('listening');
+            setTestReply(null);
+            resetTranscript();
+            setLiveTranscript('');
+            SpeechRecognition.startListening({ continuous: true, language: 'de-DE' });
+        } else {
+            SpeechRecognition.stopListening();
+            // kleines Delay, damit finaler Text ankommt
+            setTimeout(() => submitTranscript(transcript || liveTranscript), 150);
         }
     }
 
@@ -1740,12 +1879,20 @@ function StoryItemCard({
                                             ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                             : isBranchItem
                                               ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-red-100 group-branch-hover:text-red-700 hover:bg-red-200'
-                                              : 'bg-gray-100 text-gray-600 group-main-hover:bg-red-100 group-main-hover:text-red-700 hover:bg-red-200'
+                                            : 'bg-gray-100 text-gray-600 group-main-hover:bg-red-100 group-main-hover:text-red-700 hover:bg-red-200'
                                     }`}
                                 >
                                     Löschen
                                 </button>
                             )}
+                            <button
+                                type="button"
+                                disabled={testBusy || readOnly}
+                                onClick={() => void startTestFlow()}
+                                className={`text-xs rounded px-2 py-1 transition ${testBusy || readOnly ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                            >
+                                {testBusy ? 'Startet...' : 'Testen'}
+                            </button>
                             <button
                                 type="button"
                                 onClick={() => onDetectLanguageLevel(item.id)}
@@ -1983,6 +2130,102 @@ function StoryItemCard({
                         </div>
                     )}
                 </>
+            )}
+
+            {testModalOpen && (
+                <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/50 px-3 py-6" onClick={closeTestModal}>
+                    <div
+                        className="w-full max-w-2xl rounded-lg bg-white shadow-xl border border-slate-200 relative overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                            <div>
+                                <p className="text-xs uppercase tracking-wide text-slate-500">Story-Item testen</p>
+                                <h3 className="text-lg font-semibold text-slate-900">Instruction anhören &amp; antworten</h3>
+                            </div>
+                            <button onClick={closeTestModal} className="text-sm text-slate-500 hover:text-slate-800">
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="p-4 space-y-3">
+                            <div className="rounded bg-slate-50 border border-slate-100 p-3">
+                                <div className="text-[11px] uppercase tracking-wide text-slate-600 mb-1">Instruction</div>
+                                <p className="text-sm text-slate-900 whitespace-pre-line">{item.instructionText}</p>
+                                {!item.isBranchingPoint && item.talkToAssistantExpectedResult && (
+                                    <p className="mt-2 text-xs text-amber-700">
+                                        Erwartetes Ergebnis: <span className="font-medium text-slate-900">{item.talkToAssistantExpectedResult}</span>
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="text-xs text-slate-600">
+                                    Status:{' '}
+                                    <span
+                                        className={`font-semibold ${
+                                            testStatus === 'success'
+                                                ? 'text-emerald-600'
+                                                : testStatus === 'listening'
+                                                  ? 'text-blue-600'
+                                                  : testStatus === 'evaluating'
+                                                    ? 'text-amber-600'
+                                                    : 'text-slate-800'
+                                        }`}
+                                    >
+                                        {testStatus === 'idle'
+                                            ? 'Bereit'
+                                            : testStatus === 'listening'
+                                              ? 'Hört zu...'
+                                              : testStatus === 'evaluating'
+                                                ? 'Bewertung läuft...'
+                                                : testStatus === 'success'
+                                                  ? 'Erfolgreich'
+                                                  : 'Bereit für Antwort'}
+                                    </span>
+                                </div>
+                                {!browserSupportsSpeechRecognition && <div className="text-xs text-red-600">Browser unterstützt kein Speech-to-Text.</div>}
+                            </div>
+
+                            <div className="space-y-2">
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => void toggleRecording()}
+                                        disabled={testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition}
+                                        className={`rounded px-4 py-2 text-sm font-semibold text-white transition ${
+                                            listening ? 'bg-red-600 animate-pulse' : 'bg-blue-600 hover:bg-blue-700'
+                                        } ${testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                    >
+                                        {listening ? 'Aufnahme stoppen' : testStatus === 'success' ? 'Test abgeschlossen' : 'Antwort aufnehmen'}
+                                    </button>
+                                    <span className="text-xs text-slate-600">
+                                        {testStatus === 'evaluating' ? 'KI bewertet deine Antwort...' : listening ? 'Sprich jetzt, klicke erneut zum Stoppen.' : 'Nach dem Anhören antworten.'}
+                                    </span>
+                                </div>
+                                <div className="rounded border border-slate-200 bg-slate-50 p-3 min-h-[64px]">
+                                    <div className="text-[11px] uppercase tracking-wide text-slate-600 mb-1">Live-Transkript</div>
+                                    <p className="text-sm text-slate-900 whitespace-pre-line">{liveTranscript || 'Noch nichts erkannt...'}</p>
+                                </div>
+                            </div>
+
+                            {testReply && (
+                                <div className="rounded border border-emerald-200 bg-emerald-50 p-3">
+                                    <div className="text-[11px] uppercase tracking-wide text-emerald-700 mb-1">KI-Antwort</div>
+                                    <p className="text-sm text-emerald-900 whitespace-pre-line">{testReply}</p>
+                                </div>
+                            )}
+                            {testError && <div className="text-sm text-red-600">{testError}</div>}
+                        </div>
+
+                            <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                                <button onClick={closeTestModal} className="text-sm px-3 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200">
+                                    Schließen
+                                </button>
+                                {testStatus === 'success' && <span className="text-xs text-emerald-700 font-semibold">Test erfolgreich</span>}
+                            </div>
+                    </div>
+                </div>
             )}
 
             {/* Modal editing: zentriertes Pop-up, blockiert Interaktion durch das globale Overlay oben */}
