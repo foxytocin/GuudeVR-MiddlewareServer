@@ -1331,6 +1331,8 @@ function StoryItemCard({
     const [testReply, setTestReply] = useState<string | null>(null);
     const [testPath, setTestPath] = useState<'A' | 'B' | null>(null);
     const [evalStatus, setEvalStatus] = useState<'success' | 'help' | 'error' | null>(null);
+    const speechVoice: 'echo' = 'echo';
+    const speechRate = 1.05;
     const [conversation, setConversation] = useState<{ role: 'assistant' | 'user'; content: string }[]>([]);
     const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -1528,16 +1530,14 @@ function StoryItemCard({
         }
     }
 
-    const preferredVoice = 'alloy';
-
-    async function speakText(text: string, voice: string = preferredVoice) {
+    async function speakText(text: string, voice: string = speechVoice, rate: number = speechRate) {
         if (!text) return;
         setTestError(null);
         try {
             const res = await fetch('/api/tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text, voice }),
+                body: JSON.stringify({ text, voice, speed: rate, model: 'gpt-4o-mini-tts' }),
             });
             const data = await res.json();
             if (!res.ok || !data?.audioBase64) throw new Error(data?.error || 'TTS fehlgeschlagen');
@@ -1578,7 +1578,7 @@ function StoryItemCard({
             setTestModalOpen(true);
             setTestStatus('playing');
             setConversation([{ role: 'assistant', content: instruction }]);
-            await speakText(instruction, preferredVoice);
+            await speakText(instruction, speechVoice, speechRate);
             setTestStatus('ready');
         } finally {
             setTestBusy(false);
@@ -1625,7 +1625,7 @@ function StoryItemCard({
             setTestPath(pathVal);
             const evalStatusNow: 'success' | 'help' | 'error' = data.status === 'success' ? 'success' : data.status === 'error' ? 'error' : 'help';
             setEvalStatus(evalStatusNow);
-            await speakText(data.reply || '', preferredVoice);
+            await speakText(data.reply || '', speechVoice, speechRate);
             setTestStatus(evalStatusNow === 'success' ? 'success' : 'ready');
             resetTranscript();
             setLiveTranscript('');
