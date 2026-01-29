@@ -32,14 +32,14 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const transcript = typeof body?.transcript === 'string' ? body.transcript.trim() : '';
     if (!transcript) return NextResponse.json({ error: 'Keine Nutzerantwort übermittelt.' }, { status: 400 });
 
-    const history: HistoryTurn[] = Array.isArray(body?.history)
-        ? body.history
-              .map((h: any) => ({
-                  role: h?.role === 'assistant' ? 'assistant' : 'user',
-                  content: typeof h?.content === 'string' ? h.content : '',
-              }))
-              .filter((h) => h.content.trim() !== '')
-        : [];
+    const rawHistory = Array.isArray(body?.history) ? body.history : [];
+
+    const history: HistoryTurn[] = rawHistory
+        .map((h: Partial<HistoryTurn> | null | undefined) => ({
+            role: h?.role === 'assistant' ? 'assistant' : 'user',
+            content: typeof h?.content === 'string' ? h.content : '',
+        }))
+        .filter((h: HistoryTurn) => h.content.trim() !== '');
 
     const item = await MyPrismaClient().storyItem.findUnique({
         where: { id: idNum },
