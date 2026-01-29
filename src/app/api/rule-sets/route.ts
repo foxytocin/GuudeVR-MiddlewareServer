@@ -18,6 +18,7 @@ export async function GET() {
       : {
           OR: [
             { createdById: sessionUser.id },
+            { createdById: null }, // globale/Default Rule-Sets zulassen
             {
               createdBy: {
                 admin: true,
