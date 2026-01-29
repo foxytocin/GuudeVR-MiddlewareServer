@@ -1335,6 +1335,8 @@ function StoryItemCard({
     const speechRate = 1.05;
     const [conversation, setConversation] = useState<{ role: 'assistant' | 'user'; content: string }[]>([]);
     const audioRef = useRef<HTMLAudioElement | null>(null);
+    const audioStopResolverRef = useRef<(() => void) | null>(null);
+    const testAbortRef = useRef<boolean>(false);
 
     useEffect(() => {
         if (!editing) {
@@ -1546,8 +1548,21 @@ function StoryItemCard({
             setTestStatus((prev) => (prev === 'idle' ? 'ready' : prev));
             await audio.play();
             await new Promise<void>((resolve) => {
-                audio.onended = () => resolve();
-                audio.onerror = () => resolve();
+                audioStopResolverRef.current = resolve;
+                audio.onended = () => {
+                    audioStopResolverRef.current = null;
+                    resolve();
+                };
+                audio.onerror = () => {
+                    audioStopResolverRef.current = null;
+                    resolve();
+                };
+                audio.onpause = () => {
+                    if (audioStopResolverRef.current) {
+                        audioStopResolverRef.current();
+                        audioStopResolverRef.current = null;
+                    }
+                };
             });
         } catch (e: any) {
             setTestError(e?.message || 'Konnte Sprachausgabe nicht starten.');
@@ -1559,10 +1574,15 @@ function StoryItemCard({
             audioRef.current.pause();
             audioRef.current = null;
         }
+        if (audioStopResolverRef.current) {
+            audioStopResolverRef.current();
+            audioStopResolverRef.current = null;
+        }
     }
 
     async function startTestFlow() {
         if (testBusy) return;
+        testAbortRef.current = false;
         setTestBusy(true);
         setTestError(null);
         setTestReply(null);
@@ -1579,13 +1599,16 @@ function StoryItemCard({
             setTestStatus('playing');
             setConversation([{ role: 'assistant', content: instruction }]);
             await speakText(instruction, speechVoice, speechRate);
-            setTestStatus('ready');
+            if (!testAbortRef.current) {
+                setTestStatus('ready');
+            }
         } finally {
             setTestBusy(false);
         }
     }
 
     function closeTestModal() {
+        testAbortRef.current = true;
         setTestModalOpen(false);
         setTestStatus('idle');
         setTestReply(null);
@@ -1597,6 +1620,7 @@ function StoryItemCard({
         resetTranscript();
         stopAudio();
         SpeechRecognition.stopListening();
+        setTestBusy(false);
     }
 
     async function submitTranscript(finalText: string) {
@@ -1626,7 +1650,9 @@ function StoryItemCard({
             const evalStatusNow: 'success' | 'help' | 'error' = data.status === 'success' ? 'success' : data.status === 'error' ? 'error' : 'help';
             setEvalStatus(evalStatusNow);
             await speakText(data.reply || '', speechVoice, speechRate);
-            setTestStatus(evalStatusNow === 'success' ? 'success' : 'ready');
+            if (!testAbortRef.current) {
+                setTestStatus(evalStatusNow === 'success' ? 'success' : 'ready');
+            }
             resetTranscript();
             setLiveTranscript('');
         } catch (e: any) {
@@ -1641,6 +1667,7 @@ function StoryItemCard({
             return;
         }
         setTestError(null);
+        if (testAbortRef.current) return;
         if (!listening) {
             setTestStatus('listening');
             setTestReply(null);
