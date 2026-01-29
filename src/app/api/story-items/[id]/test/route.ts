@@ -72,11 +72,16 @@ ${successHint}${helpHint}${errorHint}
 Regel-Set:
 ${ruleSetText}
 
+Branching (falls vorhanden):
+- Wenn das Item eine Entscheidung besitzt, wähle den besten Pfad ("A" oder "B") basierend auf der Nutzerantwort.
+- Vergleiche danach ausschließlich mit dem Expected Result des gewählten Pfads.
+
 Antworte ausschließlich als JSON im Format:
-{"status":"success|help|error","reply":"knappe, freundliche Antwort an den Nutzer"}
-- status "success": Expected Result ist erfüllt. Lobe kurz und beende.
+{"status":"success|help|error","reply":"knappe, freundliche Antwort an den Nutzer","path":"A|B|null"}
+- status "success": Expected Result des gewählten Pfads ist erfüllt. Lobe kurz und beende.
 - status "help": Antwort ist teilweise ok oder unklar. Gib einen Hinweis und bitte um erneute Antwort.
 - status "error": Antwort verfehlt das Ziel. Erkläre kurz und bitte um erneute Antwort.
+- path: "A" oder "B" wenn eine Entscheidung getroffen wurde, sonst null.
 Verwende Deutsch, bleib maximal 2 Sätze lang.`;
 
     const messages = [
@@ -108,8 +113,9 @@ Verwende Deutsch, bleib maximal 2 Sätze lang.`;
         const parsed = extractJson(raw);
         const status = parsed?.status === 'success' || parsed?.status === 'error' ? parsed.status : 'help';
         const reply = typeof parsed?.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : raw || 'Bitte versuche es erneut.';
+        const path = parsed?.path === 'A' || parsed?.path === 'B' ? parsed.path : null;
 
-        return NextResponse.json({ status, reply });
+        return NextResponse.json({ status, reply, path });
     } catch (e: any) {
         console.error('OpenAI Test-Request fehlgeschlagen', e?.response?.data || e?.message || e);
         return NextResponse.json({ error: 'Bewertung fehlgeschlagen' }, { status: 500 });

@@ -1326,9 +1326,11 @@ function StoryItemCard({
     const [liveTranscript, setLiveTranscript] = useState('');
     const [testModalOpen, setTestModalOpen] = useState(false);
     const [testBusy, setTestBusy] = useState(false);
-    const [testStatus, setTestStatus] = useState<'idle' | 'ready' | 'listening' | 'evaluating' | 'success'>('idle');
+    const [testStatus, setTestStatus] = useState<'idle' | 'ready' | 'listening' | 'evaluating' | 'success' | 'playing'>('idle');
     const [testError, setTestError] = useState<string | null>(null);
     const [testReply, setTestReply] = useState<string | null>(null);
+    const [testPath, setTestPath] = useState<'A' | 'B' | null>(null);
+    const [evalStatus, setEvalStatus] = useState<'success' | 'help' | 'error' | null>(null);
     const [conversation, setConversation] = useState<{ role: 'assistant' | 'user'; content: string }[]>([]);
     const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -1564,6 +1566,8 @@ function StoryItemCard({
         setTestBusy(true);
         setTestError(null);
         setTestReply(null);
+        setTestPath(null);
+        setEvalStatus(null);
         setConversation([]);
         setLiveTranscript('');
         resetTranscript();
@@ -1585,6 +1589,8 @@ function StoryItemCard({
         setTestModalOpen(false);
         setTestStatus('idle');
         setTestReply(null);
+        setTestPath(null);
+        setEvalStatus(null);
         setTestError(null);
         setConversation([]);
         setLiveTranscript('');
@@ -1615,8 +1621,12 @@ function StoryItemCard({
             const nextConv = [...conversation, { role: 'user' as const, content: clean }, { role: 'assistant' as const, content: data.reply }];
             setConversation(nextConv);
             setTestReply(data.reply || '');
+            const pathVal = data.path === 'A' || data.path === 'B' ? data.path : null;
+            setTestPath(pathVal);
+            const evalStatusNow: 'success' | 'help' | 'error' = data.status === 'success' ? 'success' : data.status === 'error' ? 'error' : 'help';
+            setEvalStatus(evalStatusNow);
             await speakText(data.reply || '', preferredVoice);
-            setTestStatus(data.status === 'success' ? 'success' : 'ready');
+            setTestStatus(evalStatusNow === 'success' ? 'success' : 'ready');
             resetTranscript();
             setLiveTranscript('');
         } catch (e: any) {
@@ -2212,9 +2222,52 @@ function StoryItemCard({
                             </div>
 
                             {testReply && (
-                                <div className="rounded border border-emerald-200 bg-emerald-50 p-3">
-                                    <div className="text-[11px] uppercase tracking-wide text-emerald-700 mb-1">KI-Antwort</div>
-                                    <p className="text-sm text-emerald-900 whitespace-pre-line">{testReply}</p>
+                                <div
+                                    className={`rounded border p-3 ${
+                                        evalStatus === 'success'
+                                            ? 'border-emerald-200 bg-emerald-50'
+                                            : evalStatus === 'error'
+                                              ? 'border-red-200 bg-red-50'
+                                              : 'border-amber-200 bg-amber-50'
+                                    }`}
+                                >
+                                    <div className="flex items-center justify-between mb-1">
+                                        <div
+                                            className={`text-[11px] uppercase tracking-wide ${
+                                                evalStatus === 'success'
+                                                    ? 'text-emerald-700'
+                                                    : evalStatus === 'error'
+                                                      ? 'text-red-700'
+                                                      : 'text-amber-700'
+                                            }`}
+                                        >
+                                            KI-Antwort
+                                        </div>
+                                        {testPath && (
+                                            <span
+                                                className={`text-[11px] rounded-full px-2 py-0.5 ${
+                                                    evalStatus === 'success'
+                                                        ? 'bg-emerald-100 text-emerald-700'
+                                                        : evalStatus === 'error'
+                                                          ? 'bg-red-100 text-red-700'
+                                                          : 'bg-amber-100 text-amber-700'
+                                                }`}
+                                            >
+                                                Pfad {testPath} wird eingeschlagen
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p
+                                        className={`text-sm whitespace-pre-line ${
+                                            evalStatus === 'success'
+                                                ? 'text-emerald-900'
+                                                : evalStatus === 'error'
+                                                  ? 'text-red-900'
+                                                  : 'text-amber-900'
+                                        }`}
+                                    >
+                                        {testReply}
+                                    </p>
                                 </div>
                             )}
                             {testError && <div className="text-sm text-red-600">{testError}</div>}
