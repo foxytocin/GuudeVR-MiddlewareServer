@@ -1,8 +1,9 @@
 import MyPrismaClient from '@/utils/prisma-client';
 import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET(request: NextRequest, { params }: { params: { token: string } }) {
-    const token = params.token;
+// Next.js 16 app routes now provide params as a Promise in the proxy/middleware pipeline.
+export async function GET(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+    const { token } = await params;
 
     try {
         const access = await MyPrismaClient().access.findUnique({

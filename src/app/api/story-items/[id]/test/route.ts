@@ -15,11 +15,12 @@ function extractJson(text: string): any | null {
     }
 }
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) return NextResponse.json({ error: 'OPENAI_API_KEY fehlt' }, { status: 500 });
 
-    const idNum = Number(params.id);
+    const { id } = await params;
+    const idNum = Number(id);
     if (!Number.isFinite(idNum)) return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
 
     let body: any;

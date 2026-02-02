@@ -6,9 +6,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 
-export async function GET(request: NextRequest, { params }: { params: { token: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   noStore();
-  const tokenRaw = params.token ?? '';
+  const { token: tokenParam } = await params;
+  const tokenRaw = tokenParam ?? '';
   const token = String(tokenRaw).toUpperCase().trim();
 
   if (!token) return NextResponse.json({ available: false, reason: 'empty' });

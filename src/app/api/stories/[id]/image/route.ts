@@ -7,9 +7,10 @@ import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 import { compressBuffer, type CompressTarget } from '@/utils/image-compress';
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     noStore();
-    const idNum = Number(params.id);
+    const { id } = await params;
+    const idNum = Number(id);
     if (!Number.isFinite(idNum)) {
         return new NextResponse('Bad Request', { status: 400 });
     }

@@ -6,9 +6,9 @@ import { NextResponse, NextRequest } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import { getStoryByToken } from '@/actions/prisma-lesson-handler';
 
-export async function GET(request: NextRequest, { params }: { params: { token: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
     noStore();
-    const token = params.token;
+    const { token } = await params;
 
     try {
         const story = await getStoryByToken(token);

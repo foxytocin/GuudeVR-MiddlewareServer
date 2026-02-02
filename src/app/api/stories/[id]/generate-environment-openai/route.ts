@@ -4,8 +4,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateEnvironmentWithOpenAI } from '@/actions/openai-environment';
 import { ensureStoryEditorByStoryId } from '@/utils/permissions';
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-  const idNum = Number(params.id);
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const idNum = Number(id);
   if (!Number.isFinite(idNum)) return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
 
   const guard = await ensureStoryEditorByStoryId(idNum);

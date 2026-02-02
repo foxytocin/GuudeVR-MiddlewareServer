@@ -9,8 +9,9 @@ import { ensureStoryEditorByItemId } from '@/utils/permissions';
  * POST /api/story-items/[id]/detect-language-level
  * Detects the CEFR language level (A1, A2, B1, B2, C1, C2) of a story item's instruction text.
  */
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-    const idNum = Number(params.id);
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params;
+    const idNum = Number(id);
     if (!Number.isFinite(idNum)) {
         return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }

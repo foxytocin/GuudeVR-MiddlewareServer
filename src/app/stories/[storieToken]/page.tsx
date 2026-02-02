@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { use, useEffect, useState, useCallback, useRef } from 'react';
 import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition';
 import type { DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -22,12 +22,12 @@ function autoResize(el: HTMLTextAreaElement | null) {
 }
 
 type PageProps = {
-    params: { storieToken: string };
+    params: Promise<{ storieToken: string }>;
 };
 
 export default function StoryPage({ params }: PageProps) {
     const router = useRouter();
-    const { storieToken } = params;
+    const { storieToken } = use(params);
     const [story, setStory] = useState<StoryWithItems | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);

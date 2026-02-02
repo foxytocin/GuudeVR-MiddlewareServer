@@ -5,8 +5,9 @@ import MyPrismaClient from '@/utils/prisma-client';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 import { ensureStoryEditorByStoryId } from '@/utils/permissions';
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-    const idNum = Number(params.id);
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params;
+    const idNum = Number(id);
     if (!Number.isFinite(idNum)) {
         return NextResponse.json({ error: 'Ungültige ID' }, { status: 400 });
     }

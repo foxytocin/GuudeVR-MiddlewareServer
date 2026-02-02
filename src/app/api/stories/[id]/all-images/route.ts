@@ -18,9 +18,10 @@ function toUint8Array(raw: unknown): Uint8Array {
     return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
 }
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     noStore();
-    const idNum = Number(params.id);
+    const { id } = await params;
+    const idNum = Number(id);
     if (!Number.isFinite(idNum)) {
         return NextResponse.json({ error: 'Bad Request' }, { status: 400 });
     }

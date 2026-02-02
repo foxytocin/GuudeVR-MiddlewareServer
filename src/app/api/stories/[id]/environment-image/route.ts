@@ -6,9 +6,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   noStore();
-  const idNum = Number(params.id);
+  const { id } = await params;
+  const idNum = Number(id);
   if (!Number.isFinite(idNum)) return new NextResponse('Bad Request', { status: 400 });
 
   const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { environmentImageId: true } } as any);
@@ -40,9 +41,10 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   });
 }
 
-export async function HEAD(request: NextRequest, { params }: { params: { id: string } }) {
+export async function HEAD(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   noStore();
-  const idNum = Number(params.id);
+  const { id } = await params;
+  const idNum = Number(id);
   if (!Number.isFinite(idNum)) return new NextResponse(undefined, { status: 400 });
   const story = await MyPrismaClient().story.findUnique({ where: { id: idNum }, select: { environmentImageId: true } as any });
   if (!story?.environmentImageId) return new NextResponse(undefined, { status: 404 });

@@ -2,9 +2,13 @@ import { CancleButton } from '@/components/buttons.component';
 import { fetchUserDataFromSession } from '@/utils/helper';
 import { updateUser } from '@/actions/prisma-user-handler';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+
+export const dynamic = 'force-dynamic';
 
 export default async function UpdateUserForm() {
     const userData = await fetchUserDataFromSession();
+    if (!userData) return redirect('/auth/signin');
 
     const handleSubmit = async (values: any) => {
         'use server';

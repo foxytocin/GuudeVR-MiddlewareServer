@@ -5,6 +5,23 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from './auth';
 import { Session, User } from '@/types';
 
+// Gracefully handle corrupted/old NextAuth JWT cookies (e.g., after secret rotation)
+const getSessionSafe = async (): Promise<Session | null> => {
+    try {
+        return await getServerSession(authOptions);
+    } catch (err: any) {
+        const msg = err?.message || err;
+        // When Next.js attempts to prerender, getServerSession throws a "Dynamic server usage" error.
+        // In that case, just treat it as unauthenticated without logging noise.
+        if (typeof msg === 'string') {
+            if (msg.includes('Dynamic server usage')) return null;
+            if (msg.includes('decryption operation failed')) return null; // stale/invalid session cookie
+        }
+        console.error('[auth] getServerSession failed', err?.code || msg);
+        return null;
+    }
+};
+
 export const MapStatus = async (status: boolean) => {
     return status ? 'Ja' : 'Nein';
 };
@@ -19,7 +36,7 @@ export const fetchAllUsers = async () => {
 };
 
 export const fetchUserDataFromSession = async (): Promise<User> => {
-    const session: Session = await getServerSession(authOptions);
+    const session = await getSessionSafe();
     const id = session?.user?.id;
     if (!id) return null;
 
@@ -42,7 +59,7 @@ export const fetchUserDataFromSession = async (): Promise<User> => {
 };
 
 export const fetchLessonData = async (): Promise<any> => {
-    const session: Session = await getServerSession(authOptions);
+    const session = await getSessionSafe();
     const userId = session?.user?.id;
     return await MyPrismaClient().lesson.findMany({ where: { userId } });
 };
@@ -56,13 +73,13 @@ export const fetchAppUserData = async () => {
 };
 
 export const isLoggedInAsAdmin = async () => {
-    const session: Session = await getServerSession(authOptions);
+    const session = await getSessionSafe();
     const isAdmin = session?.user?.admin || false;
     return isAdmin;
 };
 
 export const hasStoryEditorRole = async () => {
-    const session: Session = await getServerSession(authOptions);
+    const session = await getSessionSafe();
     return Boolean(session?.user?.admin || session?.user?.teacher);
 };
 
