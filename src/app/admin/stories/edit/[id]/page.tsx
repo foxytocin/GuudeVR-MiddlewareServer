@@ -14,12 +14,13 @@ async function getData(id: number) {
   return { story, ruleSets };
 }
 
-const EditStoryPage = async ({ params }: { params: { id: string } }) => {
+const EditStoryPage = async ({ params }: { params: Promise<{ id: string }> }) => {
+  const resolvedParams = await params;
   noStore();
   const admin = await isLoggedInAsAdmin();
   if (!admin) return redirect('/');
 
-  const idNum = Number(params.id);
+  const idNum = Number(resolvedParams.id);
   if (!Number.isFinite(idNum)) return notFound();
 
   const { story, ruleSets } = await getData(idNum);
@@ -37,4 +38,3 @@ const EditStoryPage = async ({ params }: { params: { id: string } }) => {
 };
 
 export default EditStoryPage;
-

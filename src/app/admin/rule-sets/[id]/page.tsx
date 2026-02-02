@@ -3,13 +3,21 @@ import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import AdminRuleSetEditor from '@/components/admin-rule-set-editor';
 
-const EditRuleSetPage = async ({ params, searchParams }: { params: { id: string }; searchParams: { returnTo?: string } }) => {
+const EditRuleSetPage = async ({
+    params,
+    searchParams,
+}: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ returnTo?: string }>;
+}) => {
+    const resolvedParams = await params;
+    const resolvedSearchParams = await searchParams;
     const canEdit = await hasStoryEditorRole();
     if (!canEdit) return redirect('/');
     const sessionUser = await fetchUserDataFromSession();
     if (!sessionUser) return redirect('/');
 
-    const idNum = Number(params.id);
+    const idNum = Number(resolvedParams.id);
     if (!Number.isFinite(idNum)) return notFound();
 
     const ruleSet = await MyPrismaClient().ruleSet.findUnique({ where: { id: idNum } });
@@ -35,7 +43,10 @@ const EditRuleSetPage = async ({ params, searchParams }: { params: { id: string 
                   })
                   .map((rs: any) => ({ id: rs.id, name: rs.name }))
           );
-    const returnToRaw = typeof (searchParams as any)?.returnTo === 'string' && (searchParams as any).returnTo.startsWith('/') ? (searchParams as any).returnTo : null;
+    const returnToRaw =
+        typeof (resolvedSearchParams as any)?.returnTo === 'string' && (resolvedSearchParams as any).returnTo.startsWith('/')
+            ? (resolvedSearchParams as any).returnTo
+            : null;
     let returnStory: { id: number; token: string; ruleSetId: number | null } | null = null;
     if (returnToRaw && returnToRaw.startsWith('/stories/')) {
         const parts = returnToRaw.split('/');

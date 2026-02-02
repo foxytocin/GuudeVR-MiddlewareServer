@@ -2075,9 +2075,9 @@ function StoryItemCard({
                                         </div>
                                         {expected ? <p className="text-xs text-slate-700 whitespace-pre-line">Expected Result: {expected}</p> : <p className="text-xs text-amber-700">Kein Expected Result für Pfad {path} gepflegt.</p>}
                                         <p className="text-[11px] text-slate-500">Nach diesem Pfad geht es mit dem nächsten Haupt-Item weiter.</p>
-                                        <div className="space-y-2">
-                                            {list.length > 0 ? (
-                                                list.map((child, childIdx) => (
+                                        {list.length > 0 ? (
+                                            <ol className="space-y-2 list-none">
+                                                {list.map((child, childIdx) => (
                                                     <StoryItemCard
                                                         key={child.id}
                                                         item={child}
@@ -2098,11 +2098,11 @@ function StoryItemCard({
                                                         getLevelColorClass={getLevelColorClass}
                                                         readOnly={readOnly}
                                                     />
-                                                ))
-                                            ) : (
-                                                <p className="text-xs text-slate-500 italic">Noch keine Items auf diesem Pfad.</p>
-                                            )}
-                                        </div>
+                                                ))}
+                                            </ol>
+                                        ) : (
+                                            <p className="text-xs text-slate-500 italic">Noch keine Items auf diesem Pfad.</p>
+                                        )}
                                         {onCreateBranchItem && !readOnly && (
                                             <div className="space-y-2 rounded border border-dashed border-indigo-200 bg-white p-2">
                                                 {branchError[path] && <div className="text-[11px] text-red-600">{branchError[path]}</div>}

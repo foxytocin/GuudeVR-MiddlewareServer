@@ -3,11 +3,12 @@ import { CancleButton, DeleteAccessTokenFromDbButton } from '@/components/button
 import { isLoggedInAsAdmin } from '@/utils/helper';
 import { redirect } from 'next/navigation';
 
-export default async function EditAccessToken({ params }: { params: { token: string } }) {
+export default async function EditAccessToken({ params }: { params: Promise<{ token: string }> }) {
+    const resolvedParams = await params;
     const admin = await isLoggedInAsAdmin();
     if (!admin) return redirect('/');
 
-    const tokenInfos = await getAccessTokenByToken(params?.token.toString());
+    const tokenInfos = await getAccessTokenByToken(resolvedParams?.token.toString());
 
     const handleSubmit = async (values: any) => {
         'use server';
