@@ -85,6 +85,7 @@ def run_restore(backup_path: str, conn: dict) -> None:
     reader_cmd = ['gunzip', '-c', backup_path] if backup_path.endswith('.gz') else ['cat', backup_path]
     mysql_cmd = [
         'mysql',
+        '--binary-mode=1',  # required for raw BLOB restores (images)
         '-h',
         conn['host'],
         '-P',

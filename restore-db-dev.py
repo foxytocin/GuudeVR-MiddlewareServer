@@ -44,7 +44,7 @@ subprocess.run(['scp', '-i', ssh_key, backup_path, f'{ssh_user}@{ip_address}:{re
 
 print("Restoring database on server (this may take a while)...")
 restore_cmd = (
-    f"sudo sh -lc \"gunzip -c {remote_backup} | mysql --defaults-extra-file=/etc/mysql/debian.cnf {db_name}\""
+    f"sudo sh -lc \"gunzip -c {remote_backup} | mysql --binary-mode=1 --defaults-extra-file=/etc/mysql/debian.cnf {db_name}\""
 )
 subprocess.run(['ssh', '-i', ssh_key, f'{ssh_user}@{ip_address}', restore_cmd], check=True)
 
