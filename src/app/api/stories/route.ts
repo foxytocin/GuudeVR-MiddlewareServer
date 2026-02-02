@@ -4,8 +4,7 @@ import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';
 import { ensureStoryCreator } from '@/utils/permissions';
-
-const DEFAULT_RULESET_NAME = 'Default VR Rules';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 function generateToken(len = 6) {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';

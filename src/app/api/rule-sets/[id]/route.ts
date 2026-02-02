@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 import { ensureRuleSetEditor } from '@/utils/permissions';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   noStore();
@@ -73,6 +74,11 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const guard = await ensureRuleSetEditor(idNum);
   if ('response' in guard) return guard.response;
   try {
+    const ruleSet = await MyPrismaClient().ruleSet.findUnique({ where: { id: idNum } });
+    if (!ruleSet) return NextResponse.json({ error: 'Nicht gefunden' }, { status: 404 });
+    if (ruleSet.name === DEFAULT_RULESET_NAME) {
+      return NextResponse.json({ error: 'Das Default RuleSet kann nicht gelöscht werden.' }, { status: 403 });
+    }
     // Ensure no stories still reference this RuleSet
     const count = await MyPrismaClient().story.count({ where: { ruleSetId: idNum } });
     if (count > 0) {

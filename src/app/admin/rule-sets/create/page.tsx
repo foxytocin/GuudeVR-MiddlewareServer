@@ -2,8 +2,7 @@ import { redirect } from 'next/navigation';
 import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import Link from 'next/link';
-
-const DEFAULT_RULESET_NAME = 'Default VR Rules';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 const CreateRuleSetPage = async () => {
   const canEdit = await hasStoryEditorRole();

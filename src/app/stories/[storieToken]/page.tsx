@@ -6,6 +6,7 @@ import type { DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Story, StoryBranchPath, StoryItem } from '@prisma/client';
 import Link from 'next/link';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 type StoryItemWithBranches = StoryItem & { branchChildren?: StoryItemWithBranches[] };
 type StoryWithItems = Story & { storyItems: StoryItemWithBranches[]; ruleSet?: { id: number; name: string } | null };
@@ -602,7 +603,7 @@ export default function StoryPage({ params }: PageProps) {
                         <>
                             <div className="flex items-center justify-between mb-2">
                                 <div className="text-sm text-slate-600">
-                                    Aktuelles Rule-Set: <span className="font-medium">{(story as any)?.ruleSet?.name ?? 'Default VR Rules'}</span>
+                                    Aktuelles Rule-Set: <span className="font-medium">{(story as any)?.ruleSet?.name ?? DEFAULT_RULESET_NAME}</span>
                                 </div>
                                 {canManageRuleSet && (story as any)?.ruleSet?.id ? (
                                     <Link href={`/admin/rule-sets/${(story as any)?.ruleSet?.id}?returnTo=/stories/${storieToken}`} className="text-xs rounded bg-blue-600 text-white px-3 py-2 hover:bg-blue-700" prefetch={false}>

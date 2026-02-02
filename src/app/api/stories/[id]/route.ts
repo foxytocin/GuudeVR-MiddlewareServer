@@ -7,8 +7,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import MyPrismaClient from '@/utils/prisma-client';
 import { StoryBranchPath } from '@prisma/client';
 import { ensureStoryEditorByStoryId } from '@/utils/permissions';
-
-const DEFAULT_RULESET_NAME = 'Default VR Rules';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     noStore();

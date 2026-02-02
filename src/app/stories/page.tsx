@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactEventHandler } from 'react'
 import type { Story } from '@prisma/client';
 import type { StoryListEntry } from '@/types';
 import Link from 'next/link';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 export default function StoriesPage() {
     const [stories, setStories] = useState<StoryListEntry[]>([]);
@@ -167,7 +168,7 @@ export default function StoriesPage() {
                 const list = Array.isArray(data) ? data : [];
                 const mapped = list.map((r: any) => ({ id: Number(r.id), name: String(r.name) }));
                 setRuleSets(mapped);
-                const def = mapped.find((r) => r.name === 'Default VR Rules') ?? mapped[0];
+                const def = mapped.find((r) => r.name === DEFAULT_RULESET_NAME) ?? mapped[0];
                 setSelectedRuleSetId(def ? def.id : undefined);
             } catch (e: any) {
                 if (!cancelled) setRuleSetsError(e?.message || 'Fehler beim Laden der RuleSets');
@@ -359,7 +360,7 @@ export default function StoriesPage() {
                                     ))
                                 )}
                             </select>
-                            <p className="text-[11px] text-slate-500 mt-1">Standard ist das "Default VR Rules" Set. Du kannst ein anderes vorhandenes Set auswählen.</p>
+                            <p className="text-[11px] text-slate-500 mt-1">Standard ist das "{DEFAULT_RULESET_NAME}" Set. Du kannst ein anderes vorhandenes Set auswählen.</p>
                         </div>
                         <div className="space-y-2">
                             <div className="space-y-1">

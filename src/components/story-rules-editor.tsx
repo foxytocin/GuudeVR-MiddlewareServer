@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 type RuleSet = {
   id: number;
@@ -115,7 +116,7 @@ export default function StoryRulesEditor({ story, ruleSets }: Props) {
     try {
       const body: any = {};
       if (isDirty) {
-        const isDefault = selectedRuleSet?.name === 'Default VR Rules';
+        const isDefault = selectedRuleSet?.name === DEFAULT_RULESET_NAME;
         if (isDefault) {
           const name = newRuleSetName.trim();
           if (!name) {
@@ -267,7 +268,7 @@ export default function StoryRulesEditor({ story, ruleSets }: Props) {
         <textarea value={errorRules} onChange={(e) => setErrorRules(e.target.value)} rows={6} className="mt-1 block w-full border rounded px-3 py-2 font-mono"></textarea>
       </div>
 
-      {isDirty && selectedRuleSet?.name === 'Default VR Rules' && (
+      {isDirty && selectedRuleSet?.name === DEFAULT_RULESET_NAME && (
         <div>
           <label className="block text-sm font-medium text-gray-700">Neuer RuleSet-Name</label>
           <input value={newRuleSetName} onChange={(e) => setNewRuleSetName(e.target.value)} placeholder="z. B. Hotelbewerbung-Regeln v1" className="mt-1 block w-full border rounded px-3 py-2" />

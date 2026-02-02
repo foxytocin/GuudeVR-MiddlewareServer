@@ -2,6 +2,7 @@
 import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import AdminRuleSetEditor from '@/components/admin-rule-set-editor';
+import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 
 const EditRuleSetPage = async ({
     params,
@@ -22,7 +23,7 @@ const EditRuleSetPage = async ({
 
     const ruleSet = await MyPrismaClient().ruleSet.findUnique({ where: { id: idNum } });
     if (!ruleSet) return notFound();
-    const isDefault = ruleSet.name === 'Default VR Rules';
+    const isDefault = ruleSet.name === DEFAULT_RULESET_NAME;
     const usedBy = await MyPrismaClient().story.findMany({ where: { ruleSetId: idNum }, select: { id: true, title: true, token: true, userId: true } });
     if (!sessionUser.admin) {
         const ownsAnyStory = usedBy.some((s) => s.userId === sessionUser.id);
