@@ -5,11 +5,43 @@ import { CancleButton } from '@/components/buttons.component';
 import Image from 'next/image';
 import GuudeVRImage from '@/images/background.jpeg';
 import { toast } from 'react-hot-toast';
+import { useRef } from 'react';
 
-export default async function SignIn() {
-    async function handleSubmit(e: any) {
-        const email = e.get('email');
-        const password = e.get('password');
+export default function SignIn() {
+    const formRef = useRef<HTMLFormElement>(null);
+
+    function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement>) {
+        if (e.key !== 'Enter') {
+            return;
+        }
+
+        const form = formRef.current;
+        if (!form) {
+            return;
+        }
+
+        const formData = new FormData(form);
+        const email = formData.get('email')?.toString() ?? '';
+        const password = formData.get('password')?.toString() ?? '';
+
+        if (!email || !password) {
+            return;
+        }
+
+        e.preventDefault();
+        form.requestSubmit();
+    }
+
+    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        const formData = new FormData(e.currentTarget);
+        const email = formData.get('email')?.toString() ?? '';
+        const password = formData.get('password')?.toString() ?? '';
+
+        if (!email || !password) {
+            return;
+        }
 
         const response = await signIn('credentials', {
             redirect: false,
@@ -23,7 +55,7 @@ export default async function SignIn() {
         } else {
             // If no error, redirect to the desired page
             // toast.success('Successfully logged in!');
-            window.location.href = '/';
+            window.location.href = '/stories';
         }
     }
 
@@ -31,18 +63,18 @@ export default async function SignIn() {
         <div className="w-full flex justify-center">
             <div className="bg-white p-8 mt-2 mb-20 rounded fixed shadow-md w-full max-w-sm">
                 <h1 className="text-2xl font-semibold mb-6">Login</h1>
-                <form action={handleSubmit}>
+                <form ref={formRef} onSubmit={handleSubmit}>
                     <div className="mb-4">
                         <label htmlFor="email" className="block text-sm font-medium text-gray-700">
                             Email
                         </label>
-                        <input name="email" type="email" required className="mt-1 p-2 border border-gray-300 rounded w-full" />
+                        <input id="email" name="email" type="email" required className="mt-1 p-2 border border-gray-300 rounded w-full" onKeyDown={handleEnterKey} />
                     </div>
                     <div className="mb-4">
                         <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                             Passwort
                         </label>
-                        <input name="password" type="password" required className="mt-1 p-2 border border-gray-300 rounded w-full" />
+                        <input id="password" name="password" type="password" required className="mt-1 p-2 border border-gray-300 rounded w-full" onKeyDown={handleEnterKey} />
                     </div>
                     <button type="submit" className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 cursor-pointer">
                         Login

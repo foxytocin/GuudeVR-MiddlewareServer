@@ -81,7 +81,11 @@ export const LoginButtonWithCredentials = (email: string, password: string) => {
 
 export const CancleButton = ({ redirectUrl, buttonTitle }: any) => {
     return (
-        <button className={`bg-transparent hover:bg-red-500 text-red-700 float-right font-semibold hover:text-white py-2 px-4 border border-red-500 hover:border-transparent rounded`} onClick={() => (window.location.href = redirectUrl)}>
+        <button
+            type="button"
+            className={`bg-transparent hover:bg-red-500 text-red-700 float-right font-semibold hover:text-white py-2 px-4 border border-red-500 hover:border-transparent rounded`}
+            onClick={() => (window.location.href = redirectUrl)}
+        >
             {buttonTitle}
         </button>
     );
