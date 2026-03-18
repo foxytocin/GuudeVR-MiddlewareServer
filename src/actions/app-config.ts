@@ -15,9 +15,14 @@ type AppConfigInput = {
     openAITtsCredentialProvider?: string | null;
     openAITranscriptionEndpoint?: string | null;
     openAITranscriptionCredentialProvider?: string | null;
-    openAIModel?: string | null;
+    openWebUIModel?: string | null;
     openAIApiKey?: string | null;
     openWebUIApiKey?: string | null;
+};
+
+export type AppConfigUpdateResult = {
+    ok: boolean;
+    error?: string;
 };
 
 type AppConfigField =
@@ -29,7 +34,7 @@ type AppConfigField =
     | 'openAITtsCredentialProvider'
     | 'openAITranscriptionEndpoint'
     | 'openAITranscriptionCredentialProvider'
-    | 'openAIModel'
+    | 'openWebUIModel'
     | 'openAIApiKey'
     | 'openWebUIApiKey';
 
@@ -53,9 +58,14 @@ export async function getStoredAppConfig() {
     }
 }
 
-export async function updateAppConfig(input: AppConfigInput): Promise<boolean> {
+export async function updateAppConfig(input: AppConfigInput): Promise<AppConfigUpdateResult> {
     const admin = await isLoggedInAsAdmin();
-    if (!admin) return false;
+    if (!admin) {
+        return {
+            ok: false,
+            error: 'Nicht als Admin angemeldet.',
+        };
+    }
 
     try {
         const prisma = MyPrismaClient() as any;
@@ -85,8 +95,8 @@ export async function updateAppConfig(input: AppConfigInput): Promise<boolean> {
         if (input.openAITranscriptionCredentialProvider !== undefined) {
             updateData.openAITranscriptionCredentialProvider = normalizeProviderOptional(input.openAITranscriptionCredentialProvider);
         }
-        if (input.openAIModel !== undefined) {
-            updateData.openAIModel = normalizeOptional(input.openAIModel);
+        if (input.openWebUIModel !== undefined) {
+            updateData.openWebUIModel = normalizeOptional(input.openWebUIModel);
         }
         if (input.openAIApiKey !== undefined) {
             updateData.openAIApiKey = normalizeOptional(input.openAIApiKey);
@@ -107,16 +117,20 @@ export async function updateAppConfig(input: AppConfigInput): Promise<boolean> {
                 openAITtsCredentialProvider: updateData.openAITtsCredentialProvider ?? null,
                 openAITranscriptionEndpoint: updateData.openAITranscriptionEndpoint ?? null,
                 openAITranscriptionCredentialProvider: updateData.openAITranscriptionCredentialProvider ?? null,
-                openAIModel: updateData.openAIModel ?? null,
+                openWebUIModel: updateData.openWebUIModel ?? null,
                 openAIApiKey: updateData.openAIApiKey ?? null,
                 openWebUIApiKey: updateData.openWebUIApiKey ?? null,
             },
             update: updateData,
         });
 
-        return true;
-    } catch {
-        return false;
+        return { ok: true };
+    } catch (error: any) {
+        console.error('updateAppConfig failed', error);
+        return {
+            ok: false,
+            error: error?.message || 'App-Konfiguration konnte nicht gespeichert werden.',
+        };
     }
 }
 
@@ -139,7 +153,7 @@ export async function getRuntimeAiConfig(): Promise<RuntimeAiConfig> {
             openAITtsCredentialProvider: normalizeCredentialProvider(config?.openAITtsCredentialProvider || defaults.openAITtsCredentialProvider),
             openAITranscriptionEndpoint: resolveConfiguredOpenAIEndpoint(config?.openAITranscriptionEndpoint || defaults.openAITranscriptionEndpoint, defaults.openAIEndpoint, '/audio/transcriptions'),
             openAITranscriptionCredentialProvider: normalizeCredentialProvider(config?.openAITranscriptionCredentialProvider || defaults.openAITranscriptionCredentialProvider),
-            openAIModel: config?.openAIModel || defaults.openAIModel,
+            openWebUIModel: config?.openWebUIModel || defaults.openWebUIModel,
             openAIApiKey: config?.openAIApiKey || defaults.openAIApiKey,
             openWebUIApiKey: config?.openWebUIApiKey || defaults.openWebUIApiKey,
         };
@@ -148,9 +162,14 @@ export async function getRuntimeAiConfig(): Promise<RuntimeAiConfig> {
     }
 }
 
-export async function clearAppConfigField(field: AppConfigField): Promise<boolean> {
+export async function clearAppConfigField(field: AppConfigField): Promise<AppConfigUpdateResult> {
     const admin = await isLoggedInAsAdmin();
-    if (!admin) return false;
+    if (!admin) {
+        return {
+            ok: false,
+            error: 'Nicht als Admin angemeldet.',
+        };
+    }
 
     try {
         const prisma = MyPrismaClient() as any;
@@ -166,7 +185,7 @@ export async function clearAppConfigField(field: AppConfigField): Promise<boolea
                 openAITtsCredentialProvider: null,
                 openAITranscriptionEndpoint: null,
                 openAITranscriptionCredentialProvider: null,
-                openAIModel: null,
+                openWebUIModel: null,
                 openAIApiKey: null,
                 openWebUIApiKey: null,
                 [field]: null,
@@ -176,8 +195,12 @@ export async function clearAppConfigField(field: AppConfigField): Promise<boolea
             },
         });
 
-        return true;
-    } catch {
-        return false;
+        return { ok: true };
+    } catch (error: any) {
+        console.error('clearAppConfigField failed', { field, error });
+        return {
+            ok: false,
+            error: error?.message || 'App-Konfigurationsfeld konnte nicht geleert werden.',
+        };
     }
 }

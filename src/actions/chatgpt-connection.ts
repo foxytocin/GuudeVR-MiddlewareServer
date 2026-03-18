@@ -17,7 +17,7 @@ export async function getAnswerFromChatGPT(data: any): Promise<any> {
     const response = await axios.post(
         endpoint,
         {
-            model: data?.model || runtimeConfig.openAIModel,
+            model: data?.model || runtimeConfig.openWebUIModel,
             temperature: data?.temperature ?? 0.7,
             messages: [
                 {

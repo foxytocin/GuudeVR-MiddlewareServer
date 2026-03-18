@@ -84,7 +84,7 @@ model AppConfig {
   openAITtsCredentialProvider String? @db.VarChar(32)
   openAITranscriptionEndpoint String?  @db.Text
   openAITranscriptionCredentialProvider String? @db.VarChar(32)
-  openAIModel              String?  @db.Text
+  openWebUIModel           String?  @db.Text
   openAIApiKey             String?  @db.Text
   openWebUIApiKey          String?  @db.Text
 }

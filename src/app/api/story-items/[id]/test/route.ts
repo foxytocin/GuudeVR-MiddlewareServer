@@ -101,7 +101,7 @@ Verwende Deutsch, bleib maximal 2 Sätze lang.`;
         const response = await axios.post(
             endpoint,
             {
-                model: typeof body?.model === 'string' ? body.model : runtimeConfig.openAIModel,
+                model: typeof body?.model === 'string' ? body.model : runtimeConfig.openWebUIModel,
                 temperature: 0.2,
                 messages,
             },

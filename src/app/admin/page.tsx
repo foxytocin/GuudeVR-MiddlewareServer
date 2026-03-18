@@ -43,7 +43,37 @@ const credentialProviderOptions = [
     { value: 'openwebui', label: 'Open WebUI' },
 ];
 
-const UserPage = async () => {
+const getSettingsFeedback = (status?: string, target?: string) => {
+    if (!status || !target) return null;
+
+    if (status === 'saved') {
+        return {
+            target,
+            className: 'mb-4 rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800',
+            message: target === 'stable-diffusion' ? 'Stable-Diffusion-Einstellungen wurden gespeichert.' : 'Endpoint-Einstellungen wurden gespeichert.',
+        };
+    }
+
+    if (status === 'error') {
+        return {
+            target,
+            className: 'mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800',
+            message:
+                target === 'stable-diffusion'
+                    ? 'Stable-Diffusion-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.'
+                    : 'Endpoint-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.',
+        };
+    }
+
+    return null;
+};
+
+const UserPage = async ({
+    searchParams,
+}: {
+    searchParams: Promise<{ settingsStatus?: string; settingsTarget?: string }>;
+}) => {
+    const resolvedSearchParams = await searchParams;
     const admin = await isLoggedInAsAdmin();
     if (!admin) return redirect('/');
 
@@ -54,6 +84,7 @@ const UserPage = async () => {
     const maskedStableDiffusionBasicAuth = maskSecret(runtimeConfig?.stableDiffusionBasicAuth);
     const maskedOpenAIApiKey = maskSecret(runtimeConfig?.openAIApiKey);
     const maskedOpenWebUIApiKey = maskSecret(runtimeConfig?.openWebUIApiKey);
+    const settingsFeedback = getSettingsFeedback(resolvedSearchParams?.settingsStatus, resolvedSearchParams?.settingsTarget);
 
     const handleStableDiffusionSettingsSubmit = async (values: FormData) => {
         'use server';
@@ -62,12 +93,13 @@ const UserPage = async () => {
         const stableDiffusionBasicAuthInput = values.get('stableDiffusionBasicAuth')?.toString() ?? '';
         const stableDiffusionBasicAuth = stableDiffusionBasicAuthInput === maskedStableDiffusionBasicAuth ? undefined : stableDiffusionBasicAuthInput;
 
-        await updateAppConfig({
+        const result = await updateAppConfig({
             stableDiffusionServer,
             stableDiffusionBasicAuth,
         });
 
         revalidatePath('/admin');
+        redirect(`/admin?settingsTarget=stable-diffusion&settingsStatus=${result.ok ? 'saved' : 'error'}`);
     };
 
     const handleOpenAISettingsSubmit = async (values: FormData) => {
@@ -79,25 +111,26 @@ const UserPage = async () => {
         const openAITtsCredentialProvider = values.get('openAITtsCredentialProvider')?.toString() ?? 'openai';
         const openAITranscriptionEndpoint = values.get('openAITranscriptionEndpoint')?.toString() ?? '';
         const openAITranscriptionCredentialProvider = values.get('openAITranscriptionCredentialProvider')?.toString() ?? 'openai';
-        const openAIModel = values.get('openAIModel')?.toString() ?? '';
+        const openWebUIModel = values.get('openWebUIModel')?.toString() ?? '';
         const openAIApiKeyInput = values.get('openAIApiKey')?.toString() ?? '';
         const openAIApiKey = openAIApiKeyInput === maskedOpenAIApiKey ? undefined : openAIApiKeyInput;
         const openWebUIApiKeyInput = values.get('openWebUIApiKey')?.toString() ?? '';
         const openWebUIApiKey = openWebUIApiKeyInput === maskedOpenWebUIApiKey ? undefined : openWebUIApiKeyInput;
 
-        await updateAppConfig({
+        const result = await updateAppConfig({
             openAIChatEndpoint,
             openAIChatCredentialProvider,
             openAITtsEndpoint,
             openAITtsCredentialProvider,
             openAITranscriptionEndpoint,
             openAITranscriptionCredentialProvider,
-            openAIModel,
+            openWebUIModel,
             openAIApiKey,
             openWebUIApiKey,
         });
 
         revalidatePath('/admin');
+        redirect(`/admin?settingsTarget=openai&settingsStatus=${result.ok ? 'saved' : 'error'}`);
     };
 
     const handleStableDiffusionTest = async (_previousState: ConfigTestResult): Promise<ConfigTestResult> => {
@@ -196,6 +229,7 @@ const UserPage = async () => {
             <div className="w-full flex justify-center">
                 <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
                     <h1 className="text-2xl font-semibold mb-6">Bildgenerierung (Stable Diffusion)</h1>
+                    {settingsFeedback?.target === 'stable-diffusion' && <div className={settingsFeedback.className}>{settingsFeedback.message}</div>}
                     <form action={handleStableDiffusionSettingsSubmit}>
                         <div className="mb-4">
                             <label htmlFor="stableDiffusionServer" className="block text-sm font-medium text-gray-700">
@@ -232,6 +266,7 @@ const UserPage = async () => {
             <div className="w-full flex justify-center">
                 <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
                     <h1 className="text-2xl font-semibold mb-6">LLM, TTS und Speech Endpunkte</h1>
+                    {settingsFeedback?.target === 'openai' && <div className={settingsFeedback.className}>{settingsFeedback.message}</div>}
                     <form action={handleOpenAISettingsSubmit}>
                         <div className="mb-4">
                             <label htmlFor="openAIApiKey" className="block text-sm font-medium text-gray-700">
@@ -333,13 +368,13 @@ const UserPage = async () => {
                             </div>
                         </div>
                         <div className="mb-4">
-                            <label htmlFor="openAIModel" className="block text-sm font-medium text-gray-700">
-                                OPENAI_MODEL
+                            <label htmlFor="openWebUIModel" className="block text-sm font-medium text-gray-700">
+                                OPENWEBUI_MODEL
                             </label>
                             <input
-                                name="openAIModel"
+                                name="openWebUIModel"
                                 type="text"
-                                defaultValue={runtimeConfig?.openAIModel || ''}
+                                defaultValue={runtimeConfig?.openWebUIModel || ''}
                                 placeholder="gpt-5.4"
                                 className="mt-1 w-full rounded border border-gray-300 p-2"
                             />

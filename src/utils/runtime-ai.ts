@@ -1,5 +1,5 @@
 export const DEFAULT_OPENAI_ENDPOINT = 'https://api.openai.com/v1';
-export const DEFAULT_OPENAI_MODEL = 'gpt-4o';
+export const DEFAULT_OPENWEBUI_MODEL = 'gpt-4o';
 export const DEFAULT_CREDENTIAL_PROVIDER = 'openai';
 
 export type AiCredentialProvider = 'openai' | 'openwebui';
@@ -14,7 +14,7 @@ export type RuntimeAiConfig = {
     openAITtsCredentialProvider: AiCredentialProvider;
     openAITranscriptionEndpoint: string;
     openAITranscriptionCredentialProvider: AiCredentialProvider;
-    openAIModel: string;
+    openWebUIModel: string;
     openAIApiKey: string | null;
     openWebUIApiKey: string | null;
 };
@@ -54,7 +54,7 @@ export function getDefaultRuntimeAiConfig(): RuntimeAiConfig {
         openAITtsCredentialProvider,
         openAITranscriptionEndpoint: normalizeExplicitEndpoint(process.env.OPENAI_TRANSCRIPTION_ENDPOINT) || buildOpenAIUrl(openAIEndpoint, '/audio/transcriptions'),
         openAITranscriptionCredentialProvider,
-        openAIModel: process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
+        openWebUIModel: process.env.OPENWEBUI_MODEL || process.env.OPENAI_MODEL || DEFAULT_OPENWEBUI_MODEL,
         openAIApiKey: process.env.OPENAI_API_KEY || null,
         openWebUIApiKey: process.env.OPENWEBUI_API_KEY || process.env.OPEN_WEBUI_API_KEY || null,
     };

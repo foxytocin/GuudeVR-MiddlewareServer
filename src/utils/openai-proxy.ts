@@ -145,7 +145,7 @@ export async function proxyOpenAIRequest(request: Request, options: ProxyOptions
     const resolvedOptions = options.defaultPath && !options.explicitEndpoint ? { ...options, explicitEndpoint: configuredEndpoint } : options;
     const targetUrl = buildTargetUrl(request, runtimeConfig.openAIEndpoint, resolvedOptions);
     const forwardHeaders = buildForwardHeaders(request, apiKey);
-    const bodyResult = await buildBody(request, targetUrl, service === 'chat' ? runtimeConfig.openAIModel : '', !!options.legacyChatTransform);
+    const bodyResult = await buildBody(request, targetUrl, service === 'chat' ? runtimeConfig.openWebUIModel : '', !!options.legacyChatTransform);
 
     if ('error' in bodyResult) return bodyResult.error;
     if (bodyResult.contentType) {
