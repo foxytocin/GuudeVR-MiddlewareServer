@@ -78,7 +78,6 @@ model AppConfig {
   updatedAt                DateTime @updatedAt
   stableDiffusionServer    String?  @db.Text
   stableDiffusionBasicAuth String?  @db.Text
-  openAIEndpoint           String?  @db.Text
   openAIChatEndpoint       String?  @db.Text
   openAIChatCredentialProvider String? @db.VarChar(32)
   openAITtsEndpoint        String?  @db.Text

@@ -6,6 +6,7 @@ import { getAllStoriesWithImageFlag } from '@/actions/prisma-lesson-handler';
 import AdminStoryList from '@/components/admin-story-list';
 import { getRuntimeAiConfig, updateAppConfig } from '@/actions/app-config';
 import ConfigTestAction from '@/components/config-test-action';
+import AdminSpeechTestPanel from '@/components/admin-speech-test-panel';
 import requestOnlyImage from '@/actions/request-only-image';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 import { MiddlewareServerRequest } from '@/types';
@@ -72,7 +73,6 @@ const UserPage = async () => {
     const handleOpenAISettingsSubmit = async (values: FormData) => {
         'use server';
 
-        const openAIEndpoint = values.get('openAIEndpoint')?.toString() ?? '';
         const openAIChatEndpoint = values.get('openAIChatEndpoint')?.toString() ?? '';
         const openAIChatCredentialProvider = values.get('openAIChatCredentialProvider')?.toString() ?? 'openai';
         const openAITtsEndpoint = values.get('openAITtsEndpoint')?.toString() ?? '';
@@ -86,7 +86,6 @@ const UserPage = async () => {
         const openWebUIApiKey = openWebUIApiKeyInput === maskedOpenWebUIApiKey ? undefined : openWebUIApiKeyInput;
 
         await updateAppConfig({
-            openAIEndpoint,
             openAIChatEndpoint,
             openAIChatCredentialProvider,
             openAITtsEndpoint,
@@ -345,18 +344,6 @@ const UserPage = async () => {
                                 className="mt-1 w-full rounded border border-gray-300 p-2"
                             />
                         </div>
-                        <div className="mb-4">
-                            <label htmlFor="openAIEndpoint" className="block text-sm font-medium text-gray-700">
-                                OPTIONAL_BASE_URL_FALLBACK
-                            </label>
-                            <input
-                                name="openAIEndpoint"
-                                type="text"
-                                defaultValue={runtimeConfig?.openAIEndpoint || ''}
-                                placeholder="https://api.openai.com/v1 oder https://.../api"
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
-                        </div>
                         <div className="mb-4 rounded bg-gray-50 p-3 text-sm text-gray-700">
                             Jeder Endpoint nutzt die vollständige URL aus dem Feld. Das Dropdown bestimmt nur, ob für diesen Endpoint der OpenAI- oder der Open-WebUI-API-Key gesendet wird.
                         </div>
@@ -367,6 +354,7 @@ const UserPage = async () => {
                             <ConfigTestAction action={handleOpenAITest} label="Test Chat Endpoint" pendingLabel="Teste Chat Endpoint..." />
                         </div>
                     </form>
+                    <AdminSpeechTestPanel />
                 </div>
             </div>
             <div className="w-full flex justify-center">

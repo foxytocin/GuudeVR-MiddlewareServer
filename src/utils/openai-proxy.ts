@@ -3,12 +3,14 @@ import { getRuntimeAiConfig } from '@/actions/app-config';
 import { DEFAULT_OPENAI_ENDPOINT, buildOpenAIUrl, resolveConfiguredOpenAIEndpoint, resolveRuntimeServiceConfig } from '@/utils/runtime-ai';
 
 type JsonObject = Record<string, unknown>;
+type RuntimeAiService = 'chat' | 'tts' | 'transcription';
 
 type ProxyOptions = {
     pathSegments?: string[];
     defaultPath?: string;
     legacyChatTransform?: boolean;
     explicitEndpoint?: string | null;
+    service?: RuntimeAiService;
 };
 
 const BLOCKED_FORWARD_HEADERS = new Set(['authorization', 'host', 'content-length', 'connection']);
@@ -70,10 +72,13 @@ function shouldInjectDefaultModel(targetUrl: URL) {
 function buildTargetUrl(request: Request, openAIEndpoint: string, options: ProxyOptions) {
     const { pathSegments = [], defaultPath, explicitEndpoint } = options;
     const incomingUrl = new URL(request.url);
+    const requestedPath = pathSegments.length > 0 ? `/${pathSegments.join('/')}` : '';
 
     const configuredTarget =
         explicitEndpoint
-            ? resolveConfiguredOpenAIEndpoint(explicitEndpoint, openAIEndpoint, defaultPath || '/chat/completions')
+            ? !requestedPath || (defaultPath && requestedPath === defaultPath)
+                ? resolveConfiguredOpenAIEndpoint(explicitEndpoint, openAIEndpoint, defaultPath || '/chat/completions')
+                : buildOpenAIUrl(explicitEndpoint, requestedPath)
             : pathSegments.length > 0
             ? buildOpenAIUrl(openAIEndpoint, pathSegments.join('/'))
             : defaultPath
@@ -130,16 +135,17 @@ async function buildBody(request: Request, targetUrl: URL, defaultModel: string,
 
 export async function proxyOpenAIRequest(request: Request, options: ProxyOptions = {}) {
     const runtimeConfig = await getRuntimeAiConfig();
-    const { endpoint: configuredChatEndpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, 'chat');
+    const service = options.service || 'chat';
+    const { endpoint: configuredEndpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, service);
 
     if (!apiKey) {
         return NextResponse.json({ error: `${credentialProvider} api key is not configured.` }, { status: 500 });
     }
 
-    const resolvedOptions = options.defaultPath === '/chat/completions' && !options.explicitEndpoint ? { ...options, explicitEndpoint: configuredChatEndpoint } : options;
+    const resolvedOptions = options.defaultPath && !options.explicitEndpoint ? { ...options, explicitEndpoint: configuredEndpoint } : options;
     const targetUrl = buildTargetUrl(request, runtimeConfig.openAIEndpoint, resolvedOptions);
     const forwardHeaders = buildForwardHeaders(request, apiKey);
-    const bodyResult = await buildBody(request, targetUrl, runtimeConfig.openAIModel, !!options.legacyChatTransform);
+    const bodyResult = await buildBody(request, targetUrl, service === 'chat' ? runtimeConfig.openAIModel : '', !!options.legacyChatTransform);
 
     if ('error' in bodyResult) return bodyResult.error;
     if (bodyResult.contentType) {
