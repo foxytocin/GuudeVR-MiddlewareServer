@@ -15,13 +15,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if ('response' in guard) return guard.response;
 
     try {
-        // Optional Performance-Parameter aus Query oder ENV
+        // Legacy-OpenAI-Parameter bleiben als Kompatibilitaetsschicht erhalten und werden intern auf SD-Settings gemappt.
         const url = new URL(request.url);
         const qp = url.searchParams;
         const sizeParam = qp.get('size') || process.env.OPENAI_IMAGES_SIZE || '1024x1024';
         const qualityParam = qp.get('quality') || process.env.OPENAI_IMAGES_QUALITY || 'standard';
         const styleParam = qp.get('style') || process.env.OPENAI_IMAGES_STYLE || 'vivid';
-        const modelParam = qp.get('model') || process.env.OPENAI_IMAGES_MODEL || undefined;
+        const widthParam = qp.get('w') || qp.get('width') || undefined;
+        const heightParam = qp.get('h') || qp.get('height') || undefined;
+        const stepsParam = qp.get('steps') || undefined;
         const fmtParam = (qp.get('fmt') || process.env.STORY_IMAGE_FMT || 'webp').toLowerCase();
         const outQuality = Number(qp.get('q') || process.env.STORY_IMAGE_QUALITY || '70');
         const maxEdge = Number(qp.get('max') || process.env.STORY_IMAGE_MAX || '1024');
@@ -30,10 +32,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             size: sizeParam,
             quality: qualityParam,
             style: styleParam,
-            model: modelParam,
             targetFormat: fmtOverride,
             qualityValue: outQuality,
             maxEdge,
+            width: widthParam,
+            height: heightParam,
+            steps: stepsParam,
         });
 
         return NextResponse.json({ success: true, id: result.id });

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import axios from 'axios';
 import MyPrismaClient from '@/utils/prisma-client';
+import { getRuntimeAiConfig } from '@/actions/app-config';
+import { buildOpenAIUrl } from '@/utils/runtime-ai';
 
 type HistoryTurn = { role: 'user' | 'assistant'; content: string };
 
@@ -16,7 +18,8 @@ function extractJson(text: string): any | null {
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const apiKey = process.env.OPENAI_API_KEY;
+    const { openAIApiKey, openAIEndpoint, openAIModel } = await getRuntimeAiConfig();
+    const apiKey = openAIApiKey;
     if (!apiKey) return NextResponse.json({ error: 'OPENAI_API_KEY fehlt' }, { status: 500 });
 
     const { id } = await params;
@@ -96,9 +99,9 @@ Verwende Deutsch, bleib maximal 2 Sätze lang.`;
 
     try {
         const response = await axios.post(
-            'https://api.openai.com/v1/chat/completions',
+            buildOpenAIUrl(openAIEndpoint, '/chat/completions'),
             {
-                model: typeof body?.model === 'string' ? body.model : 'gpt-4o',
+                model: typeof body?.model === 'string' ? body.model : openAIModel,
                 temperature: 0.2,
                 messages,
             },

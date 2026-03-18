@@ -1,10 +1,12 @@
 'use server';
 
 import axios from 'axios';
+import { getRuntimeAiConfig } from '@/actions/app-config';
+import { buildOpenAIUrl } from '@/utils/runtime-ai';
 
 export async function generateOpenAIImageBase64(prompt: string, opts?: { size?: '256x256'|'512x512'|'1024x1024'; quality?: 'standard'|'hd'; style?: 'vivid'|'natural'; model?: string }): Promise<string> {
-    const OPEN_AI_KEY = process.env.OPENAI_API_KEY;
-    if (!OPEN_AI_KEY) throw new Error('OPENAI_API_KEY not configured');
+    const { openAIApiKey, openAIEndpoint } = await getRuntimeAiConfig();
+    if (!openAIApiKey) throw new Error('OPENAI_API_KEY not configured');
     const OPENAI_ORG = process.env.OPENAI_ORG_ID || process.env.OPENAI_ORGANIZATION_ID;
 
     // Defensive: trim and clamp overly long prompts
@@ -16,7 +18,7 @@ export async function generateOpenAIImageBase64(prompt: string, opts?: { size?: 
     const style = opts?.style ?? 'vivid';
     const model = opts?.model ?? process.env.OPENAI_IMAGES_MODEL ?? 'gpt-image-1';
 
-    const endpoint = 'https://api.openai.com/v1/images/generations';
+    const endpoint = buildOpenAIUrl(openAIEndpoint, '/images/generations');
 
     try {
         const res = await axios.post(
@@ -33,7 +35,7 @@ export async function generateOpenAIImageBase64(prompt: string, opts?: { size?: 
             {
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${OPEN_AI_KEY}`,
+                    Authorization: `Bearer ${openAIApiKey}`,
                     ...(OPENAI_ORG ? { 'OpenAI-Organization': OPENAI_ORG } : {}),
                 },
                 timeout: 120000,

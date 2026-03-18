@@ -325,7 +325,7 @@ export default function StoryPage({ params }: PageProps) {
         } finally {
             if (button) {
                 button.disabled = false;
-                button.innerText = 'Umgebung (SD, 2:1) erstellen';
+                button.innerText = 'Umgebungsbild erstellen';
             }
         }
     }
@@ -702,7 +702,7 @@ export default function StoryPage({ params }: PageProps) {
                                             disabled={!descriptionAvailable || !canEdit}
                                             className={`text-xs rounded px-3 py-1 transition ${descriptionAvailable && canEdit ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
                                         >
-                                            Umgebung (SD, 2:1) erstellen
+                                            Umgebungsbild erstellen
                                         </button>
                                         <button
                                             type="button"
@@ -1920,18 +1920,13 @@ function StoryItemCard({
                                             ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                             : isBranchItem
                                               ? 'bg-gray-100 text-gray-600 group-branch-hover:bg-red-100 group-branch-hover:text-red-700 hover:bg-red-200'
-                                            : 'bg-gray-100 text-gray-600 group-main-hover:bg-red-100 group-main-hover:text-red-700 hover:bg-red-200'
+                                              : 'bg-gray-100 text-gray-600 group-main-hover:bg-red-100 group-main-hover:text-red-700 hover:bg-red-200'
                                     }`}
                                 >
                                     Löschen
                                 </button>
                             )}
-                            <button
-                                type="button"
-                                disabled={testBusy || readOnly}
-                                onClick={() => void startTestFlow()}
-                                className={`text-xs rounded px-2 py-1 transition ${testBusy || readOnly ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
-                            >
+                            <button type="button" disabled={testBusy || readOnly} onClick={() => void startTestFlow()} className={`text-xs rounded px-2 py-1 transition ${testBusy || readOnly ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
                                 {testBusy ? 'Startet...' : 'Testen'}
                             </button>
                             <button
@@ -2175,10 +2170,7 @@ function StoryItemCard({
 
             {testModalOpen && (
                 <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/50 px-3 py-6" onClick={closeTestModal}>
-                    <div
-                        className="w-full max-w-2xl rounded-lg bg-white shadow-xl border border-slate-200 relative overflow-hidden modal-fade-in"
-                        onClick={(e) => e.stopPropagation()}
-                    >
+                    <div className="w-full max-w-2xl rounded-lg bg-white shadow-xl border border-slate-200 relative overflow-hidden modal-fade-in" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
                             <div>
                                 <p className="text-xs uppercase tracking-wide text-slate-500">Story-Item testen</p>
@@ -2197,15 +2189,7 @@ function StoryItemCard({
                                               : 'bg-slate-100 text-slate-700 border-slate-200'
                                 }`}
                             >
-                                {testStatus === 'playing'
-                                    ? 'Spielt Instruction...'
-                                    : testStatus === 'listening'
-                                      ? 'Hört zu'
-                                      : testStatus === 'evaluating'
-                                        ? 'Bewertet...'
-                                        : testStatus === 'success'
-                                          ? 'Erfolgreich'
-                                          : 'Bereit'}
+                                {testStatus === 'playing' ? 'Spielt Instruction...' : testStatus === 'listening' ? 'Hört zu' : testStatus === 'evaluating' ? 'Bewertet...' : testStatus === 'success' ? 'Erfolgreich' : 'Bereit'}
                             </span>
                         </div>
 
@@ -2216,8 +2200,7 @@ function StoryItemCard({
                             </div>
                             {!item.isBranchingPoint && item.talkToAssistantExpectedResult && (
                                 <p className="text-xs text-slate-500">
-                                    Erwartetes Ergebnis:{' '}
-                                    <span className="font-medium text-slate-700">{item.talkToAssistantExpectedResult}</span>
+                                    Erwartetes Ergebnis: <span className="font-medium text-slate-700">{item.talkToAssistantExpectedResult}</span>
                                 </p>
                             )}
 
@@ -2234,15 +2217,7 @@ function StoryItemCard({
                                 >
                                     {listening ? 'Aufnahme stoppen' : testStatus === 'success' ? 'Test abgeschlossen' : 'Antwort aufnehmen'}
                                 </button>
-                                <p className="text-xs text-slate-600 m-0">
-                                    {testStatus === 'playing'
-                                        ? 'Instruction wird abgespielt...'
-                                        : testStatus === 'evaluating'
-                                          ? 'KI bewertet deine Antwort...'
-                                          : listening
-                                            ? 'Sprich jetzt, klicke erneut zum Stoppen.'
-                                            : 'Nach dem Anhören antworten.'}
-                                </p>
+                                <p className="text-xs text-slate-600 m-0">{testStatus === 'playing' ? 'Instruction wird abgespielt...' : testStatus === 'evaluating' ? 'KI bewertet deine Antwort...' : listening ? 'Sprich jetzt, klicke erneut zum Stoppen.' : 'Nach dem Anhören antworten.'}</p>
                                 <div className="rounded border border-slate-200 bg-slate-50 p-3 min-h-[64px]">
                                     <div className="text-[11px] uppercase tracking-wide text-slate-600 mb-1">Live-Transkript</div>
                                     <p className="text-sm text-slate-900 whitespace-pre-line">{liveTranscript || 'Noch nichts erkannt...'}</p>
@@ -2250,63 +2225,25 @@ function StoryItemCard({
                             </div>
 
                             {testReply && (
-                                <div
-                                    className={`rounded border p-3 ${
-                                        evalStatus === 'success'
-                                            ? 'border-emerald-200 bg-emerald-50'
-                                            : evalStatus === 'error'
-                                              ? 'border-red-200 bg-red-50'
-                                              : 'border-amber-200 bg-amber-50'
-                                    }`}
-                                >
+                                <div className={`rounded border p-3 ${evalStatus === 'success' ? 'border-emerald-200 bg-emerald-50' : evalStatus === 'error' ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}>
                                     <div className="flex items-center justify-between mb-1">
-                                        <div
-                                            className={`text-[11px] uppercase tracking-wide ${
-                                                evalStatus === 'success'
-                                                    ? 'text-emerald-700'
-                                                    : evalStatus === 'error'
-                                                      ? 'text-red-700'
-                                                      : 'text-amber-700'
-                                            }`}
-                                        >
-                                            KI-Antwort
-                                        </div>
+                                        <div className={`text-[11px] uppercase tracking-wide ${evalStatus === 'success' ? 'text-emerald-700' : evalStatus === 'error' ? 'text-red-700' : 'text-amber-700'}`}>KI-Antwort</div>
                                         {testPath && (
-                                            <span
-                                                className={`text-[11px] rounded-full px-2 py-0.5 ${
-                                                    evalStatus === 'success'
-                                                        ? 'bg-emerald-100 text-emerald-700'
-                                                        : evalStatus === 'error'
-                                                          ? 'bg-red-100 text-red-700'
-                                                          : 'bg-amber-100 text-amber-700'
-                                                }`}
-                                            >
-                                                Pfad {testPath} wird eingeschlagen
-                                            </span>
+                                            <span className={`text-[11px] rounded-full px-2 py-0.5 ${evalStatus === 'success' ? 'bg-emerald-100 text-emerald-700' : evalStatus === 'error' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>Pfad {testPath} wird eingeschlagen</span>
                                         )}
                                     </div>
-                                    <p
-                                        className={`text-sm whitespace-pre-line ${
-                                            evalStatus === 'success'
-                                                ? 'text-emerald-900'
-                                                : evalStatus === 'error'
-                                                  ? 'text-red-900'
-                                                  : 'text-amber-900'
-                                        }`}
-                                    >
-                                        {testReply}
-                                    </p>
+                                    <p className={`text-sm whitespace-pre-line ${evalStatus === 'success' ? 'text-emerald-900' : evalStatus === 'error' ? 'text-red-900' : 'text-amber-900'}`}>{testReply}</p>
                                 </div>
                             )}
                             {testError && <div className="text-sm text-red-600">{testError}</div>}
                         </div>
 
-                            <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                                <button onClick={closeTestModal} className="text-sm px-3 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200">
-                                    Schließen
-                                </button>
-                                {testStatus === 'success' && <span className="text-xs text-emerald-700 font-semibold">Test erfolgreich</span>}
-                            </div>
+                        <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <button onClick={closeTestModal} className="text-sm px-3 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200">
+                                Schließen
+                            </button>
+                            {testStatus === 'success' && <span className="text-xs text-emerald-700 font-semibold">Test erfolgreich</span>}
+                        </div>
                     </div>
                 </div>
             )}

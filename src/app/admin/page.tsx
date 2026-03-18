@@ -1,10 +1,41 @@
 import Link from 'next/link';
+import { revalidatePath } from 'next/cache';
 import { getAllAccessEntries } from '@/actions/prisma-accesstoken-handler';
 import { EditAccessTokenFromDbButton } from '@/components/buttons.component';
 import { getAllStoriesWithImageFlag } from '@/actions/prisma-lesson-handler';
 import AdminStoryList from '@/components/admin-story-list';
+import { getRuntimeAiConfig, updateAppConfig } from '@/actions/app-config';
+import ConfigTestAction from '@/components/config-test-action';
+import requestOnlyImage from '@/actions/request-only-image';
+import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
+import { MiddlewareServerRequest } from '@/types';
 import { isLoggedInAsAdmin } from '@/utils/helper';
 import { redirect } from 'next/navigation';
+
+type ConfigTestResult = {
+    state: string;
+    message: string;
+};
+
+const withTimeout = async <T,>(promise: Promise<T>, timeoutMs: number, timeoutMessage: string): Promise<T> => {
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs);
+    });
+
+    try {
+        return await Promise.race([promise, timeoutPromise]);
+    } finally {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+    }
+};
+
+const maskSecret = (value?: string | null) => {
+    if (!value) return '';
+    if (value.length <= 6) return '*'.repeat(value.length);
+    return `${value.slice(0, 3)}***${value.slice(-3)}`;
+};
 
 const UserPage = async () => {
     const admin = await isLoggedInAsAdmin();
@@ -12,6 +43,113 @@ const UserPage = async () => {
 
     const tokens = await getAllAccessEntries();
     const stories = (await getAllStoriesWithImageFlag()) ?? [];
+    const runtimeConfig = await getRuntimeAiConfig();
+
+    const maskedStableDiffusionBasicAuth = maskSecret(runtimeConfig?.stableDiffusionBasicAuth);
+    const maskedOpenAIApiKey = maskSecret(runtimeConfig?.openAIApiKey);
+
+    const handleStableDiffusionSettingsSubmit = async (values: FormData) => {
+        'use server';
+
+        const stableDiffusionServer = values.get('stableDiffusionServer')?.toString() ?? '';
+        const stableDiffusionBasicAuthInput = values.get('stableDiffusionBasicAuth')?.toString() ?? '';
+        const stableDiffusionBasicAuth = stableDiffusionBasicAuthInput === maskedStableDiffusionBasicAuth ? undefined : stableDiffusionBasicAuthInput;
+
+        await updateAppConfig({
+            stableDiffusionServer,
+            stableDiffusionBasicAuth,
+        });
+
+        revalidatePath('/admin');
+    };
+
+    const handleOpenAISettingsSubmit = async (values: FormData) => {
+        'use server';
+
+        const openAIEndpoint = values.get('openAIEndpoint')?.toString() ?? '';
+        const openAIModel = values.get('openAIModel')?.toString() ?? '';
+        const openAIApiKeyInput = values.get('openAIApiKey')?.toString() ?? '';
+        const openAIApiKey = openAIApiKeyInput === maskedOpenAIApiKey ? undefined : openAIApiKeyInput;
+
+        await updateAppConfig({
+            openAIEndpoint,
+            openAIModel,
+            openAIApiKey,
+        });
+
+        revalidatePath('/admin');
+    };
+
+    const handleStableDiffusionTest = async (_previousState: ConfigTestResult): Promise<ConfigTestResult> => {
+        'use server';
+
+        const start = Date.now();
+        let state = 'error';
+        let message = 'Stable Diffusion Test fehlgeschlagen.';
+
+        try {
+            const data: MiddlewareServerRequest = {
+                language: 'German',
+                creator: 'Admin-Test',
+                canvasId: 'admin-test',
+                playerNetId: 'admin-test',
+                spokenText: 'simple red circle on white background',
+                prompt: 'simple red circle on white background',
+                negativePrompt: '',
+                stylePrompt: '{prompt}',
+                negativeStylePrompt: '',
+                finalPrompt: '',
+                finalNegativePrompt: '',
+                fuelsId: 'admin-test',
+                steps: 5,
+                batchSize: 1,
+            };
+
+            const imageResponse = await withTimeout(requestOnlyImage(data), 30000, 'Stable Diffusion Test Timeout nach 30 Sekunden.');
+
+            if (!imageResponse?.imageBase64) {
+                message = 'Stable Diffusion Test fehlgeschlagen: Keine Bilddaten erhalten.';
+            } else {
+                state = 'ok';
+                message = `Stable Diffusion Test erfolgreich (${Date.now() - start} ms). Bild wurde erzeugt.`;
+            }
+        } catch (error: any) {
+            message = `Stable Diffusion Test fehlgeschlagen: ${error?.message || 'Unbekannter Fehler'}`;
+        }
+
+        return { state, message };
+    };
+
+    const handleOpenAITest = async (_previousState: ConfigTestResult): Promise<ConfigTestResult> => {
+        'use server';
+
+        const start = Date.now();
+        let state = 'error';
+        let message = 'LLM Test fehlgeschlagen.';
+
+        try {
+            const response: any = await withTimeout(
+                getAnswerFromChatGPT({
+                    content: 'You are a concise assistant.',
+                    prompt: 'Antworte bitte nur mit: OK',
+                }),
+                30000,
+                'LLM Test Timeout nach 30 Sekunden.',
+            );
+
+            const answer = response?.choices?.[0]?.message?.content?.toString()?.trim() || '';
+            if (!answer) {
+                message = 'LLM Test fehlgeschlagen: Keine Antwort im Standard-Format erhalten.';
+            } else {
+                state = 'ok';
+                message = `LLM Test erfolgreich (${Date.now() - start} ms). Antwort: ${answer.slice(0, 120)}`;
+            }
+        } catch (error: any) {
+            message = `LLM Test fehlgeschlagen: ${error?.message || 'Unbekannter Fehler'}`;
+        }
+
+        return { state, message };
+    };
 
     return (
         <>
@@ -33,6 +171,94 @@ const UserPage = async () => {
                             Manage Stories
                         </Link>
                     </div>
+                </div>
+            </div>
+            <div className="w-full flex justify-center">
+                <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
+                    <h1 className="text-2xl font-semibold mb-6">Bildgenerierung (Stable Diffusion)</h1>
+                    <form action={handleStableDiffusionSettingsSubmit}>
+                        <div className="mb-4">
+                            <label htmlFor="stableDiffusionServer" className="block text-sm font-medium text-gray-700">
+                                STABLE_DIFFUSION_SERVER
+                            </label>
+                            <input
+                                name="stableDiffusionServer"
+                                defaultValue={runtimeConfig?.stableDiffusionServer || ''}
+                                placeholder="https://... oder .../sdapi/v1/txt2img"
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="stableDiffusionBasicAuth" className="block text-sm font-medium text-gray-700">
+                                STABLE_DIFFUSION_BASIC_AUTH
+                            </label>
+                            <input
+                                name="stableDiffusionBasicAuth"
+                                type="text"
+                                defaultValue={maskedStableDiffusionBasicAuth}
+                                placeholder="username:password"
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
+                        <div className="flex gap-2">
+                            <button type="submit" className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">
+                                Save Stable Diffusion Settings
+                            </button>
+                            <ConfigTestAction action={handleStableDiffusionTest} label="Test Stable Diffusion Verbindung" pendingLabel="Teste Stable Diffusion..." />
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div className="w-full flex justify-center">
+                <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
+                    <h1 className="text-2xl font-semibold mb-6">Text/LLM und OpenAI-Proxy</h1>
+                    <form action={handleOpenAISettingsSubmit}>
+                        <div className="mb-4">
+                            <label htmlFor="openAIEndpoint" className="block text-sm font-medium text-gray-700">
+                                OPENAI_ENDPOINT
+                            </label>
+                            <input
+                                name="openAIEndpoint"
+                                type="text"
+                                defaultValue={runtimeConfig?.openAIEndpoint || ''}
+                                placeholder="https://api.openai.com/v1/chat/completions oder kompatibler Endpoint"
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="openAIModel" className="block text-sm font-medium text-gray-700">
+                                OPENAI_MODEL
+                            </label>
+                            <input
+                                name="openAIModel"
+                                type="text"
+                                defaultValue={runtimeConfig?.openAIModel || ''}
+                                placeholder="gpt-4o"
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="openAIApiKey" className="block text-sm font-medium text-gray-700">
+                                OPENAI_API_KEY
+                            </label>
+                            <input
+                                name="openAIApiKey"
+                                type="text"
+                                defaultValue={maskedOpenAIApiKey}
+                                placeholder="sk-..."
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
+                        <div className="mb-4 rounded bg-gray-50 p-3 text-sm text-gray-700">
+                            Proxy-Routen: <code>/api/chatgpt-proxy</code> fuer Legacy-Chat-Requests und <code>/api/openai-proxy/[...path]</code> fuer generisches Durchreichen an kompatible OpenAI-Endpunkte.
+                        </div>
+                        <div className="flex gap-2">
+                            <button type="submit" className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">
+                                Save OpenAI Settings
+                            </button>
+                            <ConfigTestAction action={handleOpenAITest} label="Test OpenAI Verbindung" pendingLabel="Teste OpenAI..." />
+                        </div>
+                    </form>
                 </div>
             </div>
             <div className="w-full flex justify-center">

@@ -1,10 +1,16 @@
 import axios from 'axios';
 import { StableDiffsuionRequest, MiddlewareServerRequest } from '@/types';
+import { getRuntimeAiConfig } from '@/actions/app-config';
+import { buildStableDiffusionTxt2ImgUrl } from '@/utils/runtime-ai';
 
 export default async function StableDiffusion(data: MiddlewareServerRequest) {
     try {
-        const stableDiffusionUrl = `${process.env.STABLE_DIFFUSION_SERVER}/sdapi/v1/txt2img`;
-        const token = Buffer.from(process.env.STABLE_DIFFUSION_LOGIN, 'utf8').toString('base64');
+        const { stableDiffusionServer, stableDiffusionBasicAuth } = await getRuntimeAiConfig();
+        const stableDiffusionUrl = buildStableDiffusionTxt2ImgUrl(stableDiffusionServer);
+        if (!stableDiffusionUrl || !stableDiffusionBasicAuth) {
+            throw new Error('STABLE_DIFFUSION_SERVER and STABLE_DIFFUSION_BASIC_AUTH must be set');
+        }
+        const token = Buffer.from(stableDiffusionBasicAuth, 'utf8').toString('base64');
         const headers = {
             headers: {
                 Authorization: `Basic ${token}`,

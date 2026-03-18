@@ -3,7 +3,9 @@
 import axios from 'axios';
 import MyPrismaClient from '@/utils/prisma-client';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
+import { getRuntimeAiConfig } from '@/actions/app-config';
 import { compressBase64 } from '@/utils/image-compress';
+import { buildStableDiffusionTxt2ImgUrl } from '@/utils/runtime-ai';
 
 type EnvPanoramaOverrides = {
     width?: number | string | null;
@@ -57,12 +59,13 @@ export async function generateEnvironmentPanoramaForStory(storyId: number, overr
     const height = Math.max(256, toNum(overrides.height, defH));
     const steps = Math.max(15, toNum(overrides.steps, defSteps));
 
-    // Call Stable Diffusion (reuse server configured in env)
-    const stableDiffusionUrl = `${process.env.STABLE_DIFFUSION_SERVER}/sdapi/v1/txt2img`;
-    if (!process.env.STABLE_DIFFUSION_LOGIN || !process.env.STABLE_DIFFUSION_SERVER) {
+    // Call Stable Diffusion via runtime config
+    const { stableDiffusionServer, stableDiffusionBasicAuth } = await getRuntimeAiConfig();
+    const stableDiffusionUrl = buildStableDiffusionTxt2ImgUrl(stableDiffusionServer);
+    if (!stableDiffusionBasicAuth || !stableDiffusionUrl) {
         throw new Error('Stable Diffusion Server nicht konfiguriert');
     }
-    const token = Buffer.from(process.env.STABLE_DIFFUSION_LOGIN, 'utf8').toString('base64');
+    const token = Buffer.from(stableDiffusionBasicAuth, 'utf8').toString('base64');
 
     async function tryGenerate(w: number, h: number, s: number) {
         const body = {

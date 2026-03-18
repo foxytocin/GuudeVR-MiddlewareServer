@@ -11,23 +11,53 @@ from pathlib import Path
 from datetime import datetime
 import time
 import socket
+import os
 
 from libcloud.compute.types import Provider
 from libcloud.compute.providers import get_driver
 from libcloud.compute.ssh import ParamikoSSHClient
 
+def _load_env_file(path):
+    env_path = Path(path)
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text().splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("\"'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+def _require_env(key):
+    value = os.environ.get(key, "").strip()
+    if not value:
+        raise SystemExit(f"Pflichtvariable fehlt: {key} (in lokaler .env oder Prozess-ENV setzen).")
+    return value
+
+def _env_bool(key, default=True):
+    value = os.environ.get(key)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+_load_env_file(Path(__file__).with_name(".env"))
+
 # -----------------------------------------------------------------------------
-# Konfiguration (hart verdrahtet für Demo/CI-Jobs); in echten Projekten aus ENV
+# Konfiguration (OpenStack-Auth aus lokaler .env / Prozess-ENV)
 # -----------------------------------------------------------------------------
 CONFIG = {
     "openstack": {
-        "auth_url": "https://h-da.cloud:13000",
-        "username": "hda11173",
-        "password": "V]dy(Z%6W/MZW<\"Zcw",
-        "project_name": "guudevr",
-        "user_domain_name": "h-da.de",
-        "project_domain_name": "h-da.de",
-        "region": "eu-central",
+        "auth_url": _require_env("OPENSTACK_AUTH_URL"),
+        "username": _require_env("OPENSTACK_USERNAME"),
+        "password": _require_env("OPENSTACK_PASSWORD"),
+        "project_name": _require_env("OPENSTACK_PROJECT_NAME"),
+        "user_domain_name": _require_env("OPENSTACK_USER_DOMAIN_NAME"),
+        "project_domain_name": _require_env("OPENSTACK_PROJECT_DOMAIN_NAME"),
+        "region": _require_env("OPENSTACK_REGION"),
+        "verify_ssl": _env_bool("OPENSTACK_VERIFY_SSL", True),
     },
     "node": {
         "name":    "guudevr-dev",
@@ -49,6 +79,7 @@ CONFIG = {
         "ssh_user": "ubuntu",
         "ssh_key_private_local": str(Path.home() / ".ssh" / "OpenStack"),  # privater Key zum DEPLYEN
         "install_script_local":  str(Path(__file__).with_name("install.sh")),
+        "deploy_env_local": str(Path(__file__).with_name(".env.deploy")),
         "remote_log": "/var/log/guudevr-install.log",
         # SSL vorerst deaktiviert (Let's Encrypt Rate-Limit)
         "install_flags": ["python", "node", "mysql", "apache", "server"],
@@ -352,7 +383,7 @@ def _wait_for_ssh(host, port=22, timeout=300, poll=3):
     raise TimeoutError(f"SSH auf {host}:{port} nicht erreichbar.")
 
 # --------------- Deployment (ohne deploy_node) ---------------
-def _upload_and_run(ip, ssh_user, local_key_path, install_local, remote_log, install_flags=None):
+def _upload_and_run(ip, ssh_user, local_key_path, install_local, deploy_env_local, remote_log, install_flags=None):
     remote_home = f"/home/{ssh_user}"
     client = _connect_ssh(ip, ssh_user, local_key_path)
 
@@ -379,6 +410,19 @@ def _upload_and_run(ip, ssh_user, local_key_path, install_local, remote_log, ins
         f"chmod +x {remote_home}/install.sh",
         desc="install.sh ausführbar machen",
     )
+    deploy_env_path = Path(deploy_env_local)
+    if not deploy_env_path.exists():
+        raise SystemExit(
+            f"Deploy-ENV nicht gefunden: {deploy_env_path}. "
+            f"Lege lokal eine .env.deploy an (siehe .env.deploy.example)."
+        )
+    remote_env_file = f"{remote_home}/.guudevr-deploy.env"
+    _upload_file(client, deploy_env_path, remote_env_file, mode="w")
+    _run_checked(
+        client,
+        f"chmod 600 {remote_env_file}",
+        desc="Deploy-ENV Berechtigungen setzen",
+    )
 
     # Log-Verzeichnis + Start
     remote_log_dir = Path(remote_log).parent.as_posix()
@@ -390,6 +434,10 @@ def _upload_and_run(ip, ssh_user, local_key_path, install_local, remote_log, ins
         f"mkdir -p {remote_log_dir}; "
         f"touch {remote_log}; "
         f"chown {ssh_user}:{ssh_user} {remote_log}; "
+        f"trap \"rm -f {remote_env_file}\" EXIT; "
+        "set -a; "
+        f"source {remote_env_file}; "
+        "set +a; "
         f"{remote_home}/install.sh{flags_str}'"
     )
 
@@ -466,12 +514,15 @@ def main():
     ts("Deploy-Dateien übertragen & install.sh starten …")
     priv_key_local = Path(d["ssh_key_private_local"])
     install_local  = Path(d["install_script_local"])
+    deploy_env_local = Path(d["deploy_env_local"])
     remote_log     = d["remote_log"]
 
     if not priv_key_local.exists():
         warn(f"Lokaler privater Schlüssel nicht gefunden: {priv_key_local}")
     if not install_local.exists():
         warn(f"Lokales install.sh nicht gefunden: {install_local}")
+    if not deploy_env_local.exists():
+        warn(f"Lokale Deploy-ENV nicht gefunden: {deploy_env_local}")
 
     _wait_for_ssh(ssh_target, 22, timeout=600, poll=5)
     _upload_and_run(
@@ -479,6 +530,7 @@ def main():
         d["ssh_user"],
         str(priv_key_local),
         str(install_local),
+        str(deploy_env_local),
         remote_log,
         install_flags=d.get("install_flags"),
     )

@@ -44,13 +44,14 @@ SSH_HOME="/home/${SSH_USER}"
 TARGET_DIR="${TARGET_DIR:-${SSH_HOME}/GuudeVR}"
 
 # ---- App ENV ----
-OPENAI_API_KEY="OPENAI_API_KEY_REDACTED"
-OPENAI_IMAGES_MODEL="dall-e-3"
-STABLE_DIFFUSION_SERVER="https://sd.anfuchs.de"
-STABLE_DIFFUSION_LOGIN="SD_LOGIN_REDACTED"
-NEXTAUTH_SECRET="NEXTAUTH_SECRET_REDACTED"
-SSL_DOMAIN_DEFAULT='guudevr.de'
-SSL_MAIL="info@anfuchs.de"
+OPENAI_API_KEY="${OPENAI_API_KEY:-}"
+OPENAI_IMAGES_MODEL="${OPENAI_IMAGES_MODEL:-dall-e-3}"
+STABLE_DIFFUSION_SERVER="${STABLE_DIFFUSION_SERVER:-}"
+STABLE_DIFFUSION_LOGIN="${STABLE_DIFFUSION_LOGIN:-}"
+NEXTAUTH_SECRET="${NEXTAUTH_SECRET:-}"
+DATABASE_URL="${DATABASE_URL:-mysql://ubuntu:ubuntu@localhost:3306/guudevr}"
+SSL_DOMAIN_DEFAULT="${SSL_DOMAIN_DEFAULT:-guudevr.de}"
+SSL_MAIL="${SSL_MAIL:-}"
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -59,6 +60,12 @@ apt_fix(){ sudo dpkg --configure -a || true; sudo apt-get -f install -y || true;
 apt_refresh(){ retry sudo apt-get update -y || true; }
 apt_install(){ retry sudo apt-get install -y --no-install-recommends "$@"; }
 as_ubuntu(){ sudo -u "${SSH_USER}" -H bash -lc "$*"; }
+require_var(){
+  local var_name="$1"
+  if [[ -z "${!var_name:-}" ]]; then
+    die "Pflichtvariable ${var_name} ist nicht gesetzt (via ENV/.env.deploy)."
+  fi
+}
 
 # ===================== Args =====================
 while getopts 'i:' FLAG; do
@@ -260,10 +267,14 @@ do_mysql(){
 do_server(){
   log "Server: Clone + Build starten"
   clone_repo
+  require_var "OPENAI_API_KEY"
+  require_var "NEXTAUTH_SECRET"
+  require_var "STABLE_DIFFUSION_SERVER"
+  require_var "STABLE_DIFFUSION_LOGIN"
 
   # .env schreiben
   as_ubuntu "tee '${TARGET_DIR}/.env' >/dev/null" <<EOF
-DATABASE_URL=mysql://ubuntu:ubuntu@localhost:3306/guudevr
+DATABASE_URL=${DATABASE_URL}
 STABLE_DIFFUSION_SERVER=${STABLE_DIFFUSION_SERVER}
 STABLE_DIFFUSION_LOGIN=${STABLE_DIFFUSION_LOGIN}
 NEXT_PUBLIC_PRODUCTION_SERVER=${PRODUCTION_SERVER}

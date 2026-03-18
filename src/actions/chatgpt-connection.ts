@@ -1,18 +1,21 @@
 'use server';
 
 import axios from 'axios';
+import { getRuntimeAiConfig } from './app-config';
 
 export async function getAnswerFromChatGPT(data: any): Promise<any> {
-    const OPEN_AI_KEY = process.env.OPENAI_API_KEY;
-    const OPEN_AI_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
+    const { openAIApiKey, openAIEndpoint, openAIModel } = await getRuntimeAiConfig();
+    if (!openAIApiKey) {
+        throw new Error('OPENAI_API_KEY not configured');
+    }
 
     const prompt = data?.prompt;
     const content = data?.content || 'Hello, I am a helpful assistant.';
 
     const response = await axios.post(
-        OPEN_AI_ENDPOINT,
+        openAIEndpoint,
         {
-            model: data?.model || 'gpt-4o',
+            model: data?.model || openAIModel,
             temperature: data?.temperature ?? 0.7,
             messages: [
                 {
@@ -28,8 +31,8 @@ export async function getAnswerFromChatGPT(data: any): Promise<any> {
         {
             headers: {
                 'Content-Type': 'application/json',
-                Authorization: `Bearer ${OPEN_AI_KEY}`,
-            },
+                Authorization: `Bearer ${openAIApiKey}`,
+            }
         }
     );
 

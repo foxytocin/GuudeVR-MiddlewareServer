@@ -72,6 +72,17 @@ model Access {
   lessons         Lesson[]
 }
 
+model AppConfig {
+  id                       Int      @id
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  stableDiffusionServer    String?  @db.Text
+  stableDiffusionBasicAuth String?  @db.Text
+  openAIEndpoint           String?  @db.Text
+  openAIModel              String?  @db.Text
+  openAIApiKey             String?  @db.Text
+}
+
 model Story {
   id                 Int         @id @default(autoincrement())
   createdAt          DateTime    @default(now())

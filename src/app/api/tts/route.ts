@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import axios from 'axios';
+import { getRuntimeAiConfig } from '@/actions/app-config';
+import { buildOpenAIUrl } from '@/utils/runtime-ai';
 
 export async function POST(request: NextRequest) {
-    const apiKey = process.env.OPENAI_API_KEY;
+    const { openAIApiKey, openAIEndpoint } = await getRuntimeAiConfig();
+    const apiKey = openAIApiKey;
     if (!apiKey) {
         return NextResponse.json({ error: 'OPENAI_API_KEY fehlt' }, { status: 500 });
     }
@@ -23,7 +26,7 @@ export async function POST(request: NextRequest) {
 
     try {
         const response = await axios.post(
-            'https://api.openai.com/v1/audio/speech',
+            buildOpenAIUrl(openAIEndpoint, '/audio/speech'),
             { model, voice, input: text, format },
             {
                 responseType: 'arraybuffer',
