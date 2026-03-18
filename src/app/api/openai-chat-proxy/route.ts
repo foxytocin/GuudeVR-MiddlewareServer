@@ -1,9 +1,10 @@
 import { proxyOpenAIRequest } from '@/utils/openai-proxy';
 
-async function handle(request: Request, { params }: { params: Promise<{ path?: string[] }> }) {
-    const { path } = await params;
+function handle(request: Request) {
     return proxyOpenAIRequest(request, {
-        pathSegments: path || [],
+        defaultPath: '/chat/completions',
+        service: 'chat',
+        legacyChatTransform: true,
     });
 }
 
