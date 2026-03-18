@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import axios from 'axios';
 import { getRuntimeAiConfig } from '@/actions/app-config';
-import { buildOpenAIUrl } from '@/utils/runtime-ai';
+import { resolveRuntimeServiceConfig } from '@/utils/runtime-ai';
 
 export async function POST(request: NextRequest) {
-    const { openAIApiKey, openAIEndpoint } = await getRuntimeAiConfig();
-    const apiKey = openAIApiKey;
+    const runtimeConfig = await getRuntimeAiConfig();
+    const { endpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, 'tts');
     if (!apiKey) {
-        return NextResponse.json({ error: 'OPENAI_API_KEY fehlt' }, { status: 500 });
+        return NextResponse.json({ error: `${credentialProvider.toUpperCase()} API key fehlt` }, { status: 500 });
     }
 
     let body: any;
@@ -22,25 +21,54 @@ export async function POST(request: NextRequest) {
 
     const voice = typeof body?.voice === 'string' && body.voice.trim() ? body.voice.trim() : 'alloy';
     const model = typeof body?.model === 'string' && body.model.trim() ? body.model.trim() : 'gpt-4o-mini-tts';
-    const format = 'mp3';
+    const responseFormat = typeof body?.response_format === 'string' && body.response_format.trim() ? body.response_format.trim() : 'mp3';
+    const speed = typeof body?.speed === 'number' && Number.isFinite(body.speed) ? body.speed : 1;
 
     try {
-        const response = await axios.post(
-            buildOpenAIUrl(openAIEndpoint, '/audio/speech'),
-            { model, voice, input: text, format },
+        const response = await fetch(
+            endpoint,
             {
-                responseType: 'arraybuffer',
+                method: 'POST',
                 headers: {
                     Authorization: `Bearer ${apiKey}`,
                     'Content-Type': 'application/json',
                 },
+                body: JSON.stringify({
+                    model,
+                    voice,
+                    input: text,
+                    response_format: responseFormat,
+                    speed,
+                }),
             }
         );
 
-        const audioBase64 = Buffer.from(response.data, 'binary').toString('base64');
-        return NextResponse.json({ audioBase64, mime: 'audio/mpeg' });
+        if (!response.ok || !response.body) {
+            const errorText = await response.text().catch(() => '');
+            let errorMessage = 'TTS fehlgeschlagen';
+
+            if (errorText) {
+                try {
+                    const parsed = JSON.parse(errorText);
+                    errorMessage = parsed?.error?.message || parsed?.error || parsed?.message || errorMessage;
+                } catch {
+                    errorMessage = errorText;
+                }
+            }
+
+            return NextResponse.json({ error: errorMessage }, { status: response.status || 500 });
+        }
+
+        const headers = new Headers();
+        headers.set('Content-Type', response.headers.get('content-type') || 'audio/mpeg');
+        headers.set('Cache-Control', 'no-store');
+
+        return new NextResponse(response.body, {
+            status: response.status,
+            headers,
+        });
     } catch (e: any) {
         console.error('TTS fehlgeschlagen', e?.response?.data || e?.message || e);
-        return NextResponse.json({ error: 'TTS fehlgeschlagen' }, { status: 500 });
+        return NextResponse.json({ error: `TTS fehlgeschlagen (${credentialProvider})` }, { status: 500 });
     }
 }

@@ -1336,8 +1336,15 @@ function StoryItemCard({
     const speechRate = 1.05;
     const [conversation, setConversation] = useState<{ role: 'assistant' | 'user'; content: string }[]>([]);
     const audioRef = useRef<HTMLAudioElement | null>(null);
+    const audioUrlRef = useRef<string | null>(null);
     const audioStopResolverRef = useRef<(() => void) | null>(null);
     const testAbortRef = useRef<boolean>(false);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const mediaStreamRef = useRef<MediaStream | null>(null);
+    const mediaChunksRef = useRef<Blob[]>([]);
+    const transcriptSnapshotRef = useRef('');
+    const liveTranscriptSnapshotRef = useRef('');
+    const [externalRecording, setExternalRecording] = useState(false);
 
     useEffect(() => {
         if (!editing) {
@@ -1400,11 +1407,17 @@ function StoryItemCard({
     }, [transcript]);
 
     useEffect(() => {
+        transcriptSnapshotRef.current = transcript;
+    }, [transcript]);
+
+    useEffect(() => {
+        liveTranscriptSnapshotRef.current = liveTranscript;
+    }, [liveTranscript]);
+
+    useEffect(() => {
         return () => {
-            if (audioRef.current) {
-                audioRef.current.pause();
-                audioRef.current = null;
-            }
+            stopAudio();
+            cleanupMediaCapture();
             SpeechRecognition.stopListening();
         };
     }, []);
@@ -1453,6 +1466,8 @@ function StoryItemCard({
 
     // Pflichtfeld-Validierung: Instruction und Expected Result müssen gesetzt sein, bei Verzweigung auch A/B
     const requiredMissing = form.isBranchingPoint ? form.instructionText.trim() === '' || form.decisionExpectedResultA.trim() === '' || form.decisionExpectedResultB.trim() === '' : form.instructionText.trim() === '' || form.talkToAssistantExpectedResult.trim() === '';
+    const speechInputAvailable = supportsExternalTranscription() || browserSupportsSpeechRecognition;
+    const recordingActive = externalRecording || listening;
 
     async function createBranchItem(path: BranchPath) {
         if (!onCreateBranchItem || readOnly) return;
@@ -1533,18 +1548,233 @@ function StoryItemCard({
         }
     }
 
+    function stopAudio() {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+        }
+        if (audioUrlRef.current) {
+            URL.revokeObjectURL(audioUrlRef.current);
+            audioUrlRef.current = null;
+        }
+        if (audioStopResolverRef.current) {
+            audioStopResolverRef.current();
+            audioStopResolverRef.current = null;
+        }
+    }
+
+    function cleanupMediaCapture() {
+        if (mediaRecorderRef.current) {
+            mediaRecorderRef.current.ondataavailable = null;
+            mediaRecorderRef.current.onstop = null;
+            mediaRecorderRef.current.onerror = null;
+            mediaRecorderRef.current = null;
+        }
+        if (mediaStreamRef.current) {
+            mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+            mediaStreamRef.current = null;
+        }
+        mediaChunksRef.current = [];
+        setExternalRecording(false);
+    }
+
+    function supportsExternalTranscription() {
+        return typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+    }
+
+    function getPreferredAudioMimeType() {
+        if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+
+        const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
+        return candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate)) || '';
+    }
+
+    async function stopBrowserSpeechRecognitionForFallback() {
+        if (!browserSupportsSpeechRecognition) return;
+        SpeechRecognition.stopListening();
+        await new Promise((resolve) => window.setTimeout(resolve, 150));
+    }
+
+    async function transcribeAudioBlob(audioBlob: Blob) {
+        const extension = audioBlob.type.includes('ogg') ? 'ogg' : audioBlob.type.includes('mp4') ? 'mp4' : 'webm';
+        const formData = new FormData();
+        formData.append('file', new File([audioBlob], `story-item-test.${extension}`, { type: audioBlob.type || 'audio/webm' }));
+        formData.append('model', 'gpt-4o-transcribe');
+        formData.append('language', 'de');
+
+        const res = await fetch('/api/transcribe', {
+            method: 'POST',
+            body: formData,
+        });
+
+        const data = await res.json().catch((): null => null);
+        if (!res.ok) throw new Error(data?.error || 'Transkription fehlgeschlagen');
+
+        const text = typeof data?.text === 'string' ? data.text.trim() : '';
+        if (!text) throw new Error('Keine Transkription erhalten.');
+        return text;
+    }
+
+    async function transcribeWithServerOrBrowserFallback(audioBlob: Blob) {
+        let browserTranscript = '';
+
+        try {
+            await stopBrowserSpeechRecognitionForFallback();
+            browserTranscript = (transcriptSnapshotRef.current || liveTranscriptSnapshotRef.current || '').trim();
+            const serverTranscript = await transcribeAudioBlob(audioBlob);
+            setLiveTranscript(serverTranscript);
+            await submitTranscript(serverTranscript);
+        } catch (e: any) {
+            if (!browserTranscript) {
+                browserTranscript = (transcriptSnapshotRef.current || liveTranscriptSnapshotRef.current || '').trim();
+            }
+
+            if (browserTranscript) {
+                setLiveTranscript(browserTranscript);
+                await submitTranscript(browserTranscript);
+                setTestError(`Server-Transkription fehlgeschlagen, Browser-Fallback verwendet: ${e?.message || 'Unbekannter Fehler'}`);
+                return;
+            }
+
+            throw e;
+        } finally {
+            cleanupMediaCapture();
+            resetTranscript();
+        }
+    }
+
+    async function startExternalRecording() {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = getPreferredAudioMimeType();
+        const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+        mediaStreamRef.current = stream;
+        mediaRecorderRef.current = recorder;
+        mediaChunksRef.current = [];
+        setExternalRecording(true);
+
+        recorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+                mediaChunksRef.current.push(event.data);
+            }
+        };
+
+        recorder.onerror = () => {
+            cleanupMediaCapture();
+            setTestError('Audioaufnahme fehlgeschlagen. Browser-Fallback wird verwendet.');
+        };
+
+        recorder.onstop = async () => {
+            const audioBlob = new Blob(mediaChunksRef.current, { type: recorder.mimeType || mimeType || 'audio/webm' });
+            if (testAbortRef.current) {
+                cleanupMediaCapture();
+                return;
+            }
+
+            if (!audioBlob.size) {
+                cleanupMediaCapture();
+                setTestError('Keine Audioaufnahme erkannt.');
+                setTestStatus('ready');
+                return;
+            }
+
+            setTestStatus('evaluating');
+
+            try {
+                await transcribeWithServerOrBrowserFallback(audioBlob);
+            } catch (e: any) {
+                cleanupMediaCapture();
+                setTestError(e?.message || 'Transkription fehlgeschlagen.');
+                setTestStatus('ready');
+            }
+        };
+
+        recorder.start();
+
+        if (browserSupportsSpeechRecognition) {
+            resetTranscript();
+            setLiveTranscript('');
+            SpeechRecognition.startListening({ continuous: true, language: 'de-DE' });
+        }
+    }
+
+    async function startBrowserFallbackRecording() {
+        if (!browserSupportsSpeechRecognition) {
+            setTestError('Browser unterstützt keine Sprachaufnahme.');
+            return;
+        }
+
+        resetTranscript();
+        setLiveTranscript('');
+        SpeechRecognition.startListening({ continuous: true, language: 'de-DE' });
+    }
+
+    function chooseBrowserVoice() {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+
+        const voices = window.speechSynthesis.getVoices();
+        return (
+            voices.find((candidate) => candidate.lang?.toLowerCase().startsWith('de')) ||
+            voices.find((candidate) => candidate.lang?.toLowerCase().startsWith('en')) ||
+            voices[0] ||
+            null
+        );
+    }
+
+    async function speakWithBrowser(text: string, rate: number) {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+            throw new Error('Keine Browser-Sprachausgabe verfügbar.');
+        }
+
+        window.speechSynthesis.cancel();
+
+        await new Promise<void>((resolve, reject) => {
+            const utterance = new SpeechSynthesisUtterance(text);
+            const voice = chooseBrowserVoice();
+            if (voice) utterance.voice = voice;
+            utterance.lang = voice?.lang || 'de-DE';
+            utterance.rate = rate;
+            utterance.onend = () => resolve();
+            utterance.onerror = () => reject(new Error('Browser-Sprachausgabe fehlgeschlagen.'));
+            window.speechSynthesis.speak(utterance);
+        });
+    }
+
     async function speakText(text: string, voice: string = speechVoice, rate: number = speechRate) {
         if (!text) return;
+
+        stopAudio();
         setTestError(null);
+
         try {
             const res = await fetch('/api/tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text, voice, speed: rate, model: 'gpt-4o-mini-tts' }),
+                body: JSON.stringify({ text, voice, speed: rate, model: 'gpt-4o-mini-tts', response_format: 'mp3' }),
             });
-            const data = await res.json();
-            if (!res.ok || !data?.audioBase64) throw new Error(data?.error || 'TTS fehlgeschlagen');
-            const audio = new Audio(`data:${data.mime || 'audio/mpeg'};base64,${data.audioBase64}`);
+
+            if (!res.ok) {
+                let errorMessage = 'TTS fehlgeschlagen';
+                const contentType = res.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const data = await res.json();
+                    errorMessage = data?.error || errorMessage;
+                } else {
+                    const rawText = await res.text().catch(() => '');
+                    if (rawText) errorMessage = rawText;
+                }
+                throw new Error(errorMessage);
+            }
+
+            const audioBlob = await res.blob();
+            if (!audioBlob.size) throw new Error('Leere Audioantwort erhalten.');
+
+            const objectUrl = URL.createObjectURL(audioBlob);
+            audioUrlRef.current = objectUrl;
+            const audio = new Audio(objectUrl);
             audioRef.current = audio;
             setTestStatus((prev) => (prev === 'idle' ? 'ready' : prev));
             await audio.play();
@@ -1566,18 +1796,17 @@ function StoryItemCard({
                 };
             });
         } catch (e: any) {
-            setTestError(e?.message || 'Konnte Sprachausgabe nicht starten.');
-        }
-    }
-
-    function stopAudio() {
-        if (audioRef.current) {
-            audioRef.current.pause();
+            try {
+                await speakWithBrowser(text, rate);
+            } catch {
+                setTestError(e?.message || 'Konnte Sprachausgabe nicht starten.');
+            }
+        } finally {
+            if (audioUrlRef.current) {
+                URL.revokeObjectURL(audioUrlRef.current);
+                audioUrlRef.current = null;
+            }
             audioRef.current = null;
-        }
-        if (audioStopResolverRef.current) {
-            audioStopResolverRef.current();
-            audioStopResolverRef.current = null;
         }
     }
 
@@ -1620,6 +1849,10 @@ function StoryItemCard({
         setLiveTranscript('');
         resetTranscript();
         stopAudio();
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+            mediaRecorderRef.current.stop();
+        }
+        cleanupMediaCapture();
         SpeechRecognition.stopListening();
         setTestBusy(false);
     }
@@ -1663,18 +1896,34 @@ function StoryItemCard({
     }
 
     async function toggleRecording() {
-        if (!browserSupportsSpeechRecognition) {
-            setTestError('Browser unterstützt keine Sprachaufnahme.');
-            return;
-        }
         setTestError(null);
         if (testAbortRef.current) return;
-        if (!listening) {
+        if (!externalRecording && !listening) {
             setTestStatus('listening');
             setTestReply(null);
-            resetTranscript();
-            setLiveTranscript('');
-            SpeechRecognition.startListening({ continuous: true, language: 'de-DE' });
+            try {
+                if (supportsExternalTranscription()) {
+                    await startExternalRecording();
+                } else {
+                    await startBrowserFallbackRecording();
+                }
+            } catch (e: any) {
+                cleanupMediaCapture();
+                if (browserSupportsSpeechRecognition) {
+                    setTestError(`Server-Aufnahme nicht verfügbar, Browser-Fallback aktiv: ${e?.message || 'Unbekannter Fehler'}`);
+                    await startBrowserFallbackRecording();
+                } else {
+                    setTestError(e?.message || 'Sprachaufnahme konnte nicht gestartet werden.');
+                    setTestStatus('ready');
+                }
+            }
+        } else if (externalRecording) {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+                mediaRecorderRef.current.stop();
+            } else {
+                cleanupMediaCapture();
+                setTestStatus('ready');
+            }
         } else {
             SpeechRecognition.stopListening();
             // kleines Delay, damit finaler Text ankommt
@@ -2204,20 +2453,30 @@ function StoryItemCard({
                                 </p>
                             )}
 
-                            {!browserSupportsSpeechRecognition && <div className="text-xs text-red-600">Browser unterstützt kein Speech-to-Text.</div>}
+                            {!speechInputAvailable && <div className="text-xs text-red-600">Weder Server-Transkription noch Browser-Speech-to-Text sind verfügbar.</div>}
 
                             <div className="space-y-3">
                                 <button
                                     type="button"
                                     onClick={() => void toggleRecording()}
-                                    disabled={testStatus === 'playing' || testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition}
+                                    disabled={testStatus === 'playing' || testStatus === 'evaluating' || testStatus === 'success' || !speechInputAvailable}
                                     className={`w-full sm:w-auto rounded px-4 py-2 text-sm font-semibold text-white transition ${
-                                        listening ? 'bg-red-600 animate-pulse' : 'bg-blue-600 hover:bg-blue-700'
-                                    } ${testStatus === 'playing' || testStatus === 'evaluating' || testStatus === 'success' || !browserSupportsSpeechRecognition ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                        recordingActive ? 'bg-red-600 animate-pulse' : 'bg-blue-600 hover:bg-blue-700'
+                                    } ${testStatus === 'playing' || testStatus === 'evaluating' || testStatus === 'success' || !speechInputAvailable ? 'opacity-60 cursor-not-allowed' : ''}`}
                                 >
-                                    {listening ? 'Aufnahme stoppen' : testStatus === 'success' ? 'Test abgeschlossen' : 'Antwort aufnehmen'}
+                                    {recordingActive ? 'Aufnahme stoppen' : testStatus === 'success' ? 'Test abgeschlossen' : 'Antwort aufnehmen'}
                                 </button>
-                                <p className="text-xs text-slate-600 m-0">{testStatus === 'playing' ? 'Instruction wird abgespielt...' : testStatus === 'evaluating' ? 'KI bewertet deine Antwort...' : listening ? 'Sprich jetzt, klicke erneut zum Stoppen.' : 'Nach dem Anhören antworten.'}</p>
+                                <p className="text-xs text-slate-600 m-0">
+                                    {testStatus === 'playing'
+                                        ? 'Instruction wird abgespielt...'
+                                        : testStatus === 'evaluating'
+                                          ? 'Transkription und Bewertung laufen...'
+                                          : recordingActive
+                                            ? externalRecording
+                                                ? 'Sprich jetzt. Audio wird extern transkribiert, Browser-STT läuft als Fallback mit.'
+                                                : 'Sprich jetzt, klicke erneut zum Stoppen.'
+                                            : 'Nach dem Anhören antworten.'}
+                                </p>
                                 <div className="rounded border border-slate-200 bg-slate-50 p-3 min-h-[64px]">
                                     <div className="text-[11px] uppercase tracking-wide text-slate-600 mb-1">Live-Transkript</div>
                                     <p className="text-sm text-slate-900 whitespace-pre-line">{liveTranscript || 'Noch nichts erkannt...'}</p>

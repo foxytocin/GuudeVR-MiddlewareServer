@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import axios from 'axios';
 import MyPrismaClient from '@/utils/prisma-client';
 import { getRuntimeAiConfig } from '@/actions/app-config';
-import { buildOpenAIUrl } from '@/utils/runtime-ai';
+import { resolveRuntimeServiceConfig } from '@/utils/runtime-ai';
 
 type HistoryTurn = { role: 'user' | 'assistant'; content: string };
 
@@ -18,9 +18,9 @@ function extractJson(text: string): any | null {
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-    const { openAIApiKey, openAIEndpoint, openAIModel } = await getRuntimeAiConfig();
-    const apiKey = openAIApiKey;
-    if (!apiKey) return NextResponse.json({ error: 'OPENAI_API_KEY fehlt' }, { status: 500 });
+    const runtimeConfig = await getRuntimeAiConfig();
+    const { endpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, 'chat');
+    if (!apiKey) return NextResponse.json({ error: `${credentialProvider.toUpperCase()} API key fehlt` }, { status: 500 });
 
     const { id } = await params;
     const idNum = Number(id);
@@ -99,9 +99,9 @@ Verwende Deutsch, bleib maximal 2 Sätze lang.`;
 
     try {
         const response = await axios.post(
-            buildOpenAIUrl(openAIEndpoint, '/chat/completions'),
+            endpoint,
             {
-                model: typeof body?.model === 'string' ? body.model : openAIModel,
+                model: typeof body?.model === 'string' ? body.model : runtimeConfig.openAIModel,
                 temperature: 0.2,
                 messages,
             },
@@ -122,6 +122,6 @@ Verwende Deutsch, bleib maximal 2 Sätze lang.`;
         return NextResponse.json({ status, reply, path });
     } catch (e: any) {
         console.error('OpenAI Test-Request fehlgeschlagen', e?.response?.data || e?.message || e);
-        return NextResponse.json({ error: 'Bewertung fehlgeschlagen' }, { status: 500 });
+        return NextResponse.json({ error: `Bewertung fehlgeschlagen (${credentialProvider})` }, { status: 500 });
     }
 }

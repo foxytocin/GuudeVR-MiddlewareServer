@@ -79,8 +79,15 @@ model AppConfig {
   stableDiffusionServer    String?  @db.Text
   stableDiffusionBasicAuth String?  @db.Text
   openAIEndpoint           String?  @db.Text
+  openAIChatEndpoint       String?  @db.Text
+  openAIChatCredentialProvider String? @db.VarChar(32)
+  openAITtsEndpoint        String?  @db.Text
+  openAITtsCredentialProvider String? @db.VarChar(32)
+  openAITranscriptionEndpoint String?  @db.Text
+  openAITranscriptionCredentialProvider String? @db.VarChar(32)
   openAIModel              String?  @db.Text
   openAIApiKey             String?  @db.Text
+  openWebUIApiKey          String?  @db.Text
 }
 
 model Story {

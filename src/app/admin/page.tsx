@@ -37,6 +37,11 @@ const maskSecret = (value?: string | null) => {
     return `${value.slice(0, 3)}***${value.slice(-3)}`;
 };
 
+const credentialProviderOptions = [
+    { value: 'openai', label: 'OpenAI' },
+    { value: 'openwebui', label: 'Open WebUI' },
+];
+
 const UserPage = async () => {
     const admin = await isLoggedInAsAdmin();
     if (!admin) return redirect('/');
@@ -47,6 +52,7 @@ const UserPage = async () => {
 
     const maskedStableDiffusionBasicAuth = maskSecret(runtimeConfig?.stableDiffusionBasicAuth);
     const maskedOpenAIApiKey = maskSecret(runtimeConfig?.openAIApiKey);
+    const maskedOpenWebUIApiKey = maskSecret(runtimeConfig?.openWebUIApiKey);
 
     const handleStableDiffusionSettingsSubmit = async (values: FormData) => {
         'use server';
@@ -67,14 +73,29 @@ const UserPage = async () => {
         'use server';
 
         const openAIEndpoint = values.get('openAIEndpoint')?.toString() ?? '';
+        const openAIChatEndpoint = values.get('openAIChatEndpoint')?.toString() ?? '';
+        const openAIChatCredentialProvider = values.get('openAIChatCredentialProvider')?.toString() ?? 'openai';
+        const openAITtsEndpoint = values.get('openAITtsEndpoint')?.toString() ?? '';
+        const openAITtsCredentialProvider = values.get('openAITtsCredentialProvider')?.toString() ?? 'openai';
+        const openAITranscriptionEndpoint = values.get('openAITranscriptionEndpoint')?.toString() ?? '';
+        const openAITranscriptionCredentialProvider = values.get('openAITranscriptionCredentialProvider')?.toString() ?? 'openai';
         const openAIModel = values.get('openAIModel')?.toString() ?? '';
         const openAIApiKeyInput = values.get('openAIApiKey')?.toString() ?? '';
         const openAIApiKey = openAIApiKeyInput === maskedOpenAIApiKey ? undefined : openAIApiKeyInput;
+        const openWebUIApiKeyInput = values.get('openWebUIApiKey')?.toString() ?? '';
+        const openWebUIApiKey = openWebUIApiKeyInput === maskedOpenWebUIApiKey ? undefined : openWebUIApiKeyInput;
 
         await updateAppConfig({
             openAIEndpoint,
+            openAIChatEndpoint,
+            openAIChatCredentialProvider,
+            openAITtsEndpoint,
+            openAITtsCredentialProvider,
+            openAITranscriptionEndpoint,
+            openAITranscriptionCredentialProvider,
             openAIModel,
             openAIApiKey,
+            openWebUIApiKey,
         });
 
         revalidatePath('/admin');
@@ -211,32 +232,8 @@ const UserPage = async () => {
             </div>
             <div className="w-full flex justify-center">
                 <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
-                    <h1 className="text-2xl font-semibold mb-6">Text/LLM und OpenAI-Proxy</h1>
+                    <h1 className="text-2xl font-semibold mb-6">LLM, TTS und Speech Endpunkte</h1>
                     <form action={handleOpenAISettingsSubmit}>
-                        <div className="mb-4">
-                            <label htmlFor="openAIEndpoint" className="block text-sm font-medium text-gray-700">
-                                OPENAI_ENDPOINT
-                            </label>
-                            <input
-                                name="openAIEndpoint"
-                                type="text"
-                                defaultValue={runtimeConfig?.openAIEndpoint || ''}
-                                placeholder="https://api.openai.com/v1/chat/completions oder kompatibler Endpoint"
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
-                        </div>
-                        <div className="mb-4">
-                            <label htmlFor="openAIModel" className="block text-sm font-medium text-gray-700">
-                                OPENAI_MODEL
-                            </label>
-                            <input
-                                name="openAIModel"
-                                type="text"
-                                defaultValue={runtimeConfig?.openAIModel || ''}
-                                placeholder="gpt-4o"
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
-                        </div>
                         <div className="mb-4">
                             <label htmlFor="openAIApiKey" className="block text-sm font-medium text-gray-700">
                                 OPENAI_API_KEY
@@ -249,14 +246,125 @@ const UserPage = async () => {
                                 className="mt-1 w-full rounded border border-gray-300 p-2"
                             />
                         </div>
+                        <div className="mb-4">
+                            <label htmlFor="openWebUIApiKey" className="block text-sm font-medium text-gray-700">
+                                OPENWEBUI_API_KEY
+                            </label>
+                            <input
+                                name="openWebUIApiKey"
+                                type="text"
+                                defaultValue={maskedOpenWebUIApiKey}
+                                placeholder="api key oder bearer token"
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="openAIChatEndpoint" className="block text-sm font-medium text-gray-700">
+                                CHAT_ENDPOINT
+                            </label>
+                            <div className="mt-1 flex gap-3">
+                                <input
+                                    name="openAIChatEndpoint"
+                                    type="text"
+                                    defaultValue={runtimeConfig?.openAIChatEndpoint || ''}
+                                    placeholder="https://.../chat/completions"
+                                    className="w-full rounded border border-gray-300 p-2"
+                                />
+                                <select
+                                    name="openAIChatCredentialProvider"
+                                    defaultValue={runtimeConfig?.openAIChatCredentialProvider || 'openai'}
+                                    className="w-48 rounded border border-gray-300 bg-white p-2"
+                                >
+                                    {credentialProviderOptions.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="openAITtsEndpoint" className="block text-sm font-medium text-gray-700">
+                                TTS_ENDPOINT
+                            </label>
+                            <div className="mt-1 flex gap-3">
+                                <input
+                                    name="openAITtsEndpoint"
+                                    type="text"
+                                    defaultValue={runtimeConfig?.openAITtsEndpoint || ''}
+                                    placeholder="https://.../audio/speech"
+                                    className="w-full rounded border border-gray-300 p-2"
+                                />
+                                <select
+                                    name="openAITtsCredentialProvider"
+                                    defaultValue={runtimeConfig?.openAITtsCredentialProvider || 'openai'}
+                                    className="w-48 rounded border border-gray-300 bg-white p-2"
+                                >
+                                    {credentialProviderOptions.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="openAITranscriptionEndpoint" className="block text-sm font-medium text-gray-700">
+                                TRANSCRIPTION_ENDPOINT
+                            </label>
+                            <div className="mt-1 flex gap-3">
+                                <input
+                                    name="openAITranscriptionEndpoint"
+                                    type="text"
+                                    defaultValue={runtimeConfig?.openAITranscriptionEndpoint || ''}
+                                    placeholder="https://.../audio/transcriptions"
+                                    className="w-full rounded border border-gray-300 p-2"
+                                />
+                                <select
+                                    name="openAITranscriptionCredentialProvider"
+                                    defaultValue={runtimeConfig?.openAITranscriptionCredentialProvider || 'openai'}
+                                    className="w-48 rounded border border-gray-300 bg-white p-2"
+                                >
+                                    {credentialProviderOptions.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="openAIModel" className="block text-sm font-medium text-gray-700">
+                                OPENAI_MODEL
+                            </label>
+                            <input
+                                name="openAIModel"
+                                type="text"
+                                defaultValue={runtimeConfig?.openAIModel || ''}
+                                placeholder="gpt-5.4"
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
+                        <div className="mb-4">
+                            <label htmlFor="openAIEndpoint" className="block text-sm font-medium text-gray-700">
+                                OPTIONAL_BASE_URL_FALLBACK
+                            </label>
+                            <input
+                                name="openAIEndpoint"
+                                type="text"
+                                defaultValue={runtimeConfig?.openAIEndpoint || ''}
+                                placeholder="https://api.openai.com/v1 oder https://.../api"
+                                className="mt-1 w-full rounded border border-gray-300 p-2"
+                            />
+                        </div>
                         <div className="mb-4 rounded bg-gray-50 p-3 text-sm text-gray-700">
-                            Proxy-Routen: <code>/api/chatgpt-proxy</code> fuer Legacy-Chat-Requests und <code>/api/openai-proxy/[...path]</code> fuer generisches Durchreichen an kompatible OpenAI-Endpunkte.
+                            Jeder Endpoint nutzt die vollständige URL aus dem Feld. Das Dropdown bestimmt nur, ob für diesen Endpoint der OpenAI- oder der Open-WebUI-API-Key gesendet wird.
                         </div>
                         <div className="flex gap-2">
                             <button type="submit" className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">
-                                Save OpenAI Settings
+                                Save Endpoint Settings
                             </button>
-                            <ConfigTestAction action={handleOpenAITest} label="Test OpenAI Verbindung" pendingLabel="Teste OpenAI..." />
+                            <ConfigTestAction action={handleOpenAITest} label="Test Chat Endpoint" pendingLabel="Teste Chat Endpoint..." />
                         </div>
                     </form>
                 </div>
