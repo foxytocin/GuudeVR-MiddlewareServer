@@ -7,7 +7,7 @@ export default function Footer() {
                 </a> */}
 
                 <div className="flex flex-wrap items-center justify-center gap-4 mt-0 lg:gap-6 lg:mt-0">
-                    <a href="https://stiftung-hochschullehre.de/projekt/daf2l-darmstadt/" target="_blank" className="text-sm text-gray-400 transition-colors duration-300 dark:text-gray-200 hover:text-blue-500 dark:hover:text-blue-400">
+                    <a href="https://sprachen.h-da.de/ueber-uns/aktivitaeten/projekt-daf2l/freiraum-2023" target="_blank" className="text-sm text-gray-400 transition-colors duration-300 dark:text-gray-200 hover:text-blue-500 dark:hover:text-blue-400">
                         DaF2L
                     </a>
                     <a href="https://er.mediencampus.h-da.de" target="_blank" className="text-sm text-gray-400 transition-colors duration-300 dark:text-gray-200 hover:text-blue-500 dark:hover:text-blue-400">
