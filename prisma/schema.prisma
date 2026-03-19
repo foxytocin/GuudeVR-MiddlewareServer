@@ -22,33 +22,19 @@ model Image {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        Int       @id @default(autoincrement())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   name      String
-  email     String   @unique
+  email     String    @unique
   password  String
-  admin     Boolean  @default(false)
-  teacher   Boolean  @default(false)
+  admin     Boolean   @default(false)
+  teacher   Boolean   @default(false)
   fuelsId   String?
   forename  String?
   surename  String?
-  stories   Story[]  @relation("UserStories")
+  stories   Story[]   @relation("UserStories")
   ruleSets  RuleSet[] @relation("UserRuleSets")
-  lessons   Lesson[]
-}
-
-model Lesson {
-  id          Int      @id @default(autoincrement())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  name        String
-  description String?
-  user        User     @relation(fields: [userId], references: [id])
-  userId      Int
-  lessonId    String   @unique
-  access      Access?  @relation(fields: [accessId], references: [id])
-  accessId    Int?
 }
 
 model Access {
@@ -73,20 +59,20 @@ model Access {
 }
 
 model AppConfig {
-  id                       Int      @id
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
-  stableDiffusionServer    String?  @db.Text
-  stableDiffusionBasicAuth String?  @db.Text
-  openAIChatEndpoint       String?  @db.Text
-  openAIChatCredentialProvider String? @db.VarChar(32)
-  openAITtsEndpoint        String?  @db.Text
-  openAITtsCredentialProvider String? @db.VarChar(32)
-  openAITranscriptionEndpoint String?  @db.Text
-  openAITranscriptionCredentialProvider String? @db.VarChar(32)
-  openWebUIModel           String?  @db.Text
-  openAIApiKey             String?  @db.Text
-  openWebUIApiKey          String?  @db.Text
+  id                                    Int      @id
+  createdAt                             DateTime @default(now())
+  updatedAt                             DateTime @updatedAt
+  stableDiffusionServer                 String?  @db.Text
+  stableDiffusionBasicAuth              String?  @db.Text
+  openAIChatEndpoint                    String?  @db.Text
+  openAIChatCredentialProvider          String?  @db.VarChar(32)
+  openAITtsEndpoint                     String?  @db.Text
+  openAITtsCredentialProvider           String?  @db.VarChar(32)
+  openAITranscriptionEndpoint           String?  @db.Text
+  openAITranscriptionCredentialProvider String?  @db.VarChar(32)
+  openWebUIModel                        String?  @db.Text
+  openAIApiKey                          String?  @db.Text
+  openWebUIApiKey                       String?  @db.Text
 }
 
 model Story {
@@ -112,44 +98,44 @@ model Story {
 }
 
 model StoryItem {
-  id                            Int      @id @default(autoincrement())
-  createdAt                     DateTime @default(now())
-  updatedAt                     DateTime @updatedAt
+  id                            Int             @id @default(autoincrement())
+  createdAt                     DateTime        @default(now())
+  updatedAt                     DateTime        @updatedAt
   orderNumber                   Int
-  instructionText               String   @db.Text
-  successText                   String   @db.Text
-  errorText                     String   @db.Text
-  helpText                      String   @db.Text
-  talkToAssistantExpectedResult String   @db.Text
-  allowSmalltalk                Boolean  @default(false)
-  story                         Story    @relation(fields: [storyId], references: [id])
+  instructionText               String          @db.Text
+  successText                   String          @db.Text
+  errorText                     String          @db.Text
+  helpText                      String          @db.Text
+  talkToAssistantExpectedResult String          @db.Text
+  allowSmalltalk                Boolean         @default(false)
+  story                         Story           @relation(fields: [storyId], references: [id])
   storyId                       Int
   // Branching support
-  isBranchingPoint              Boolean           @default(false)
-  decisionExpectedResultA       String?           @db.Text
-  decisionExpectedResultB       String?           @db.Text
-  branchPath                    StoryBranchPath   @default(MAIN)
+  isBranchingPoint              Boolean         @default(false)
+  decisionExpectedResultA       String?         @db.Text
+  decisionExpectedResultB       String?         @db.Text
+  branchPath                    StoryBranchPath @default(MAIN)
   branchParentId                Int?
-  branchParent                  StoryItem?        @relation("StoryBranching", fields: [branchParentId], references: [id])
-  branchChildren                StoryItem[]       @relation("StoryBranching")
+  branchParent                  StoryItem?      @relation("StoryBranching", fields: [branchParentId], references: [id])
+  branchChildren                StoryItem[]     @relation("StoryBranching")
   languageLevel                 String?
-  languageLevelReason           String?           @db.Text
+  languageLevelReason           String?         @db.Text
 }
 
 // Named rule sets that can be reused across stories
 model RuleSet {
-  id            Int       @id @default(autoincrement())
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  name          String    @unique
-  description   String?
-  generalRules  String    @db.Text
-  successRules  String    @db.Text
-  helpRules     String    @db.Text
-  errorRules    String    @db.Text
-  createdBy     User?     @relation("UserRuleSets", fields: [createdById], references: [id])
-  createdById   Int?
-  stories       Story[]
+  id           Int      @id @default(autoincrement())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  name         String   @unique
+  description  String?
+  generalRules String   @db.Text
+  successRules String   @db.Text
+  helpRules    String   @db.Text
+  errorRules   String   @db.Text
+  createdBy    User?    @relation("UserRuleSets", fields: [createdById], references: [id])
+  createdById  Int?
+  stories      Story[]
 }
 
 enum StoryBranchPath {

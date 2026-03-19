@@ -58,21 +58,14 @@ const getSettingsFeedback = (status?: string, target?: string) => {
         return {
             target,
             className: 'mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800',
-            message:
-                target === 'stable-diffusion'
-                    ? 'Stable-Diffusion-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.'
-                    : 'Endpoint-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.',
+            message: target === 'stable-diffusion' ? 'Stable-Diffusion-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.' : 'Endpoint-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.',
         };
     }
 
     return null;
 };
 
-const UserPage = async ({
-    searchParams,
-}: {
-    searchParams: Promise<{ settingsStatus?: string; settingsTarget?: string }>;
-}) => {
+const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStatus?: string; settingsTarget?: string }> }) => {
     const resolvedSearchParams = await searchParams;
     const admin = await isLoggedInAsAdmin();
     if (!admin) return redirect('/');
@@ -214,9 +207,6 @@ const UserPage = async ({
                         <Link href="/admin/user/create" className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded mr-1 hover:no-underline">
                             Create User
                         </Link>
-                        <Link href="/admin/access/create" className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded hover:no-underline">
-                            Create Access Token
-                        </Link>
                         <Link href="/admin/rule-sets" className="bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded ml-1 hover:no-underline">
                             Manage Rule Sets
                         </Link>
@@ -235,24 +225,13 @@ const UserPage = async ({
                             <label htmlFor="stableDiffusionServer" className="block text-sm font-medium text-gray-700">
                                 STABLE_DIFFUSION_SERVER
                             </label>
-                            <input
-                                name="stableDiffusionServer"
-                                defaultValue={runtimeConfig?.stableDiffusionServer || ''}
-                                placeholder="https://... oder .../sdapi/v1/txt2img"
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
+                            <input name="stableDiffusionServer" defaultValue={runtimeConfig?.stableDiffusionServer || ''} placeholder="https://... oder .../sdapi/v1/txt2img" className="mt-1 w-full rounded border border-gray-300 p-2" />
                         </div>
                         <div className="mb-4">
                             <label htmlFor="stableDiffusionBasicAuth" className="block text-sm font-medium text-gray-700">
                                 STABLE_DIFFUSION_BASIC_AUTH
                             </label>
-                            <input
-                                name="stableDiffusionBasicAuth"
-                                type="text"
-                                defaultValue={maskedStableDiffusionBasicAuth}
-                                placeholder="username:password"
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
+                            <input name="stableDiffusionBasicAuth" type="text" defaultValue={maskedStableDiffusionBasicAuth} placeholder="username:password" className="mt-1 w-full rounded border border-gray-300 p-2" />
                         </div>
                         <div className="flex gap-2">
                             <button type="submit" className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">
@@ -272,43 +251,21 @@ const UserPage = async ({
                             <label htmlFor="openAIApiKey" className="block text-sm font-medium text-gray-700">
                                 OPENAI_API_KEY
                             </label>
-                            <input
-                                name="openAIApiKey"
-                                type="text"
-                                defaultValue={maskedOpenAIApiKey}
-                                placeholder="sk-..."
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
+                            <input name="openAIApiKey" type="text" defaultValue={maskedOpenAIApiKey} placeholder="sk-..." className="mt-1 w-full rounded border border-gray-300 p-2" />
                         </div>
                         <div className="mb-4">
                             <label htmlFor="openWebUIApiKey" className="block text-sm font-medium text-gray-700">
                                 OPENWEBUI_API_KEY
                             </label>
-                            <input
-                                name="openWebUIApiKey"
-                                type="text"
-                                defaultValue={maskedOpenWebUIApiKey}
-                                placeholder="api key oder bearer token"
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
+                            <input name="openWebUIApiKey" type="text" defaultValue={maskedOpenWebUIApiKey} placeholder="api key oder bearer token" className="mt-1 w-full rounded border border-gray-300 p-2" />
                         </div>
                         <div className="mb-4">
                             <label htmlFor="openAIChatEndpoint" className="block text-sm font-medium text-gray-700">
                                 CHAT_ENDPOINT
                             </label>
                             <div className="mt-1 flex gap-3">
-                                <input
-                                    name="openAIChatEndpoint"
-                                    type="text"
-                                    defaultValue={runtimeConfig?.openAIChatEndpoint || ''}
-                                    placeholder="https://.../chat/completions"
-                                    className="w-full rounded border border-gray-300 p-2"
-                                />
-                                <select
-                                    name="openAIChatCredentialProvider"
-                                    defaultValue={runtimeConfig?.openAIChatCredentialProvider || 'openai'}
-                                    className="w-48 rounded border border-gray-300 bg-white p-2"
-                                >
+                                <input name="openAIChatEndpoint" type="text" defaultValue={runtimeConfig?.openAIChatEndpoint || ''} placeholder="https://.../chat/completions" className="w-full rounded border border-gray-300 p-2" />
+                                <select name="openAIChatCredentialProvider" defaultValue={runtimeConfig?.openAIChatCredentialProvider || 'openai'} className="w-48 rounded border border-gray-300 bg-white p-2">
                                     {credentialProviderOptions.map((option) => (
                                         <option key={option.value} value={option.value}>
                                             {option.label}
@@ -322,18 +279,8 @@ const UserPage = async ({
                                 TTS_ENDPOINT
                             </label>
                             <div className="mt-1 flex gap-3">
-                                <input
-                                    name="openAITtsEndpoint"
-                                    type="text"
-                                    defaultValue={runtimeConfig?.openAITtsEndpoint || ''}
-                                    placeholder="https://.../audio/speech"
-                                    className="w-full rounded border border-gray-300 p-2"
-                                />
-                                <select
-                                    name="openAITtsCredentialProvider"
-                                    defaultValue={runtimeConfig?.openAITtsCredentialProvider || 'openai'}
-                                    className="w-48 rounded border border-gray-300 bg-white p-2"
-                                >
+                                <input name="openAITtsEndpoint" type="text" defaultValue={runtimeConfig?.openAITtsEndpoint || ''} placeholder="https://.../audio/speech" className="w-full rounded border border-gray-300 p-2" />
+                                <select name="openAITtsCredentialProvider" defaultValue={runtimeConfig?.openAITtsCredentialProvider || 'openai'} className="w-48 rounded border border-gray-300 bg-white p-2">
                                     {credentialProviderOptions.map((option) => (
                                         <option key={option.value} value={option.value}>
                                             {option.label}
@@ -347,18 +294,8 @@ const UserPage = async ({
                                 TRANSCRIPTION_ENDPOINT
                             </label>
                             <div className="mt-1 flex gap-3">
-                                <input
-                                    name="openAITranscriptionEndpoint"
-                                    type="text"
-                                    defaultValue={runtimeConfig?.openAITranscriptionEndpoint || ''}
-                                    placeholder="https://.../audio/transcriptions"
-                                    className="w-full rounded border border-gray-300 p-2"
-                                />
-                                <select
-                                    name="openAITranscriptionCredentialProvider"
-                                    defaultValue={runtimeConfig?.openAITranscriptionCredentialProvider || 'openai'}
-                                    className="w-48 rounded border border-gray-300 bg-white p-2"
-                                >
+                                <input name="openAITranscriptionEndpoint" type="text" defaultValue={runtimeConfig?.openAITranscriptionEndpoint || ''} placeholder="https://.../audio/transcriptions" className="w-full rounded border border-gray-300 p-2" />
+                                <select name="openAITranscriptionCredentialProvider" defaultValue={runtimeConfig?.openAITranscriptionCredentialProvider || 'openai'} className="w-48 rounded border border-gray-300 bg-white p-2">
                                     {credentialProviderOptions.map((option) => (
                                         <option key={option.value} value={option.value}>
                                             {option.label}
@@ -371,17 +308,9 @@ const UserPage = async ({
                             <label htmlFor="openWebUIModel" className="block text-sm font-medium text-gray-700">
                                 OPENWEBUI_MODEL
                             </label>
-                            <input
-                                name="openWebUIModel"
-                                type="text"
-                                defaultValue={runtimeConfig?.openWebUIModel || ''}
-                                placeholder="gpt-5.4"
-                                className="mt-1 w-full rounded border border-gray-300 p-2"
-                            />
+                            <input name="openWebUIModel" type="text" defaultValue={runtimeConfig?.openWebUIModel || ''} placeholder="gpt-5.4" className="mt-1 w-full rounded border border-gray-300 p-2" />
                         </div>
-                        <div className="mb-4 rounded bg-gray-50 p-3 text-sm text-gray-700">
-                            Jeder Endpoint nutzt die vollständige URL aus dem Feld. Das Dropdown bestimmt nur, ob für diesen Endpoint der OpenAI- oder der Open-WebUI-API-Key gesendet wird.
-                        </div>
+                        <div className="mb-4 rounded bg-gray-50 p-3 text-sm text-gray-700">Jeder Endpoint nutzt die vollständige URL aus dem Feld. Das Dropdown bestimmt nur, ob für diesen Endpoint der OpenAI- oder der Open-WebUI-API-Key gesendet wird.</div>
                         <div className="flex gap-2">
                             <button type="submit" className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">
                                 Save Endpoint Settings

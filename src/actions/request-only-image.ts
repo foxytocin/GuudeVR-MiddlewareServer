@@ -1,14 +1,13 @@
 'use server';
 
 import StableDiffusion from './stable-diffusion';
-import { ProcessNegativePromptText } from '@/actions/prompt-manager';
 import { MiddlewareServerRequest } from '@/types';
 
 export default async function requestOnlyImage(data: MiddlewareServerRequest): Promise<any> {
     data.finalPrompt = data.stylePrompt.replace('{prompt}', data.prompt) || data.prompt;
 
     // add default negative prompt if no negative style prmpt is provided
-    if (data.negativeStylePrompt == '') data.finalNegativePrompt = ProcessNegativePromptText(data.negativePrompt);
+    if (data.negativeStylePrompt == '') data.finalNegativePrompt = data.negativePrompt;
     if (data.negativeStylePrompt != '') data.finalNegativePrompt = data.negativeStylePrompt;
 
     data.negativePrompt = data.finalNegativePrompt;
