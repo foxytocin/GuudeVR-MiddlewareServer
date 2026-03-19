@@ -20,7 +20,7 @@ export default function Footer() {
                         Datenschutz
                     </a>
                 </div>
-                <p className="mt-3 text-xs text-gray-600 lg:mt-0 dark:text-gray-400">© Copyright 2025 Andreas Fuchs</p>
+                <p className="mt-3 text-xs text-gray-600 lg:mt-0 dark:text-gray-400">© Copyright 2026 Andreas Fuchs</p>
             </div>
         </footer>
     );
