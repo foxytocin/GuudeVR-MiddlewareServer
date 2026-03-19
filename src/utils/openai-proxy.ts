@@ -14,7 +14,7 @@ type ProxyOptions = {
 };
 
 const BLOCKED_FORWARD_HEADERS = new Set(['authorization', 'host', 'content-length', 'connection']);
-const BLOCKED_RESPONSE_HEADERS = new Set(['content-length', 'connection', 'transfer-encoding']);
+const BLOCKED_RESPONSE_HEADERS = new Set(['content-length', 'connection', 'transfer-encoding', 'content-encoding']);
 
 function isJsonObject(value: unknown): value is JsonObject {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
