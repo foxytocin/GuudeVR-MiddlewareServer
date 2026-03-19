@@ -16,7 +16,6 @@ model Image {
   updatedAt        DateTime @updatedAt
   imageBase64Bytes Bytes
   imageMimeType    String?  @default("image/png")
-  // Back-relations to Story for logo and environment images
   logoFor          Story?   @relation("LogoImage")
   environmentFor   Story?   @relation("EnvironmentImage")
 }
@@ -35,27 +34,6 @@ model User {
   surename  String?
   stories   Story[]   @relation("UserStories")
   ruleSets  RuleSet[] @relation("UserRuleSets")
-}
-
-model Access {
-  id              Int      @id @default(autoincrement())
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  name            String
-  startDate       DateTime
-  endDate         DateTime
-  token           String   @unique
-  allowedSessions Int      @default(-1)
-  usageCount      Int      @default(0)
-  defaultRoom     String   @default("Lobby")
-  monday          Boolean  @default(true)
-  tuesday         Boolean  @default(true)
-  wednesday       Boolean  @default(true)
-  thursday        Boolean  @default(true)
-  friday          Boolean  @default(true)
-  saturday        Boolean  @default(true)
-  sunday          Boolean  @default(true)
-  lessons         Lesson[]
 }
 
 model AppConfig {
@@ -87,12 +65,10 @@ model Story {
   storyItems         StoryItem[]
   user               User?       @relation("UserStories", fields: [userId], references: [id])
   userId             Int?
-  // Dedicated image links (no array)
   logoImage          Image?      @relation("LogoImage", fields: [logoImageId], references: [id])
   logoImageId        Int?        @unique
   environmentImage   Image?      @relation("EnvironmentImage", fields: [environmentImageId], references: [id])
   environmentImageId Int?        @unique
-  // Optional rule set assignment and per-story overrides
   ruleSet            RuleSet?    @relation(fields: [ruleSetId], references: [id])
   ruleSetId          Int?
 }
@@ -110,7 +86,6 @@ model StoryItem {
   allowSmalltalk                Boolean         @default(false)
   story                         Story           @relation(fields: [storyId], references: [id])
   storyId                       Int
-  // Branching support
   isBranchingPoint              Boolean         @default(false)
   decisionExpectedResultA       String?         @db.Text
   decisionExpectedResultB       String?         @db.Text

@@ -81,11 +81,9 @@ async function clearDatabase() {
         const delStories = await prisma.story.deleteMany({});
         const delRuleSets = await prisma.ruleSet.deleteMany({});
         const delImages = await prisma.image.deleteMany({});
-        const delLessons = await prisma.lesson.deleteMany({});
-        const delAccess = await prisma.access.deleteMany({});
         const delUsers = await prisma.user.deleteMany({});
 
-        console.log(`Deleted: storyItems=${delStoryItems.count}, stories=${delStories.count}, ruleSets=${delRuleSets.count}, images=${delImages.count}, lessons=${delLessons.count}, access=${delAccess.count}, users=${delUsers.count}`);
+        console.log(`Deleted: storyItems=${delStoryItems.count}, stories=${delStories.count}, ruleSets=${delRuleSets.count}, images=${delImages.count}, users=${delUsers.count}`);
     } catch (err) {
         console.warn('Database clear encountered an issue:', err);
         throw err;

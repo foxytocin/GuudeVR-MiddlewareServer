@@ -58,16 +58,6 @@ export const fetchUserDataFromSession = async (): Promise<User> => {
     });
 };
 
-export const fetchLessonData = async (): Promise<any> => {
-    const session = await getSessionSafe();
-    const userId = session?.user?.id;
-    return await MyPrismaClient().lesson.findMany({ where: { userId } });
-};
-
-export const fetchAllLessonData = async (): Promise<any> => {
-    return await MyPrismaClient().lesson.findMany({ include: { user: true } });
-};
-
 export const fetchAppUserData = async () => {
     return await MyPrismaClient().user.findFirst({ where: { admin: true } });
 };
@@ -111,8 +101,4 @@ export const generateRandomNumber = async (length: number) => {
     }
 
     return parseInt(result);
-};
-
-export const fetchAccessData = async () => {
-    return await MyPrismaClient().access.findMany({});
 };
