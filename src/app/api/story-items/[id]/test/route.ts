@@ -19,8 +19,8 @@ function extractJson(text: string): any | null {
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const runtimeConfig = await getRuntimeAiConfig();
-    const { endpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, 'chat');
-    if (!apiKey) return NextResponse.json({ error: `${credentialProvider.toUpperCase()} API key fehlt` }, { status: 500 });
+    const { endpoint, apiKey, credentialName } = resolveRuntimeServiceConfig(runtimeConfig, 'chat');
+    if (!apiKey) return NextResponse.json({ error: `${credentialName.toUpperCase()} API key fehlt` }, { status: 500 });
 
     const { id } = await params;
     const idNum = Number(id);
@@ -122,6 +122,6 @@ Verwende Deutsch, bleib maximal 2 Sätze lang.`;
         return NextResponse.json({ status, reply, path });
     } catch (e: any) {
         console.error('OpenAI Test-Request fehlgeschlagen', e?.response?.data || e?.message || e);
-        return NextResponse.json({ error: `Bewertung fehlgeschlagen (${credentialProvider})` }, { status: 500 });
+        return NextResponse.json({ error: `Bewertung fehlgeschlagen (${credentialName})` }, { status: 500 });
     }
 }

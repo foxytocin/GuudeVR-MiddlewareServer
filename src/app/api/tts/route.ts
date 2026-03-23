@@ -4,9 +4,9 @@ import { resolveRuntimeServiceConfig } from '@/utils/runtime-ai';
 
 export async function POST(request: NextRequest) {
     const runtimeConfig = await getRuntimeAiConfig();
-    const { endpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, 'tts');
+    const { endpoint, apiKey, credentialName } = resolveRuntimeServiceConfig(runtimeConfig, 'tts');
     if (!apiKey) {
-        return NextResponse.json({ error: `${credentialProvider.toUpperCase()} API key fehlt` }, { status: 500 });
+        return NextResponse.json({ error: `${credentialName.toUpperCase()} API key fehlt` }, { status: 500 });
     }
 
     let body: any;
@@ -69,6 +69,6 @@ export async function POST(request: NextRequest) {
         });
     } catch (e: any) {
         console.error('TTS fehlgeschlagen', e?.response?.data || e?.message || e);
-        return NextResponse.json({ error: `TTS fehlgeschlagen (${credentialProvider})` }, { status: 500 });
+        return NextResponse.json({ error: `TTS fehlgeschlagen (${credentialName})` }, { status: 500 });
     }
 }

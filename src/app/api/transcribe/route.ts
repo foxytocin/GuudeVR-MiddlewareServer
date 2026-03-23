@@ -4,10 +4,10 @@ import { resolveRuntimeServiceConfig } from '@/utils/runtime-ai';
 
 export async function POST(request: NextRequest) {
     const runtimeConfig = await getRuntimeAiConfig();
-    const { endpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, 'transcription');
+    const { endpoint, apiKey, credentialName } = resolveRuntimeServiceConfig(runtimeConfig, 'transcription');
 
     if (!apiKey) {
-        return NextResponse.json({ error: `${credentialProvider.toUpperCase()} API key fehlt` }, { status: 500 });
+        return NextResponse.json({ error: `${credentialName.toUpperCase()} API key fehlt` }, { status: 500 });
     }
 
     let formData: FormData;
@@ -60,6 +60,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ text });
     } catch (e: any) {
         console.error('Transkription fehlgeschlagen', e?.message || e);
-        return NextResponse.json({ error: `Transkription fehlgeschlagen (${credentialProvider})` }, { status: 500 });
+        return NextResponse.json({ error: `Transkription fehlgeschlagen (${credentialName})` }, { status: 500 });
     }
 }
