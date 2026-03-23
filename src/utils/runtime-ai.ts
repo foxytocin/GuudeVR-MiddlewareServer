@@ -9,19 +9,20 @@ export type RuntimeAiConfig = {
     stableDiffusionBasicAuth: string | null;
     openAIEndpoint: string;
     openAIChatEndpoint: string;
-    openAIChatCredentialProvider: AiCredentialProvider;
+    openAIChatApiKey: string | null;
+    openAIChatCredentialName: string;
     openAITtsEndpoint: string;
-    openAITtsCredentialProvider: AiCredentialProvider;
+    openAITtsApiKey: string | null;
+    openAITtsCredentialName: string;
     openAITranscriptionEndpoint: string;
-    openAITranscriptionCredentialProvider: AiCredentialProvider;
+    openAITranscriptionApiKey: string | null;
+    openAITranscriptionCredentialName: string;
     openWebUIModel: string;
-    openAIApiKey: string | null;
-    openWebUIApiKey: string | null;
 };
 
 export type RuntimeServiceConfig = {
     endpoint: string;
-    credentialProvider: AiCredentialProvider;
+    credentialName: string;
     apiKey: string | null;
 };
 
@@ -39,24 +40,27 @@ export function normalizeCredentialProvider(value?: string | null): AiCredential
 }
 
 export function getDefaultRuntimeAiConfig(): RuntimeAiConfig {
+    const openAIApiKey = process.env.OPENAI_API_KEY || null;
+    const openWebUIApiKey = process.env.OPENWEBUI_API_KEY || process.env.OPEN_WEBUI_API_KEY || null;
     const openAIEndpoint = resolveOpenAIBaseUrl(process.env.OPENAI_ENDPOINT || DEFAULT_OPENAI_ENDPOINT);
-    const openAIChatCredentialProvider = normalizeCredentialProvider(process.env.OPENAI_CHAT_CREDENTIAL_PROVIDER);
-    const openAITtsCredentialProvider = normalizeCredentialProvider(process.env.OPENAI_TTS_CREDENTIAL_PROVIDER);
-    const openAITranscriptionCredentialProvider = normalizeCredentialProvider(process.env.OPENAI_TRANSCRIPTION_CREDENTIAL_PROVIDER);
+    const chatProvider = normalizeCredentialProvider(process.env.OPENAI_CHAT_CREDENTIAL_PROVIDER);
+    const ttsProvider = normalizeCredentialProvider(process.env.OPENAI_TTS_CREDENTIAL_PROVIDER);
+    const transcriptionProvider = normalizeCredentialProvider(process.env.OPENAI_TRANSCRIPTION_CREDENTIAL_PROVIDER);
 
     return {
         stableDiffusionServer: process.env.STABLE_DIFFUSION_SERVER || null,
         stableDiffusionBasicAuth: process.env.STABLE_DIFFUSION_BASIC_AUTH || process.env.STABLE_DIFFUSION_LOGIN || null,
         openAIEndpoint,
         openAIChatEndpoint: normalizeExplicitEndpoint(process.env.OPENAI_CHAT_ENDPOINT) || buildOpenAIUrl(openAIEndpoint, '/chat/completions'),
-        openAIChatCredentialProvider,
+        openAIChatApiKey: chatProvider === 'openwebui' ? openWebUIApiKey : openAIApiKey,
+        openAIChatCredentialName: chatProvider === 'openwebui' ? 'openwebui (env)' : 'openai (env)',
         openAITtsEndpoint: normalizeExplicitEndpoint(process.env.OPENAI_TTS_ENDPOINT) || buildOpenAIUrl(openAIEndpoint, '/audio/speech'),
-        openAITtsCredentialProvider,
+        openAITtsApiKey: ttsProvider === 'openwebui' ? openWebUIApiKey : openAIApiKey,
+        openAITtsCredentialName: ttsProvider === 'openwebui' ? 'openwebui (env)' : 'openai (env)',
         openAITranscriptionEndpoint: normalizeExplicitEndpoint(process.env.OPENAI_TRANSCRIPTION_ENDPOINT) || buildOpenAIUrl(openAIEndpoint, '/audio/transcriptions'),
-        openAITranscriptionCredentialProvider,
+        openAITranscriptionApiKey: transcriptionProvider === 'openwebui' ? openWebUIApiKey : openAIApiKey,
+        openAITranscriptionCredentialName: transcriptionProvider === 'openwebui' ? 'openwebui (env)' : 'openai (env)',
         openWebUIModel: process.env.OPENWEBUI_MODEL || process.env.OPENAI_MODEL || DEFAULT_OPENWEBUI_MODEL,
-        openAIApiKey: process.env.OPENAI_API_KEY || null,
-        openWebUIApiKey: process.env.OPENWEBUI_API_KEY || process.env.OPEN_WEBUI_API_KEY || null,
     };
 }
 
@@ -103,31 +107,27 @@ export function resolveConfiguredOpenAIEndpoint(endpoint: string | null | undefi
     return normalizeExplicitEndpoint(endpoint) || buildOpenAIUrl(fallbackBaseUrl, defaultPath);
 }
 
-function getApiKeyForProvider(config: RuntimeAiConfig, provider: AiCredentialProvider): string | null {
-    return provider === 'openwebui' ? config.openWebUIApiKey : config.openAIApiKey;
-}
-
 export function resolveRuntimeServiceConfig(config: RuntimeAiConfig, service: 'chat' | 'tts' | 'transcription'): RuntimeServiceConfig {
     if (service === 'chat') {
         return {
             endpoint: config.openAIChatEndpoint,
-            credentialProvider: config.openAIChatCredentialProvider,
-            apiKey: getApiKeyForProvider(config, config.openAIChatCredentialProvider),
+            credentialName: config.openAIChatCredentialName,
+            apiKey: config.openAIChatApiKey,
         };
     }
 
     if (service === 'tts') {
         return {
             endpoint: config.openAITtsEndpoint,
-            credentialProvider: config.openAITtsCredentialProvider,
-            apiKey: getApiKeyForProvider(config, config.openAITtsCredentialProvider),
+            credentialName: config.openAITtsCredentialName,
+            apiKey: config.openAITtsApiKey,
         };
     }
 
     return {
         endpoint: config.openAITranscriptionEndpoint,
-        credentialProvider: config.openAITranscriptionCredentialProvider,
-        apiKey: getApiKeyForProvider(config, config.openAITranscriptionCredentialProvider),
+        credentialName: config.openAITranscriptionCredentialName,
+        apiKey: config.openAITranscriptionApiKey,
     };
 }
 

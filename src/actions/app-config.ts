@@ -2,7 +2,7 @@
 
 import MyPrismaClient from '@/utils/prisma-client';
 import { isLoggedInAsAdmin } from '@/utils/helper';
-import { getDefaultRuntimeAiConfig, normalizeCredentialProvider, resolveConfiguredOpenAIEndpoint, type RuntimeAiConfig } from '@/utils/runtime-ai';
+import { getDefaultRuntimeAiConfig, resolveConfiguredOpenAIEndpoint, type RuntimeAiConfig } from '@/utils/runtime-ai';
 
 const APP_CONFIG_ID = 1;
 
@@ -10,14 +10,12 @@ type AppConfigInput = {
     stableDiffusionServer?: string | null;
     stableDiffusionBasicAuth?: string | null;
     openAIChatEndpoint?: string | null;
-    openAIChatCredentialProvider?: string | null;
+    openAIChatCredentialId?: number | null;
     openAITtsEndpoint?: string | null;
-    openAITtsCredentialProvider?: string | null;
+    openAITtsCredentialId?: number | null;
     openAITranscriptionEndpoint?: string | null;
-    openAITranscriptionCredentialProvider?: string | null;
+    openAITranscriptionCredentialId?: number | null;
     openWebUIModel?: string | null;
-    openAIApiKey?: string | null;
-    openWebUIApiKey?: string | null;
 };
 
 export type AppConfigUpdateResult = {
@@ -25,27 +23,22 @@ export type AppConfigUpdateResult = {
     error?: string;
 };
 
-type AppConfigField =
-    | 'stableDiffusionServer'
-    | 'stableDiffusionBasicAuth'
-    | 'openAIChatEndpoint'
-    | 'openAIChatCredentialProvider'
-    | 'openAITtsEndpoint'
-    | 'openAITtsCredentialProvider'
-    | 'openAITranscriptionEndpoint'
-    | 'openAITranscriptionCredentialProvider'
-    | 'openWebUIModel'
-    | 'openAIApiKey'
-    | 'openWebUIApiKey';
+export type ApiCredentialItem = {
+    id: number;
+    name: string;
+    apiKey: string;
+};
 
 const normalizeOptional = (value: string | null | undefined): string | null => {
     if (value === undefined || value === null) return null;
-
     const normalized = value.trim();
     return normalized.length > 0 ? normalized : null;
 };
 
-const normalizeProviderOptional = (value: string | null | undefined) => normalizeCredentialProvider(value);
+const normalizeCredentialId = (value: number | null | undefined): number | null => {
+    if (value === undefined || value === null || value <= 0) return null;
+    return value;
+};
 
 export async function getStoredAppConfig() {
     try {
@@ -58,18 +51,90 @@ export async function getStoredAppConfig() {
     }
 }
 
+export async function getAllApiCredentials(): Promise<ApiCredentialItem[]> {
+    try {
+        const prisma = MyPrismaClient() as any;
+        return await prisma.apiCredential.findMany({
+            orderBy: { name: 'asc' },
+            select: { id: true, name: true, apiKey: true },
+        });
+    } catch {
+        return [];
+    }
+}
+
+export async function createApiCredential(name: string, apiKey: string): Promise<AppConfigUpdateResult> {
+    const admin = await isLoggedInAsAdmin();
+    if (!admin) return { ok: false, error: 'Nicht als Admin angemeldet.' };
+
+    const normalizedName = name.trim();
+    const normalizedKey = apiKey.trim();
+
+    if (!normalizedName) return { ok: false, error: 'Name darf nicht leer sein.' };
+    if (!normalizedKey) return { ok: false, error: 'API Key darf nicht leer sein.' };
+
+    try {
+        const prisma = MyPrismaClient() as any;
+        await prisma.apiCredential.create({
+            data: { name: normalizedName, apiKey: normalizedKey },
+        });
+        return { ok: true };
+    } catch (error: any) {
+        if (error?.code === 'P2002') {
+            return { ok: false, error: `Ein Credential mit dem Namen "${normalizedName}" existiert bereits.` };
+        }
+        console.error('createApiCredential failed', error);
+        return { ok: false, error: error?.message || 'Credential konnte nicht erstellt werden.' };
+    }
+}
+
+export async function updateApiCredential(id: number, name: string, apiKey?: string): Promise<AppConfigUpdateResult> {
+    const admin = await isLoggedInAsAdmin();
+    if (!admin) return { ok: false, error: 'Nicht als Admin angemeldet.' };
+
+    const normalizedName = name.trim();
+    if (!normalizedName) return { ok: false, error: 'Name darf nicht leer sein.' };
+
+    try {
+        const prisma = MyPrismaClient() as any;
+        const updateData: Record<string, string> = { name: normalizedName };
+        if (apiKey !== undefined && apiKey.trim().length > 0) {
+            updateData.apiKey = apiKey.trim();
+        }
+        await prisma.apiCredential.update({ where: { id }, data: updateData });
+        return { ok: true };
+    } catch (error: any) {
+        if (error?.code === 'P2002') {
+            return { ok: false, error: `Ein Credential mit dem Namen "${normalizedName}" existiert bereits.` };
+        }
+        console.error('updateApiCredential failed', error);
+        return { ok: false, error: error?.message || 'Credential konnte nicht aktualisiert werden.' };
+    }
+}
+
+export async function deleteApiCredential(id: number): Promise<AppConfigUpdateResult> {
+    const admin = await isLoggedInAsAdmin();
+    if (!admin) return { ok: false, error: 'Nicht als Admin angemeldet.' };
+
+    try {
+        const prisma = MyPrismaClient() as any;
+        await prisma.apiCredential.delete({ where: { id } });
+        return { ok: true };
+    } catch (error: any) {
+        console.error('deleteApiCredential failed', error);
+        return { ok: false, error: error?.message || 'Credential konnte nicht gelöscht werden.' };
+    }
+}
+
 export async function updateAppConfig(input: AppConfigInput): Promise<AppConfigUpdateResult> {
     const admin = await isLoggedInAsAdmin();
     if (!admin) {
-        return {
-            ok: false,
-            error: 'Nicht als Admin angemeldet.',
-        };
+        return { ok: false, error: 'Nicht als Admin angemeldet.' };
     }
 
     try {
         const prisma = MyPrismaClient() as any;
-        const updateData: Record<string, string | null> = {};
+        const updateData: Record<string, string | number | null> = {};
 
         if (input.stableDiffusionServer !== undefined) {
             updateData.stableDiffusionServer = normalizeOptional(input.stableDiffusionServer);
@@ -80,29 +145,23 @@ export async function updateAppConfig(input: AppConfigInput): Promise<AppConfigU
         if (input.openAIChatEndpoint !== undefined) {
             updateData.openAIChatEndpoint = normalizeOptional(input.openAIChatEndpoint);
         }
-        if (input.openAIChatCredentialProvider !== undefined) {
-            updateData.openAIChatCredentialProvider = normalizeProviderOptional(input.openAIChatCredentialProvider);
+        if (input.openAIChatCredentialId !== undefined) {
+            updateData.openAIChatCredentialId = normalizeCredentialId(input.openAIChatCredentialId);
         }
         if (input.openAITtsEndpoint !== undefined) {
             updateData.openAITtsEndpoint = normalizeOptional(input.openAITtsEndpoint);
         }
-        if (input.openAITtsCredentialProvider !== undefined) {
-            updateData.openAITtsCredentialProvider = normalizeProviderOptional(input.openAITtsCredentialProvider);
+        if (input.openAITtsCredentialId !== undefined) {
+            updateData.openAITtsCredentialId = normalizeCredentialId(input.openAITtsCredentialId);
         }
         if (input.openAITranscriptionEndpoint !== undefined) {
             updateData.openAITranscriptionEndpoint = normalizeOptional(input.openAITranscriptionEndpoint);
         }
-        if (input.openAITranscriptionCredentialProvider !== undefined) {
-            updateData.openAITranscriptionCredentialProvider = normalizeProviderOptional(input.openAITranscriptionCredentialProvider);
+        if (input.openAITranscriptionCredentialId !== undefined) {
+            updateData.openAITranscriptionCredentialId = normalizeCredentialId(input.openAITranscriptionCredentialId);
         }
         if (input.openWebUIModel !== undefined) {
             updateData.openWebUIModel = normalizeOptional(input.openWebUIModel);
-        }
-        if (input.openAIApiKey !== undefined) {
-            updateData.openAIApiKey = normalizeOptional(input.openAIApiKey);
-        }
-        if (input.openWebUIApiKey !== undefined) {
-            updateData.openWebUIApiKey = normalizeOptional(input.openWebUIApiKey);
         }
 
         await prisma.appConfig.upsert({
@@ -112,14 +171,12 @@ export async function updateAppConfig(input: AppConfigInput): Promise<AppConfigU
                 stableDiffusionServer: updateData.stableDiffusionServer ?? null,
                 stableDiffusionBasicAuth: updateData.stableDiffusionBasicAuth ?? null,
                 openAIChatEndpoint: updateData.openAIChatEndpoint ?? null,
-                openAIChatCredentialProvider: updateData.openAIChatCredentialProvider ?? null,
+                openAIChatCredentialId: updateData.openAIChatCredentialId ?? null,
                 openAITtsEndpoint: updateData.openAITtsEndpoint ?? null,
-                openAITtsCredentialProvider: updateData.openAITtsCredentialProvider ?? null,
+                openAITtsCredentialId: updateData.openAITtsCredentialId ?? null,
                 openAITranscriptionEndpoint: updateData.openAITranscriptionEndpoint ?? null,
-                openAITranscriptionCredentialProvider: updateData.openAITranscriptionCredentialProvider ?? null,
+                openAITranscriptionCredentialId: updateData.openAITranscriptionCredentialId ?? null,
                 openWebUIModel: updateData.openWebUIModel ?? null,
-                openAIApiKey: updateData.openAIApiKey ?? null,
-                openWebUIApiKey: updateData.openWebUIApiKey ?? null,
             },
             update: updateData,
         });
@@ -141,6 +198,11 @@ export async function getRuntimeAiConfig(): Promise<RuntimeAiConfig> {
         const prisma = MyPrismaClient() as any;
         const config = await prisma.appConfig.findUnique({
             where: { id: APP_CONFIG_ID },
+            include: {
+                openAIChatCredential: true,
+                openAITtsCredential: true,
+                openAITranscriptionCredential: true,
+            },
         });
 
         return {
@@ -148,59 +210,17 @@ export async function getRuntimeAiConfig(): Promise<RuntimeAiConfig> {
             stableDiffusionBasicAuth: config?.stableDiffusionBasicAuth || defaults.stableDiffusionBasicAuth,
             openAIEndpoint: defaults.openAIEndpoint,
             openAIChatEndpoint: resolveConfiguredOpenAIEndpoint(config?.openAIChatEndpoint || defaults.openAIChatEndpoint, defaults.openAIEndpoint, '/chat/completions'),
-            openAIChatCredentialProvider: normalizeCredentialProvider(config?.openAIChatCredentialProvider || defaults.openAIChatCredentialProvider),
+            openAIChatApiKey: config?.openAIChatCredential?.apiKey || defaults.openAIChatApiKey,
+            openAIChatCredentialName: config?.openAIChatCredential?.name || defaults.openAIChatCredentialName,
             openAITtsEndpoint: resolveConfiguredOpenAIEndpoint(config?.openAITtsEndpoint || defaults.openAITtsEndpoint, defaults.openAIEndpoint, '/audio/speech'),
-            openAITtsCredentialProvider: normalizeCredentialProvider(config?.openAITtsCredentialProvider || defaults.openAITtsCredentialProvider),
+            openAITtsApiKey: config?.openAITtsCredential?.apiKey || defaults.openAITtsApiKey,
+            openAITtsCredentialName: config?.openAITtsCredential?.name || defaults.openAITtsCredentialName,
             openAITranscriptionEndpoint: resolveConfiguredOpenAIEndpoint(config?.openAITranscriptionEndpoint || defaults.openAITranscriptionEndpoint, defaults.openAIEndpoint, '/audio/transcriptions'),
-            openAITranscriptionCredentialProvider: normalizeCredentialProvider(config?.openAITranscriptionCredentialProvider || defaults.openAITranscriptionCredentialProvider),
+            openAITranscriptionApiKey: config?.openAITranscriptionCredential?.apiKey || defaults.openAITranscriptionApiKey,
+            openAITranscriptionCredentialName: config?.openAITranscriptionCredential?.name || defaults.openAITranscriptionCredentialName,
             openWebUIModel: config?.openWebUIModel || defaults.openWebUIModel,
-            openAIApiKey: config?.openAIApiKey || defaults.openAIApiKey,
-            openWebUIApiKey: config?.openWebUIApiKey || defaults.openWebUIApiKey,
         };
     } catch {
         return defaults;
-    }
-}
-
-export async function clearAppConfigField(field: AppConfigField): Promise<AppConfigUpdateResult> {
-    const admin = await isLoggedInAsAdmin();
-    if (!admin) {
-        return {
-            ok: false,
-            error: 'Nicht als Admin angemeldet.',
-        };
-    }
-
-    try {
-        const prisma = MyPrismaClient() as any;
-        await prisma.appConfig.upsert({
-            where: { id: APP_CONFIG_ID },
-            create: {
-                id: APP_CONFIG_ID,
-                stableDiffusionServer: null,
-                stableDiffusionBasicAuth: null,
-                openAIChatEndpoint: null,
-                openAIChatCredentialProvider: null,
-                openAITtsEndpoint: null,
-                openAITtsCredentialProvider: null,
-                openAITranscriptionEndpoint: null,
-                openAITranscriptionCredentialProvider: null,
-                openWebUIModel: null,
-                openAIApiKey: null,
-                openWebUIApiKey: null,
-                [field]: null,
-            },
-            update: {
-                [field]: null,
-            },
-        });
-
-        return { ok: true };
-    } catch (error: any) {
-        console.error('clearAppConfigField failed', { field, error });
-        return {
-            ok: false,
-            error: error?.message || 'App-Konfigurationsfeld konnte nicht geleert werden.',
-        };
     }
 }

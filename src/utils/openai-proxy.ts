@@ -293,10 +293,10 @@ function createAbortableResponseBody(requestSignal: AbortSignal, responseBody: R
 export async function proxyOpenAIRequest(request: Request, options: ProxyOptions = {}) {
     const runtimeConfig = await getRuntimeAiConfig();
     const service = options.service || 'chat';
-    const { endpoint: configuredEndpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, service);
+    const { endpoint: configuredEndpoint, apiKey, credentialName } = resolveRuntimeServiceConfig(runtimeConfig, service);
 
     if (!apiKey) {
-        return buildProxyErrorResponse(service, 500, 'missing_api_key', `${credentialProvider} api key is not configured.`);
+        return buildProxyErrorResponse(service, 500, 'missing_api_key', `${credentialName} api key is not configured.`);
     }
 
     const resolvedOptions = options.defaultPath && !options.explicitEndpoint ? { ...options, explicitEndpoint: configuredEndpoint } : options;

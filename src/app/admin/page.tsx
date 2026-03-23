@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { getAllStoriesWithImageFlag } from '@/actions/prisma-lesson-handler';
 import AdminStoryList from '@/components/admin-story-list';
-import { getRuntimeAiConfig, updateAppConfig } from '@/actions/app-config';
+import { getAllApiCredentials, createApiCredential, deleteApiCredential, getRuntimeAiConfig, updateAppConfig } from '@/actions/app-config';
 import ConfigTestAction from '@/components/config-test-action';
 import AdminSpeechTestPanel from '@/components/admin-speech-test-panel';
 import requestOnlyImage from '@/actions/request-only-image';
@@ -36,45 +36,56 @@ const maskSecret = (value?: string | null) => {
     return `${value.slice(0, 3)}***${value.slice(-3)}`;
 };
 
-const credentialProviderOptions = [
-    { value: 'openai', label: 'OpenAI' },
-    { value: 'openwebui', label: 'Open WebUI' },
-];
-
 const getSettingsFeedback = (status?: string, target?: string) => {
     if (!status || !target) return null;
 
     if (status === 'saved') {
+        const messages: Record<string, string> = {
+            'stable-diffusion': 'Stable-Diffusion-Einstellungen wurden gespeichert.',
+            'openai': 'Endpoint-Einstellungen wurden gespeichert.',
+            'credential-created': 'Credential wurde erstellt.',
+            'credential-deleted': 'Credential wurde gelöscht.',
+        };
         return {
             target,
             className: 'mb-4 rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800',
-            message: target === 'stable-diffusion' ? 'Stable-Diffusion-Einstellungen wurden gespeichert.' : 'Endpoint-Einstellungen wurden gespeichert.',
+            message: messages[target] ?? 'Einstellungen wurden gespeichert.',
         };
     }
 
     if (status === 'error') {
+        const messages: Record<string, string> = {
+            'stable-diffusion': 'Stable-Diffusion-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.',
+            'openai': 'Endpoint-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.',
+            'credential-created': 'Credential konnte nicht erstellt werden. Details stehen im Server-Log.',
+            'credential-deleted': 'Credential konnte nicht gelöscht werden. Details stehen im Server-Log.',
+        };
         return {
             target,
             className: 'mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800',
-            message: target === 'stable-diffusion' ? 'Stable-Diffusion-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.' : 'Endpoint-Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.',
+            message: messages[target] ?? 'Einstellungen konnten nicht gespeichert werden. Details stehen im Server-Log.',
         };
     }
 
     return null;
 };
 
-const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStatus?: string; settingsTarget?: string }> }) => {
+const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStatus?: string; settingsTarget?: string; settingsMessage?: string }> }) => {
     const resolvedSearchParams = await searchParams;
     const admin = await isLoggedInAsAdmin();
     if (!admin) return redirect('/');
 
     const stories = (await getAllStoriesWithImageFlag()) ?? [];
     const runtimeConfig = await getRuntimeAiConfig();
+    const credentials = await getAllApiCredentials();
 
     const maskedStableDiffusionBasicAuth = maskSecret(runtimeConfig?.stableDiffusionBasicAuth);
-    const maskedOpenAIApiKey = maskSecret(runtimeConfig?.openAIApiKey);
-    const maskedOpenWebUIApiKey = maskSecret(runtimeConfig?.openWebUIApiKey);
     const settingsFeedback = getSettingsFeedback(resolvedSearchParams?.settingsStatus, resolvedSearchParams?.settingsTarget);
+    const settingsMessage = resolvedSearchParams?.settingsMessage ? decodeURIComponent(resolvedSearchParams.settingsMessage) : undefined;
+
+    const chatCredentialId = (credentials.find((c) => c.name === runtimeConfig?.openAIChatCredentialName)?.id ?? 0).toString();
+    const ttsCredentialId = (credentials.find((c) => c.name === runtimeConfig?.openAITtsCredentialName)?.id ?? 0).toString();
+    const transcriptionCredentialId = (credentials.find((c) => c.name === runtimeConfig?.openAITranscriptionCredentialName)?.id ?? 0).toString();
 
     const handleStableDiffusionSettingsSubmit = async (values: FormData) => {
         'use server';
@@ -96,31 +107,47 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
         'use server';
 
         const openAIChatEndpoint = values.get('openAIChatEndpoint')?.toString() ?? '';
-        const openAIChatCredentialProvider = values.get('openAIChatCredentialProvider')?.toString() ?? 'openai';
+        const openAIChatCredentialId = parseInt(values.get('openAIChatCredentialId')?.toString() ?? '0', 10);
         const openAITtsEndpoint = values.get('openAITtsEndpoint')?.toString() ?? '';
-        const openAITtsCredentialProvider = values.get('openAITtsCredentialProvider')?.toString() ?? 'openai';
+        const openAITtsCredentialId = parseInt(values.get('openAITtsCredentialId')?.toString() ?? '0', 10);
         const openAITranscriptionEndpoint = values.get('openAITranscriptionEndpoint')?.toString() ?? '';
-        const openAITranscriptionCredentialProvider = values.get('openAITranscriptionCredentialProvider')?.toString() ?? 'openai';
+        const openAITranscriptionCredentialId = parseInt(values.get('openAITranscriptionCredentialId')?.toString() ?? '0', 10);
         const openWebUIModel = values.get('openWebUIModel')?.toString() ?? '';
-        const openAIApiKeyInput = values.get('openAIApiKey')?.toString() ?? '';
-        const openAIApiKey = openAIApiKeyInput === maskedOpenAIApiKey ? undefined : openAIApiKeyInput;
-        const openWebUIApiKeyInput = values.get('openWebUIApiKey')?.toString() ?? '';
-        const openWebUIApiKey = openWebUIApiKeyInput === maskedOpenWebUIApiKey ? undefined : openWebUIApiKeyInput;
 
         const result = await updateAppConfig({
             openAIChatEndpoint,
-            openAIChatCredentialProvider,
+            openAIChatCredentialId: openAIChatCredentialId > 0 ? openAIChatCredentialId : null,
             openAITtsEndpoint,
-            openAITtsCredentialProvider,
+            openAITtsCredentialId: openAITtsCredentialId > 0 ? openAITtsCredentialId : null,
             openAITranscriptionEndpoint,
-            openAITranscriptionCredentialProvider,
+            openAITranscriptionCredentialId: openAITranscriptionCredentialId > 0 ? openAITranscriptionCredentialId : null,
             openWebUIModel,
-            openAIApiKey,
-            openWebUIApiKey,
         });
 
         revalidatePath('/admin');
         redirect(`/admin?settingsTarget=openai&settingsStatus=${result.ok ? 'saved' : 'error'}`);
+    };
+
+    const handleCreateCredential = async (values: FormData) => {
+        'use server';
+
+        const name = values.get('credentialName')?.toString() ?? '';
+        const apiKey = values.get('credentialApiKey')?.toString() ?? '';
+        const result = await createApiCredential(name, apiKey);
+
+        revalidatePath('/admin');
+        const message = result.error ? encodeURIComponent(result.error) : '';
+        redirect(`/admin?settingsTarget=credential-created&settingsStatus=${result.ok ? 'saved' : 'error'}${message ? `&settingsMessage=${message}` : ''}#credentials`);
+    };
+
+    const handleDeleteCredential = async (values: FormData) => {
+        'use server';
+
+        const id = parseInt(values.get('credentialId')?.toString() ?? '0', 10);
+        const result = await deleteApiCredential(id);
+
+        revalidatePath('/admin');
+        redirect(`/admin?settingsTarget=credential-deleted&settingsStatus=${result.ok ? 'saved' : 'error'}#credentials`);
     };
 
     const handleStableDiffusionTest = async (_previousState: ConfigTestResult): Promise<ConfigTestResult> => {
@@ -194,6 +221,8 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
         return { state, message };
     };
 
+    const isCredentialTarget = settingsFeedback?.target === 'credential-created' || settingsFeedback?.target === 'credential-deleted';
+
     return (
         <>
             <div className="w-full flex justify-center">
@@ -213,6 +242,69 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
                     </div>
                 </div>
             </div>
+
+            {/* API Credentials */}
+            <div className="w-full flex justify-center" id="credentials">
+                <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
+                    <h1 className="text-2xl font-semibold mb-6">API Credentials</h1>
+                    {isCredentialTarget && settingsFeedback && (
+                        <div className={settingsFeedback.className}>{settingsMessage || settingsFeedback.message}</div>
+                    )}
+
+                    {credentials.length > 0 && (
+                        <div className="mb-6">
+                            <table className="w-full text-sm border-collapse">
+                                <thead>
+                                    <tr className="border-b border-gray-200 text-left text-gray-600">
+                                        <th className="pb-2 pr-4 font-medium">Name</th>
+                                        <th className="pb-2 pr-4 font-medium">API Key</th>
+                                        <th className="pb-2 font-medium"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {credentials.map((cred) => (
+                                        <tr key={cred.id} className="border-b border-gray-100">
+                                            <td className="py-2 pr-4 font-mono">{cred.name}</td>
+                                            <td className="py-2 pr-4 font-mono text-gray-500">{maskSecret(cred.apiKey)}</td>
+                                            <td className="py-2">
+                                                <form action={handleDeleteCredential}>
+                                                    <input type="hidden" name="credentialId" value={cred.id} />
+                                                    <button
+                                                        type="submit"
+                                                        className="cursor-pointer rounded bg-red-100 px-3 py-1 text-red-700 hover:bg-red-200 text-xs"
+                                                    >
+                                                        Löschen
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {credentials.length === 0 && (
+                        <p className="mb-4 text-sm text-gray-500">Noch keine Credentials angelegt. Ohne Credentials werden Umgebungsvariablen als Fallback verwendet.</p>
+                    )}
+
+                    <form action={handleCreateCredential} className="flex gap-3 items-end">
+                        <div className="flex-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                            <input name="credentialName" type="text" placeholder="z.B. OpenAI, LocalLLM, …" className="w-full rounded border border-gray-300 p-2" required />
+                        </div>
+                        <div className="flex-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                            <input name="credentialApiKey" type="password" placeholder="sk-…" className="w-full rounded border border-gray-300 p-2" required />
+                        </div>
+                        <button type="submit" className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 whitespace-nowrap">
+                            Credential anlegen
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            {/* Stable Diffusion */}
             <div className="w-full flex justify-center">
                 <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
                     <h1 className="text-2xl font-semibold mb-6">Bildgenerierung (Stable Diffusion)</h1>
@@ -239,34 +331,23 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
                     </form>
                 </div>
             </div>
+
+            {/* LLM / TTS / Speech Endpoints */}
             <div className="w-full flex justify-center">
                 <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-6xl">
                     <h1 className="text-2xl font-semibold mb-6">LLM, TTS und Speech Endpunkte</h1>
                     {settingsFeedback?.target === 'openai' && <div className={settingsFeedback.className}>{settingsFeedback.message}</div>}
                     <form action={handleOpenAISettingsSubmit}>
                         <div className="mb-4">
-                            <label htmlFor="openAIApiKey" className="block text-sm font-medium text-gray-700">
-                                OPENAI_API_KEY
-                            </label>
-                            <input name="openAIApiKey" type="text" defaultValue={maskedOpenAIApiKey} placeholder="sk-..." className="mt-1 w-full rounded border border-gray-300 p-2" />
-                        </div>
-                        <div className="mb-4">
-                            <label htmlFor="openWebUIApiKey" className="block text-sm font-medium text-gray-700">
-                                OPENWEBUI_API_KEY
-                            </label>
-                            <input name="openWebUIApiKey" type="text" defaultValue={maskedOpenWebUIApiKey} placeholder="api key oder bearer token" className="mt-1 w-full rounded border border-gray-300 p-2" />
-                        </div>
-                        <div className="mb-4">
                             <label htmlFor="openAIChatEndpoint" className="block text-sm font-medium text-gray-700">
                                 CHAT_ENDPOINT
                             </label>
                             <div className="mt-1 flex gap-3">
                                 <input name="openAIChatEndpoint" type="text" defaultValue={runtimeConfig?.openAIChatEndpoint || ''} placeholder="https://.../chat/completions" className="w-full rounded border border-gray-300 p-2" />
-                                <select name="openAIChatCredentialProvider" defaultValue={runtimeConfig?.openAIChatCredentialProvider || 'openai'} className="w-48 rounded border border-gray-300 bg-white p-2">
-                                    {credentialProviderOptions.map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
+                                <select name="openAIChatCredentialId" defaultValue={chatCredentialId} className="w-56 rounded border border-gray-300 bg-white p-2">
+                                    <option value="0">— Umgebungsvariable —</option>
+                                    {credentials.map((cred) => (
+                                        <option key={cred.id} value={cred.id.toString()}>{cred.name}</option>
                                     ))}
                                 </select>
                             </div>
@@ -277,11 +358,10 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
                             </label>
                             <div className="mt-1 flex gap-3">
                                 <input name="openAITtsEndpoint" type="text" defaultValue={runtimeConfig?.openAITtsEndpoint || ''} placeholder="https://.../audio/speech" className="w-full rounded border border-gray-300 p-2" />
-                                <select name="openAITtsCredentialProvider" defaultValue={runtimeConfig?.openAITtsCredentialProvider || 'openai'} className="w-48 rounded border border-gray-300 bg-white p-2">
-                                    {credentialProviderOptions.map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
+                                <select name="openAITtsCredentialId" defaultValue={ttsCredentialId} className="w-56 rounded border border-gray-300 bg-white p-2">
+                                    <option value="0">— Umgebungsvariable —</option>
+                                    {credentials.map((cred) => (
+                                        <option key={cred.id} value={cred.id.toString()}>{cred.name}</option>
                                     ))}
                                 </select>
                             </div>
@@ -292,11 +372,10 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
                             </label>
                             <div className="mt-1 flex gap-3">
                                 <input name="openAITranscriptionEndpoint" type="text" defaultValue={runtimeConfig?.openAITranscriptionEndpoint || ''} placeholder="https://.../audio/transcriptions" className="w-full rounded border border-gray-300 p-2" />
-                                <select name="openAITranscriptionCredentialProvider" defaultValue={runtimeConfig?.openAITranscriptionCredentialProvider || 'openai'} className="w-48 rounded border border-gray-300 bg-white p-2">
-                                    {credentialProviderOptions.map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
+                                <select name="openAITranscriptionCredentialId" defaultValue={transcriptionCredentialId} className="w-56 rounded border border-gray-300 bg-white p-2">
+                                    <option value="0">— Umgebungsvariable —</option>
+                                    {credentials.map((cred) => (
+                                        <option key={cred.id} value={cred.id.toString()}>{cred.name}</option>
                                     ))}
                                 </select>
                             </div>
@@ -307,7 +386,9 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
                             </label>
                             <input name="openWebUIModel" type="text" defaultValue={runtimeConfig?.openWebUIModel || ''} placeholder="gpt-5.4" className="mt-1 w-full rounded border border-gray-300 p-2" />
                         </div>
-                        <div className="mb-4 rounded bg-gray-50 p-3 text-sm text-gray-700">Jeder Endpoint nutzt die vollständige URL aus dem Feld. Das Dropdown bestimmt nur, ob für diesen Endpoint der OpenAI- oder der Open-WebUI-API-Key gesendet wird.</div>
+                        <div className="mb-4 rounded bg-gray-50 p-3 text-sm text-gray-700">
+                            Jeder Endpoint nutzt die vollständige URL aus dem Feld. Das Dropdown bestimmt, welches Credential (API Key) für diesen Endpoint verwendet wird. Ohne Auswahl wird die Umgebungsvariable als Fallback genutzt.
+                        </div>
                         <div className="flex gap-2">
                             <button type="submit" className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">
                                 Save Endpoint Settings
@@ -318,6 +399,7 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
                     <AdminSpeechTestPanel />
                 </div>
             </div>
+
             <div className="w-full flex justify-center">
                 <AdminStoryList stories={stories} />
             </div>

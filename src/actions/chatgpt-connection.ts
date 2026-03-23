@@ -6,9 +6,9 @@ import { resolveRuntimeServiceConfig } from '@/utils/runtime-ai';
 
 export async function getAnswerFromChatGPT(data: any): Promise<any> {
     const runtimeConfig = await getRuntimeAiConfig();
-    const { endpoint, apiKey, credentialProvider } = resolveRuntimeServiceConfig(runtimeConfig, 'chat');
+    const { endpoint, apiKey, credentialName } = resolveRuntimeServiceConfig(runtimeConfig, 'chat');
     if (!apiKey) {
-        throw new Error(`${credentialProvider.toUpperCase()} API key not configured`);
+        throw new Error(`${credentialName} API key not configured`);
     }
 
     const prompt = data?.prompt;

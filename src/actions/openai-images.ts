@@ -5,7 +5,8 @@ import { getRuntimeAiConfig } from '@/actions/app-config';
 import { buildOpenAIUrl } from '@/utils/runtime-ai';
 
 export async function generateOpenAIImageBase64(prompt: string, opts?: { size?: '256x256'|'512x512'|'1024x1024'; quality?: 'standard'|'hd'; style?: 'vivid'|'natural'; model?: string }): Promise<string> {
-    const { openAIApiKey, openAIEndpoint } = await getRuntimeAiConfig();
+    const { openAIEndpoint } = await getRuntimeAiConfig();
+    const openAIApiKey = process.env.OPENAI_API_KEY || null;
     if (!openAIApiKey) throw new Error('OPENAI_API_KEY not configured');
     const OPENAI_ORG = process.env.OPENAI_ORG_ID || process.env.OPENAI_ORGANIZATION_ID;
 

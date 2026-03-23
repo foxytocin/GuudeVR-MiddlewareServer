@@ -36,21 +36,34 @@ model User {
   ruleSets  RuleSet[] @relation("UserRuleSets")
 }
 
+model ApiCredential {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  name      String   @unique @db.VarChar(128)
+  apiKey    String   @db.Text
+
+  chatEndpoints          AppConfig[] @relation("ChatCredential")
+  ttsEndpoints           AppConfig[] @relation("TtsCredential")
+  transcriptionEndpoints AppConfig[] @relation("TranscriptionCredential")
+}
+
 model AppConfig {
-  id                                    Int      @id
-  createdAt                             DateTime @default(now())
-  updatedAt                             DateTime @updatedAt
-  stableDiffusionServer                 String?  @db.Text
-  stableDiffusionBasicAuth              String?  @db.Text
-  openAIChatEndpoint                    String?  @db.Text
-  openAIChatCredentialProvider          String?  @db.VarChar(32)
-  openAITtsEndpoint                     String?  @db.Text
-  openAITtsCredentialProvider           String?  @db.VarChar(32)
-  openAITranscriptionEndpoint           String?  @db.Text
-  openAITranscriptionCredentialProvider String?  @db.VarChar(32)
-  openWebUIModel                        String?  @db.Text
-  openAIApiKey                          String?  @db.Text
-  openWebUIApiKey                       String?  @db.Text
+  id                              Int            @id
+  createdAt                       DateTime       @default(now())
+  updatedAt                       DateTime       @updatedAt
+  stableDiffusionServer           String?        @db.Text
+  stableDiffusionBasicAuth        String?        @db.Text
+  openAIChatEndpoint              String?        @db.Text
+  openAIChatCredentialId          Int?
+  openAIChatCredential            ApiCredential? @relation("ChatCredential", fields: [openAIChatCredentialId], references: [id], onDelete: SetNull)
+  openAITtsEndpoint               String?        @db.Text
+  openAITtsCredentialId           Int?
+  openAITtsCredential             ApiCredential? @relation("TtsCredential", fields: [openAITtsCredentialId], references: [id], onDelete: SetNull)
+  openAITranscriptionEndpoint     String?        @db.Text
+  openAITranscriptionCredentialId Int?
+  openAITranscriptionCredential   ApiCredential? @relation("TranscriptionCredential", fields: [openAITranscriptionCredentialId], references: [id], onDelete: SetNull)
+  openWebUIModel                  String?        @db.Text
 }
 
 model Story {
