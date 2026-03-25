@@ -24,7 +24,7 @@ export default async function UserForm() {
 
         await createNewUser({ email, name, password, forename, surename, fuelsId, admin, teacher }).then((success) => {
             if (success) {
-                redirect(`/admin`);
+                redirect(`/admin/user`);
             }
 
             console.log('Error creating new user');
@@ -93,7 +93,7 @@ export default async function UserForm() {
                     <button type="submit" className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 cursor-pointer">
                         Create User
                     </button>
-                    <CancleButton redirectUrl={`/admin`} buttonTitle={'Cancel'} buttonColor={'red'} />
+                    <CancleButton redirectUrl={`/admin/user`} buttonTitle={'Cancel'} buttonColor={'red'} />
                 </form>
                 <p className="text-sm font-light mt-4">* optional to connect account with fuelsME-Application</p>
             </div>

@@ -2,6 +2,7 @@
 
 import { User } from '@/types';
 import MyPrismaClient from '@/utils/prisma-client';
+import { hash, compare } from 'bcryptjs';
 
 export async function createNewUser(user: User): Promise<boolean> {
     try {
@@ -43,6 +44,70 @@ export async function getUser(id: number): Promise<User> {
         return null;
     } catch (error) {
         return null;
+    }
+}
+
+export async function getAllUsers(): Promise<User[]> {
+    try {
+        const users = await MyPrismaClient().user.findMany({
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                forename: true,
+                surename: true,
+                fuelsId: true,
+                admin: true,
+                teacher: true,
+            },
+            orderBy: { id: 'asc' },
+        });
+        return users as User[];
+    } catch (error) {
+        return [];
+    }
+}
+
+export async function deleteUser(id: number): Promise<boolean> {
+    try {
+        await MyPrismaClient().user.delete({ where: { id } });
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+export async function adminUpdateUserRoles(id: number, admin: boolean, teacher: boolean): Promise<boolean> {
+    try {
+        await MyPrismaClient().user.update({ where: { id }, data: { admin, teacher } });
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+export async function adminUpdateUserPassword(id: number, passwordHash: string): Promise<boolean> {
+    try {
+        await MyPrismaClient().user.update({ where: { id }, data: { password: passwordHash } });
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+export async function changeOwnPassword(id: number, oldPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        const user = await MyPrismaClient().user.findUnique({ where: { id }, select: { password: true } });
+        if (!user) return { success: false, error: 'not-found' };
+
+        const isValid = await compare(oldPassword, user.password);
+        if (!isValid) return { success: false, error: 'wrong-password' };
+
+        const newHash = await hash(newPassword, 8);
+        await MyPrismaClient().user.update({ where: { id }, data: { password: newHash } });
+        return { success: true };
+    } catch (error) {
+        return { success: false, error: 'error' };
     }
 }
 
