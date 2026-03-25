@@ -4,6 +4,8 @@ import { getAllUsers, deleteUser, adminUpdateUserRoles, adminUpdateUserPassword 
 import Link from 'next/link';
 import { hash } from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
+import AdminPasswordResetForm from '@/components/admin-password-reset-form';
+import AdminDeleteUserButton from '@/components/admin-delete-user-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,8 +33,9 @@ export default async function ManageUsersPage({
 
     const handleUpdateRoles = async (values: FormData) => {
         'use server';
+        const currentUserInner = await fetchUserDataFromSession();
         const id = parseInt(values.get('userId')?.toString() ?? '0', 10);
-        const isAdmin = values.get('admin') === 'on';
+        const isAdmin = currentUserInner?.id === id ? (currentUserInner.admin ?? true) : values.get('admin') === 'on';
         const isTeacher = values.get('teacher') === 'on';
         await adminUpdateUserRoles(id, isAdmin, isTeacher);
         revalidatePath('/admin/user');
@@ -109,8 +112,8 @@ export default async function ManageUsersPage({
                                     <td className="border px-4 py-3">
                                         <form action={handleUpdateRoles} className="flex items-center gap-3 flex-wrap">
                                             <input type="hidden" name="userId" value={user.id} />
-                                            <label className="flex items-center gap-1.5 text-sm cursor-pointer select-none">
-                                                <input type="checkbox" name="admin" defaultChecked={user.admin} className="cursor-pointer" />
+                                            <label className={`flex items-center gap-1.5 text-sm select-none ${currentUser.id === user.id ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                                                <input type="checkbox" name="admin" defaultChecked={user.admin} disabled={currentUser.id === user.id} className={currentUser.id === user.id ? 'cursor-not-allowed' : 'cursor-pointer'} />
                                                 Admin
                                             </label>
                                             <label className="flex items-center gap-1.5 text-sm cursor-pointer select-none">
@@ -127,7 +130,14 @@ export default async function ManageUsersPage({
                                     </td>
                                     <td className="border px-4 py-3">
                                         <div className="flex items-center gap-2">
-                                            {currentUser.id !== user.id && (
+                                            {currentUser.id === user.id ? (
+                                                <Link
+                                                    href="/user/settings"
+                                                    className="rounded bg-gray-100 px-3 py-1 text-gray-700 hover:bg-gray-200 text-sm hover:no-underline"
+                                                >
+                                                    Profil
+                                                </Link>
+                                            ) : (
                                                 <>
                                                     <Link
                                                         href={pwUserId === user.id ? '/admin/user' : `/admin/user?pwUser=${user.id}`}
@@ -135,15 +145,11 @@ export default async function ManageUsersPage({
                                                     >
                                                         {pwUserId === user.id ? 'Schließen' : 'Passwort'}
                                                     </Link>
-                                                    <form action={handleDeleteUser}>
-                                                        <input type="hidden" name="userId" value={user.id} />
-                                                        <button
-                                                            type="submit"
-                                                            className="cursor-pointer rounded bg-red-100 px-3 py-1 text-red-700 hover:bg-red-200 text-sm"
-                                                        >
-                                                            Löschen
-                                                        </button>
-                                                    </form>
+                                                    <AdminDeleteUserButton
+                                                        action={handleDeleteUser}
+                                                        userId={user.id}
+                                                        userName={`${user.forename} ${user.surename}`}
+                                                    />
                                                 </>
                                             )}
                                         </div>
@@ -167,33 +173,7 @@ export default async function ManageUsersPage({
                                 Passwörter stimmen nicht überein oder sind leer.
                             </div>
                         )}
-                        <form action={handleResetPassword} className="flex items-end gap-4 flex-wrap">
-                            <input type="hidden" name="userId" value={pwUser.id} />
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Neues Passwort</label>
-                                <input
-                                    type="password"
-                                    name="newPassword"
-                                    required
-                                    className="p-2 border border-gray-300 rounded w-48"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Bestätigung</label>
-                                <input
-                                    type="password"
-                                    name="confirmPassword"
-                                    required
-                                    className="p-2 border border-gray-300 rounded w-48"
-                                />
-                            </div>
-                            <button
-                                type="submit"
-                                className="cursor-pointer rounded bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 text-sm"
-                            >
-                                Passwort setzen
-                            </button>
-                        </form>
+                        <AdminPasswordResetForm action={handleResetPassword} userId={pwUser.id} />
                     </div>
                 )}
 
