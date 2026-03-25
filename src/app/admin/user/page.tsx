@@ -4,7 +4,7 @@ import { getAllUsers, deleteUser, adminUpdateUserRoles, adminUpdateUserPassword 
 import Link from 'next/link';
 import { hash } from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
-import AdminPasswordResetForm from '@/components/admin-password-reset-form';
+import AdminPasswordResetModal from '@/components/admin-password-reset-modal';
 import AdminDeleteUserButton from '@/components/admin-delete-user-button';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function ManageUsersPage({
     searchParams,
 }: {
-    searchParams: Promise<{ status?: string; pwUser?: string }>;
+    searchParams: Promise<{ status?: string }>;
 }) {
     const currentUser = await fetchUserDataFromSession();
     if (!currentUser?.admin) return redirect('/');
@@ -20,8 +20,6 @@ export default async function ManageUsersPage({
     const resolvedParams = await searchParams;
     const users = await getAllUsers();
     const status = resolvedParams?.status;
-    const pwUserId = resolvedParams?.pwUser ? parseInt(resolvedParams.pwUser, 10) : null;
-    const pwUser = pwUserId ? users.find((u) => u.id === pwUserId) ?? null : null;
 
     const handleDeleteUser = async (values: FormData) => {
         'use server';
@@ -48,9 +46,7 @@ export default async function ManageUsersPage({
         const newPassword = values.get('newPassword')?.toString() ?? '';
         const confirmPassword = values.get('confirmPassword')?.toString() ?? '';
 
-        if (!newPassword || newPassword !== confirmPassword) {
-            redirect(`/admin/user?pwUser=${id}&status=password-mismatch`);
-        }
+        if (!newPassword || newPassword !== confirmPassword) return;
 
         const hashedPassword = await hash(newPassword, 8);
         await adminUpdateUserPassword(id, hashedPassword);
@@ -96,7 +92,7 @@ export default async function ManageUsersPage({
                         </thead>
                         <tbody>
                             {users.map((user) => (
-                                <tr key={user.id} className={pwUserId === user.id ? 'bg-blue-50' : ''}>
+                                <tr key={user.id}>
                                     <td className="border px-4 py-3">
                                         <p className="font-medium text-gray-900">
                                             {user.forename} {user.surename}
@@ -139,12 +135,11 @@ export default async function ManageUsersPage({
                                                 </Link>
                                             ) : (
                                                 <>
-                                                    <Link
-                                                        href={pwUserId === user.id ? '/admin/user' : `/admin/user?pwUser=${user.id}`}
-                                                        className="rounded bg-yellow-100 px-3 py-1 text-yellow-700 hover:bg-yellow-200 text-sm hover:no-underline"
-                                                    >
-                                                        {pwUserId === user.id ? 'Schließen' : 'Passwort'}
-                                                    </Link>
+                                                    <AdminPasswordResetModal
+                                                        action={handleResetPassword}
+                                                        userId={user.id}
+                                                        userName={(user.forename && user.surename) ? `${user.forename} ${user.surename}` : user.name}
+                                                    />
                                                     <AdminDeleteUserButton
                                                         action={handleDeleteUser}
                                                         userId={user.id}
@@ -159,23 +154,6 @@ export default async function ManageUsersPage({
                         </tbody>
                     </table>
                 </div>
-
-                {pwUser && (
-                    <div className="mt-6 pt-6 border-t border-gray-200">
-                        <h2 className="text-lg font-semibold mb-4">
-                            Passwort zurücksetzen —{' '}
-                            <span className="font-normal text-gray-600">
-                                {pwUser.forename} {pwUser.surename}
-                            </span>
-                        </h2>
-                        {status === 'password-mismatch' && (
-                            <div className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                                Passwörter stimmen nicht überein oder sind leer.
-                            </div>
-                        )}
-                        <AdminPasswordResetForm action={handleResetPassword} userId={pwUser.id} />
-                    </div>
-                )}
 
             </div>
         </div>
