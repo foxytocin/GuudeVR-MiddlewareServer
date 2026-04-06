@@ -12,7 +12,7 @@
     "bugs": {
         "url": "https://github.com/foxytocin/GuudeVR-MiddlewareServer/issues"
     },
-    "homepage": "https://github.com/foxytocin/GuudeVR-MiddlewareServer#readme",
+    "homepage": "https://guudevr.de",
     "scripts": {
         "dev": "next",
         "build": "next build",
