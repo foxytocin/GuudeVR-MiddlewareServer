@@ -18,12 +18,12 @@ Das Projekt wurde durch das Programm **Freiraum 2023** der _Stiftung Innovation 
 
 ## Technologie-Stack
 
-| Technologie | Zweck |
-| ----------- | ----- |
-| [Next.js](https://nextjs.org/) | React-Framework (Server-Side Rendering & API-Routen) |
-| [Prisma](https://www.prisma.io/) | ORM für den Datenbankzugriff |
-| MySQL | Datenbank |
-| NextAuth.js | Authentifizierung |
+| Technologie                      | Zweck                                                |
+| -------------------------------- | ---------------------------------------------------- |
+| [Next.js](https://nextjs.org/)   | React-Framework (Server-Side Rendering & API-Routen) |
+| [Prisma](https://www.prisma.io/) | ORM für den Datenbankzugriff                         |
+| MySQL                            | Datenbank                                            |
+| NextAuth.js                      | Authentifizierung                                    |
 
 ---
 
@@ -134,7 +134,7 @@ Lizenztext: [https://creativecommons.org/licenses/by-nc-sa/4.0/deed.de](https://
 
 ```
 GuudeVR – Story-Editor (Middleware Server)
-Copyright (C) 2023–2025 Hochschule Darmstadt, Ludwig-Maximilians-Universität München
+Copyright (C) 2023–2026 Hochschule Darmstadt, Ludwig-Maximilians-Universität München
 
 Dieses Werk ist lizenziert unter Creative Commons Namensnennung –
 Nicht-kommerziell – Weitergabe unter gleichen Bedingungen 4.0 International.
