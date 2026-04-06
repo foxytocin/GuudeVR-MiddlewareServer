@@ -17,7 +17,7 @@ This project uses Prisma as an ORM to interact with the database. The Prisma sch
 ```
 npx prisma generate
 npx prisma db push
-npx prisma db sees
+npx prisma db seed
 ```
 
 ## Run Development Server
@@ -26,14 +26,4 @@ To run the development server, use the following command:
 
 ```
 npm run dev
-```
-
-## Extended Configuration
-
-The roomlist.json file contains the list of available rooms (unity-scene-names) for user access configuration. You can modify this file to add or remove rooms as needed. The application will automatically read from this file to populate room options in the admin interface. Example roomlist.json:
-
-```json
-{
-    "roomlist": ["Teambuilding", "Hexadome", "GeoVR", "Planspiel", "Imaginarium"]
-}
 ```
