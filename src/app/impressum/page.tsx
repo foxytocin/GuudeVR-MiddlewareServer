@@ -22,7 +22,7 @@ export default function Impressum() {
                 <br />
                 34225 Baunatal
                 <br />
-                E-Mail: andreas.fuchs@h-da.de
+                E-Mail: info@anfuchs.de
             </p>
 
             <h2>Verantwortlicher im Sinne des § 18 MStV</h2>
@@ -35,7 +35,7 @@ export default function Impressum() {
             </p>
 
             <h2>Kontakt</h2>
-            <p>Mail: andreas.fuchs@h-da.de</p>
+            <p>Mail: info@anfuchs.de</p>
 
             <h2>Haftung für Inhalte</h2>
             <p>
