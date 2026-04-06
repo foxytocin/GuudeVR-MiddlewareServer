@@ -1,5 +1,4 @@
 import { PrismaClient } from '@prisma/client';
-import { seedStory } from './story';
 import { seedDefaultRuleSet, seedGrumpyRuleSet } from './ruleset';
 import { hash } from 'bcryptjs';
 
@@ -21,30 +20,6 @@ async function main() {
             password: await hash('GuudeVR', 2),
             admin: true,
             teacher: false,
-        },
-    });
-
-    const user1 = await prisma.user.upsert({
-        where: { email: 'user@h-da.de' },
-        update: {},
-        create: {
-            email: 'user@h-da.de',
-            name: 'HDA User',
-            password: await hash('HDAUser', 2),
-            admin: false,
-            teacher: true,
-        },
-    });
-
-    const user2 = await prisma.user.upsert({
-        where: { email: 'user@lmu.de' },
-        update: {},
-        create: {
-            email: 'user@lmu.de',
-            name: 'LMU User',
-            password: await hash('LMUUser', 2),
-            admin: false,
-            teacher: true,
         },
     });
 
