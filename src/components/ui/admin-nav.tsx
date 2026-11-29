@@ -16,7 +16,7 @@ export default function AdminNav() {
 
     return (
         <nav aria-label="Verwaltung" className="border-b border-slate-200 bg-white">
-            <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 sm:px-5">
+            <ul className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-1 sm:px-3 lg:px-5">
                 {items.map((item) => {
                     const prefix = item.match ?? item.href;
                     const active = item.href === '/admin' ? pathname === '/admin' : pathname === prefix || pathname.startsWith(`${prefix}/`);

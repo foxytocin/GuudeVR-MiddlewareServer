@@ -246,7 +246,7 @@ const SettingsPage = async ({ searchParams }: { searchParams: Promise<{ settings
         <div className="page space-y-6">
             <PageHeader title="KI-Einstellungen" description="Diese Einstellungen gelten für den Story-Editor und für alle Anfragen der VR-Brille." />
 
-            <section className="card card-body scroll-mt-24" id="credentials" aria-labelledby="credentials-title">
+            <section className="card card-body scroll-mt-8" id="credentials" aria-labelledby="credentials-title">
                 <h2 id="credentials-title" className="section-title mb-4">
                     API-Zugänge
                 </h2>

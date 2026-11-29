@@ -31,7 +31,7 @@ function Section({ id, children }: { id: string; children: React.ReactNode }) {
     const index = sections.findIndex(([key]) => key === id);
 
     return (
-        <section id={id} className="mb-6 space-y-3 scroll-mt-24">
+        <section id={id} className="mb-6 space-y-3 scroll-mt-8">
             <h2>
                 {index + 1}. {sections[index][1]}
             </h2>
@@ -49,7 +49,7 @@ const TechnicalContact = () => <a href="mailto:info@anfuchs.de">info@anfuchs.de<
 
 export default function AppPrivacyPolicy() {
     return (
-        <div lang="en" className="section-container subpage mt-8 mb-20 sm:px-20">
+        <div lang="en" className="page subpage mb-12">
             <h1>GuudeVR – App Privacy Policy</h1>
             <p>Last updated: 29 November 2026</p>
             <p className="mb-6">

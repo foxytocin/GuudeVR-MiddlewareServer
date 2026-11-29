@@ -12,7 +12,7 @@ export const metadata = {
 
 export default function Impressum() {
     return (
-        <div className="section-container subpage mt-8 mb-20 sm:px-20">
+        <div className="page subpage mb-12">
             <h1>Impressum</h1>
             <h2>Angaben gemäß § 5 DDG</h2>
             <p>

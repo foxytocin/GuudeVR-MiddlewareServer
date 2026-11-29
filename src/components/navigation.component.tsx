@@ -22,7 +22,11 @@ function useOverHero(pathname: string) {
         if (!sentinel) return;
         const observer = new IntersectionObserver(([entry]) => setAtTop(entry.isIntersecting));
         observer.observe(sentinel);
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            // A new visit starts at the top again.
+            setAtTop(true);
+        };
     }, [pathname]);
 
     return pathname === '/' && atTop;
@@ -36,7 +40,6 @@ export default function Navigation({ user }: any) {
     const navigation = [
         { name: 'Start', href: '/' },
         { name: 'Stories', href: '/stories' },
-        { name: 'Über GuudeVR', href: '/about' },
         ...(isAdmin ? [{ name: 'Verwaltung', href: '/admin' }] : []),
     ];
     const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`));
@@ -46,7 +49,10 @@ export default function Navigation({ user }: any) {
         <header className="fixed inset-x-0 top-0 z-50">
             <Disclosure as="nav" aria-label="Hauptnavigation">
                 {({ open, close }) => (
-                    <div className={`border-b transition-colors duration-300 ${overHero && !open ? 'border-transparent bg-gradient-to-b from-night-950/70 to-transparent' : 'border-white/10 bg-night-950/95 backdrop-blur-xl'}`}>
+                    <div className={`relative isolate border-b transition-colors duration-500 ${overHero && !open ? 'border-transparent' : 'border-white/10'}`}>
+                        {/* Both looks of the bar are layers, so one can fade into the other. */}
+                        <div className={`absolute inset-0 -z-10 bg-gradient-to-b from-night-950/70 to-transparent transition-opacity duration-500 ${overHero && !open ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
+                        <div className={`absolute inset-0 -z-10 bg-night-950/95 backdrop-blur-xl transition-opacity duration-500 ${overHero && !open ? 'opacity-0' : 'opacity-100'}`} aria-hidden="true" />
                         <div className="mx-auto grid h-16 max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-4 px-4 sm:px-6 lg:px-8">
                             <Link href="/" onClick={() => close()} className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sun-300">
                                 <Image className="h-9 w-auto" src={ImageLogo} alt="GuudeVR Startseite" sizes="150px" priority />

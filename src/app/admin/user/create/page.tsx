@@ -32,7 +32,7 @@ export default async function UserForm({ searchParams }: { searchParams: Promise
     };
 
     return (
-        <div className="page-narrow">
+        <div className="page">
             <PageHeader title="Benutzer anlegen" back={{ href: '/admin/user', label: 'Benutzer' }} />
             {status === 'error' && (
                 <p className="notice notice-error mb-4" role="alert">

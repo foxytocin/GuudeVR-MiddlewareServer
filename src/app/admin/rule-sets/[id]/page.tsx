@@ -75,7 +75,7 @@ const EditRuleSetPage = async ({
     };
 
     return (
-        <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="page">
             <PageHeader title={ruleSet.name} description={usedBy.length === 0 ? 'Wird von keiner Story verwendet.' : usedBy.length === 1 ? 'Wird von 1 Story verwendet.' : `Wird von ${usedBy.length} Stories verwendet.`} back={returnTo ? { href: returnTo, label: 'Zurück zur Story' } : { href: '/admin/rule-sets', label: 'Regel-Sets' }} />
 
             {usedBy.length > 0 && (

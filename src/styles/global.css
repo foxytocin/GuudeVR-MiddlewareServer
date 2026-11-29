@@ -135,8 +135,9 @@ ol li + li {
 /* Shared building blocks                                              */
 /* ------------------------------------------------------------------ */
 @layer components {
+    /* Same width and side padding as the header and the footer. */
     .page {
-        @apply mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8;
+        @apply mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8;
     }
     .page-narrow {
         @apply mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-8;
@@ -325,6 +326,29 @@ ol li + li {
 }
 .greeting-region {
     color: #233054;
+}
+
+/* The fixed header covers the top of the page: jump targets and page changes keep clear of it. */
+html {
+    scroll-padding-top: 4rem;
+}
+
+/* Cross-fade between pages (see components/ui/page-crossfade.tsx). */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.45s;
+    animation-timing-function: ease-in-out;
+}
+/* During a page change the new header has its final look at once; the cross-fade does the rest. */
+html:active-view-transition header * {
+    transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
 }
 
 /* ------------------------------------------------------------------ */

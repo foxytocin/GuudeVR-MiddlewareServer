@@ -60,72 +60,73 @@ export default async function UpdateUserForm({ searchParams }: { searchParams: P
     const passwordNotice = pwStatus ? passwordNotices[pwStatus] : undefined;
 
     return (
-        <div className="page-narrow space-y-6">
+        <div className="page">
             <PageHeader title="Mein Profil" />
+            <div className="grid items-start gap-6 lg:grid-cols-2">
+                <section className="card card-body" aria-labelledby="profile-title">
+                    <h2 id="profile-title" className="section-title mb-4">
+                        Angaben
+                    </h2>
+                    <form action={handleSubmit} className="space-y-4">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <label className="label">
+                                Vorname
+                                <input name="forename" autoComplete="given-name" required defaultValue={userData.forename} className="input" />
+                            </label>
+                            <label className="label">
+                                Nachname
+                                <input name="surename" autoComplete="family-name" required defaultValue={userData.surename} className="input" />
+                            </label>
+                        </div>
+                        <label className="label">
+                            E-Mail
+                            <input name="email" disabled defaultValue={userData.email} className="input" />
+                        </label>
+                        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+                            <label className="label">
+                                Spitzname
+                                <input name="name" autoComplete="nickname" required defaultValue={userData.name} className="input" />
+                            </label>
+                            <label className="label">
+                                guudeID (optional)
+                                <input name="fuelsId" defaultValue={userData.fuelsId} placeholder="XXXXXX" minLength={6} maxLength={6} className="input" />
+                            </label>
+                        </div>
+                        <p className="hint">Mit der guudeID verbindest du dein Konto mit der GuudeVR-Anwendung.</p>
+                        <button type="submit" className="btn btn-primary">
+                            Angaben speichern
+                        </button>
+                    </form>
+                </section>
 
-            <section className="card card-body" aria-labelledby="profile-title">
-                <h2 id="profile-title" className="section-title mb-4">
-                    Angaben
-                </h2>
-                <form action={handleSubmit} className="space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
+                <section className="card card-body" aria-labelledby="password-title">
+                    <h2 id="password-title" className="section-title mb-4">
+                        Passwort ändern
+                    </h2>
+                    {passwordNotice && (
+                        <p className={`notice mb-4 ${passwordNotice.ok ? 'notice-success' : 'notice-error'}`} role="status">
+                            {passwordNotice.text}
+                        </p>
+                    )}
+                    <form action={handlePasswordChange} className="space-y-4">
                         <label className="label">
-                            Vorname
-                            <input name="forename" autoComplete="given-name" required defaultValue={userData.forename} className="input" />
+                            Altes Passwort
+                            <input name="oldPassword" type="password" autoComplete="current-password" required className="input" />
                         </label>
                         <label className="label">
-                            Nachname
-                            <input name="surename" autoComplete="family-name" required defaultValue={userData.surename} className="input" />
-                        </label>
-                    </div>
-                    <label className="label">
-                        E-Mail
-                        <input name="email" disabled defaultValue={userData.email} className="input" />
-                    </label>
-                    <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-                        <label className="label">
-                            Spitzname
-                            <input name="name" autoComplete="nickname" required defaultValue={userData.name} className="input" />
+                            Neues Passwort
+                            <input name="newPassword" type="password" autoComplete="new-password" required className="input" />
                         </label>
                         <label className="label">
-                            guudeID (optional)
-                            <input name="fuelsId" defaultValue={userData.fuelsId} placeholder="XXXXXX" minLength={6} maxLength={6} className="input" />
+                            Neues Passwort wiederholen
+                            <input name="confirmPassword" type="password" autoComplete="new-password" required className="input" />
                         </label>
-                    </div>
-                    <p className="hint">Mit der guudeID verbindest du dein Konto mit der GuudeVR-Anwendung.</p>
-                    <button type="submit" className="btn btn-primary">
-                        Angaben speichern
-                    </button>
-                </form>
-            </section>
-
-            <section className="card card-body" aria-labelledby="password-title">
-                <h2 id="password-title" className="section-title mb-4">
-                    Passwort ändern
-                </h2>
-                {passwordNotice && (
-                    <p className={`notice mb-4 ${passwordNotice.ok ? 'notice-success' : 'notice-error'}`} role="status">
-                        {passwordNotice.text}
-                    </p>
-                )}
-                <form action={handlePasswordChange} className="space-y-4">
-                    <label className="label">
-                        Altes Passwort
-                        <input name="oldPassword" type="password" autoComplete="current-password" required className="input" />
-                    </label>
-                    <label className="label">
-                        Neues Passwort
-                        <input name="newPassword" type="password" autoComplete="new-password" required className="input" />
-                    </label>
-                    <label className="label">
-                        Neues Passwort wiederholen
-                        <input name="confirmPassword" type="password" autoComplete="new-password" required className="input" />
-                    </label>
-                    <button type="submit" className="btn btn-primary">
-                        Passwort speichern
-                    </button>
-                </form>
-            </section>
+                        <button type="submit" className="btn btn-primary">
+                            Passwort speichern
+                        </button>
+                    </form>
+                </section>
+            </div>
         </div>
     );
 }

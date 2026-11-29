@@ -12,7 +12,7 @@ export const metadata = {
 
 export default function Datenschutz() {
     return (
-        <div className="section-container subpage mt-8 mb-20 sm:px-20">
+        <div className="page subpage mb-12">
             <h1>Datenschutzerklärung / PRIVACY POLICY</h1>
 
             <nav className="mb-8">

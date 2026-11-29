@@ -78,7 +78,7 @@ export default async function IndexPage() {
 
             {/* Environments */}
             {scenarios.length > 0 && (
-                <section id="szenarien" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
+                <section id="szenarien" className="mx-auto max-w-7xl scroll-mt-4 px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
                     <Reveal>
                         <h2 className={heading}>Schau dich um.</h2>
                         <p className="mb-10 mt-4 max-w-2xl text-lg">Das sind Umgebungen, in denen in der VR-Brille gesprochen wird. Hier im Browser kannst du dich schon einmal umsehen: Zieh am Bild.</p>
@@ -180,7 +180,7 @@ export default async function IndexPage() {
             </section>
 
             {/* Access: the website is public, the VR application is not */}
-            <section id="zugang" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-20 sm:px-6 sm:pt-28 lg:px-8">
+            <section id="zugang" className="mx-auto max-w-7xl scroll-mt-4 px-4 pt-20 sm:px-6 sm:pt-28 lg:px-8">
                 <Reveal>
                     <h2 className={`${heading} max-w-3xl`}>So kommst du an GuudeVR.</h2>
                     <p className="mt-5 max-w-2xl text-lg">GuudeVR ist ein Hochschulprojekt und kein öffentliches Angebot. Diese Website kann jeder ansehen, die VR-Anwendung ist nicht frei erhältlich.</p>
@@ -230,14 +230,11 @@ export default async function IndexPage() {
                             </li>
                         ))}
                     </ul>
-                    <div className="mt-10 flex flex-wrap gap-x-8 gap-y-3">
+                    <p className="mt-10">
                         <a href="https://impact.h-da.de/virtuell-eintauchen-in-andere-sprachwelten" target="_blank" rel="noreferrer" className="font-semibold text-sun-300 hover:text-sun-200">
                             Abschlussbericht lesen
                         </a>
-                        <Link href="/about" className="font-semibold text-sun-300 hover:text-sun-200">
-                            Mehr über GuudeVR
-                        </Link>
-                    </div>
+                    </p>
                 </Reveal>
             </section>
         </div>

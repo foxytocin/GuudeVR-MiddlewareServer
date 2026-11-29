@@ -16,7 +16,7 @@ const CreateRuleSetPage = async () => {
     .catch((): null => null);
   const defaults = defaultSet || { generalRules: '', successRules: '', helpRules: '', errorRules: '' } as any;
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+    <div className="page">
         <PageHeader title="Neues Regel-Set" description="Die Felder sind mit den Standardregeln vorausgefüllt." back={{ href: '/admin/rule-sets', label: 'Regel-Sets' }} />
         <form
           className="card card-body space-y-4"

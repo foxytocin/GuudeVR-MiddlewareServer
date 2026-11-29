@@ -194,7 +194,7 @@ const Dictaphone = () => {
 
     return (
         <>
-            <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+            <div className="page">
                 {showFullscreen ? (
                     <div className="absolute w-screen h-screen top-0 left-0 z-40 overflow-hidden pointer-events-none">
                         <div className={`${requestImage ? 'opacity-100' : 'opacity-0'} duration-500 flex w-7 h-7 items-center justify-center z-30 top-2 left-2 animate-spin absolute text-white text-xl p-2 py-1 bg-black/70 rounded-full`}>

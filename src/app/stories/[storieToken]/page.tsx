@@ -631,7 +631,7 @@ export default function StoryPage({ params }: PageProps) {
 
     if (error) {
         return (
-            <div className="page-narrow">
+            <div className="page">
                 <div className="notice notice-error flex flex-wrap items-center justify-between gap-3" role="alert">
                     <span>{error}</span>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reloadStory()}>
@@ -699,7 +699,7 @@ export default function StoryPage({ params }: PageProps) {
                             </div>
 
                             {descriptionAvailable ? (
-                                <p className="max-w-prose whitespace-pre-line leading-relaxed text-slate-700">{descriptionText}</p>
+                                <p className="whitespace-pre-line leading-relaxed text-slate-700">{descriptionText}</p>
                             ) : (
                                 <div className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">
                                     <p>Noch keine Beschreibung. Sie ist die Grundlage für Logo, Umgebungsbild und KI-Dialoge.</p>
@@ -1816,7 +1816,7 @@ function StoryItemCard({
 
     return (
         <li
-            className={`card relative min-w-0 p-3 sm:p-4 ${isBranchItem ? 'border-l-4 border-l-amber-300' : ''} ${editing ? 'ring-2 ring-blue-400' : ''} ${draggingClasses}`}
+            className={`card relative min-w-0 p-3 sm:p-4 ${editing ? 'ring-2 ring-blue-400' : ''} ${draggingClasses}`}
             draggable={dragProps?.draggable ?? false}
             onDragStart={dragProps?.onDragStart}
             onDragEnter={dragProps?.onDragEnter}

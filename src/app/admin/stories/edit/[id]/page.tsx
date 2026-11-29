@@ -30,7 +30,7 @@ const EditStoryPage = async ({ params }: { params: Promise<{ id: string }> }) =>
   if (!story) return notFound();
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+    <div className="page">
       <PageHeader title={`Regeln für „${story.title.trim()}“`} description={`Token ${story.token}`} back={{ href: '/admin/stories/manage', label: 'Stories' }} />
       <div className="card card-body">
         <StoryRulesEditor key={`${story.id}-${story.ruleSetId ?? "none"}-${ruleSets.length}`} story={{ id: story.id, ruleSetId: story.ruleSetId ?? undefined, ruleSet: story.ruleSet ?? null }} ruleSets={ruleSets as any} />
