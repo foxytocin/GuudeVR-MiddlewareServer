@@ -19,6 +19,9 @@ export default function Footer() {
                     <a href="/datenschutz" className="text-sm text-gray-400 transition-colors duration-300 dark:text-gray-200 hover:text-blue-500 dark:hover:text-blue-400">
                         Datenschutz
                     </a>
+                    <a href="/app-privacy-policy" className="text-sm text-gray-400 transition-colors duration-300 dark:text-gray-200 hover:text-blue-500 dark:hover:text-blue-400">
+                        App Privacy
+                    </a>
                 </div>
                 <p className="mt-3 text-xs text-gray-600 lg:mt-0 dark:text-gray-400">© Copyright 2026 Andreas Fuchs</p>
             </div>
