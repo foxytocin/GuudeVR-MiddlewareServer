@@ -14,28 +14,44 @@ export default function Impressum() {
     return (
         <div className="section-container subpage mt-8 mb-20 sm:px-20">
             <h1>Impressum</h1>
-            <h2>Angaben gemäß § 5 TMG</h2>
+            <h2>Angaben gemäß § 5 DDG</h2>
             <p>
-                Andreas Fuchs
+                Hochschule Darmstadt
                 <br />
-                Schwengebergstaße 9
+                University of Applied Sciences
                 <br />
-                34225 Baunatal
+                Schöfferstraße 3
                 <br />
-                E-Mail: info@anfuchs.de
+                64295 Darmstadt
             </p>
+            <p>
+                Die Hochschule Darmstadt ist gemäß § 1 Abs. 1 Hessisches Hochschulgesetz (HessHG) eine rechtsfähige Körperschaft des öffentlichen Rechts und zugleich eine staatliche Einrichtung.
+            </p>
+            <p>Vertreten durch den Präsidenten: Prof. Dr. Arnd Steinmetz</p>
+            <p>Umsatzsteuer-Identifikationsnummer: DE811763762</p>
 
             <h2>Verantwortlicher im Sinne des § 18 MStV</h2>
             <p>
-                Andreas Fuchs
+                Prof. Dr. Arnd Steinmetz, Präsident
                 <br />
-                Schwengebergstaße 9
+                Hochschule Darmstadt
                 <br />
-                34225 Baunatal
+                Schöfferstraße 3
+                <br />
+                64295 Darmstadt
+                <br />
+                E-Mail: <a href="mailto:praesident@h-da.de">praesident@h-da.de</a>
             </p>
 
             <h2>Kontakt</h2>
-            <p>Mail: info@anfuchs.de</p>
+            <p>
+                Telefon: +49 6151 533-5000
+                <br />
+                E-Mail: <a href="mailto:info@h-da.de">info@h-da.de</a>
+            </p>
+            <p>
+                Technische Betreuung: Andreas Fuchs, <a href="mailto:info@anfuchs.de">info@anfuchs.de</a>
+            </p>
 
             <h2>Haftung für Inhalte</h2>
             <p>
