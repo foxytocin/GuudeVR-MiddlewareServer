@@ -3,6 +3,7 @@ import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import AdminRuleSetEditor from '@/components/admin-rule-set-editor';
 import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
+import { ensureRuleSetEditor } from '@/utils/permissions';
 
 const EditRuleSetPage = async ({
     params,
@@ -94,6 +95,8 @@ const EditRuleSetPage = async ({
                         className="mt-6"
                         action={async () => {
                             'use server';
+                            const guard = await ensureRuleSetEditor(idNum);
+                            if ('response' in guard) throw new Error('Keine Berechtigung');
                             const count = await MyPrismaClient().story.count({ where: { ruleSetId: idNum } });
                             if (count === 0) {
                                 await MyPrismaClient().ruleSet.delete({ where: { id: idNum } });

@@ -1,5 +1,3 @@
-'use server';
-
 import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import MyPrismaClient from '@/utils/prisma-client';

@@ -1,5 +1,3 @@
-'use server';
-
 import { NextRequest, NextResponse } from 'next/server';
 import { generateEnvironmentWithOpenAI } from '@/actions/openai-environment';
 import { ensureStoryEditorByStoryId } from '@/utils/permissions';

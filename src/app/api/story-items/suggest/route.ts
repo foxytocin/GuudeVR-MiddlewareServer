@@ -1,5 +1,3 @@
-'use server';
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 import { canCreateOrEditStories, getSessionUser } from '@/utils/permissions';

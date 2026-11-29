@@ -1,5 +1,3 @@
-'use server';
-
 import { NextRequest, NextResponse } from 'next/server';
 import { generateImagePreviewForDraft } from '@/actions/story-image';
 import { ensureStoryCreator } from '@/utils/permissions';

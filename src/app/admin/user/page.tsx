@@ -6,6 +6,7 @@ import { hash } from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
 import AdminPasswordResetModal from '@/components/admin-password-reset-modal';
 import AdminDeleteUserButton from '@/components/admin-delete-user-button';
+import { requireAdmin } from '@/utils/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ export default async function ManageUsersPage({
 
     const handleDeleteUser = async (values: FormData) => {
         'use server';
+        await requireAdmin();
         const id = parseInt(values.get('userId')?.toString() ?? '0', 10);
         await deleteUser(id);
         revalidatePath('/admin/user');
@@ -31,6 +33,7 @@ export default async function ManageUsersPage({
 
     const handleUpdateRoles = async (values: FormData) => {
         'use server';
+        await requireAdmin();
         const currentUserInner = await fetchUserDataFromSession();
         const id = parseInt(values.get('userId')?.toString() ?? '0', 10);
         const isAdmin = currentUserInner?.id === id ? (currentUserInner.admin ?? true) : values.get('admin') === 'on';
@@ -42,6 +45,7 @@ export default async function ManageUsersPage({
 
     const handleResetPassword = async (values: FormData) => {
         'use server';
+        await requireAdmin();
         const id = parseInt(values.get('userId')?.toString() ?? '0', 10);
         const newPassword = values.get('newPassword')?.toString() ?? '';
         const confirmPassword = values.get('confirmPassword')?.toString() ?? '';

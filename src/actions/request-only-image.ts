@@ -2,8 +2,11 @@
 
 import StableDiffusion from './stable-diffusion';
 import { MiddlewareServerRequest } from '@/types';
+import { requireSessionUser } from '@/utils/permissions';
 
 export default async function requestOnlyImage(data: MiddlewareServerRequest): Promise<any> {
+    await requireSessionUser();
+
     data.finalPrompt = data.stylePrompt.replace('{prompt}', data.prompt) || data.prompt;
 
     // add default negative prompt if no negative style prmpt is provided

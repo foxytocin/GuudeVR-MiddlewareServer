@@ -3,8 +3,11 @@
 import axios from 'axios';
 import { getRuntimeAiConfig } from './app-config';
 import { resolveRuntimeServiceConfig } from '@/utils/runtime-ai';
+import { requireSessionUser } from '@/utils/permissions';
 
 export async function getAnswerFromChatGPT(data: any): Promise<any> {
+    await requireSessionUser();
+
     const runtimeConfig = await getRuntimeAiConfig();
     const { endpoint, apiKey, credentialName } = resolveRuntimeServiceConfig(runtimeConfig, 'chat');
     if (!apiKey) {

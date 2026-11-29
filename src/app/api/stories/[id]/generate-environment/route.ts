@@ -1,5 +1,3 @@
-'use server';
-
 import { NextRequest, NextResponse } from 'next/server';
 import { generateEnvironmentPanoramaForStory } from '@/actions/story-environment';
 import { ensureStoryEditorByStoryId } from '@/utils/permissions';

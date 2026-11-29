@@ -3,6 +3,7 @@ import { isLoggedInAsAdmin } from '@/utils/helper';
 import { redirect } from 'next/navigation';
 import { hash } from 'bcryptjs';
 import { createNewUser } from '@/actions/prisma-user-handler';
+import { requireAdmin } from '@/utils/permissions';
 
 export default async function UserForm() {
     const admin = await isLoggedInAsAdmin();
@@ -10,6 +11,7 @@ export default async function UserForm() {
 
     const handleSubmit = async (values: any) => {
         'use server';
+        await requireAdmin();
 
         const email = values.get('email');
         const name = values.get('name');

@@ -3,6 +3,7 @@ import { fetchUserDataFromSession } from '@/utils/helper';
 import { updateUser, changeOwnPassword } from '@/actions/prisma-user-handler';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { requireSessionUser } from '@/utils/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,19 +16,21 @@ export default async function UpdateUserForm({ searchParams }: { searchParams: P
 
     const handleSubmit = async (values: any) => {
         'use server';
+        const user = await requireSessionUser();
 
         const name = values.get('name');
         const forename = values.get('forename');
         const surename = values.get('surename');
         const fuelsId = values.get('fuelsId');
 
-        await updateUser({ id: userData.id, name, forename, surename, fuelsId });
+        await updateUser({ id: user.id, name, forename, surename, fuelsId });
 
         revalidatePath('/user/settings');
     };
 
     const handlePasswordChange = async (values: FormData) => {
         'use server';
+        const user = await requireSessionUser();
 
         const oldPassword = values.get('oldPassword')?.toString() ?? '';
         const newPassword = values.get('newPassword')?.toString() ?? '';
@@ -37,7 +40,7 @@ export default async function UpdateUserForm({ searchParams }: { searchParams: P
             redirect('/user/settings?pwStatus=mismatch');
         }
 
-        const result = await changeOwnPassword(userData.id, oldPassword, newPassword);
+        const result = await changeOwnPassword(user.id, oldPassword, newPassword);
 
         if (!result.success) {
             const status = result.error === 'wrong-password' ? 'wrong-password' : 'error';

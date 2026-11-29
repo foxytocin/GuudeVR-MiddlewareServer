@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import MyPrismaClient from '@/utils/prisma-client';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';

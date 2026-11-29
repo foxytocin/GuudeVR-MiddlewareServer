@@ -9,6 +9,7 @@ import requestOnlyImage from '@/actions/request-only-image';
 import { getAnswerFromChatGPT } from '@/actions/chatgpt-connection';
 import { MiddlewareServerRequest } from '@/types';
 import { isLoggedInAsAdmin } from '@/utils/helper';
+import { requireAdmin } from '@/utils/permissions';
 import { redirect } from 'next/navigation';
 
 type ConfigTestResult = {
@@ -152,6 +153,7 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
 
     const handleStableDiffusionTest = async (_previousState: ConfigTestResult): Promise<ConfigTestResult> => {
         'use server';
+        await requireAdmin();
 
         const start = Date.now();
         let state = 'error';
@@ -192,6 +194,7 @@ const UserPage = async ({ searchParams }: { searchParams: Promise<{ settingsStat
 
     const handleOpenAITest = async (_previousState: ConfigTestResult): Promise<ConfigTestResult> => {
         'use server';
+        await requireAdmin();
 
         const start = Date.now();
         let state = 'error';

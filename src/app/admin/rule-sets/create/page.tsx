@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
-import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
+import { hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import Link from 'next/link';
 import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
+import { canCreateOrEditStories, requireSessionUser } from '@/utils/permissions';
 
 const CreateRuleSetPage = async () => {
   const canEdit = await hasStoryEditorRole();
@@ -19,6 +20,8 @@ const CreateRuleSetPage = async () => {
           className="space-y-4"
           action={async (formData: FormData) => {
             'use server';
+            const user = await requireSessionUser();
+            if (!canCreateOrEditStories(user)) throw new Error('Keine Berechtigung');
             const name = (formData.get('name') as string)?.trim();
             const description = (formData.get('description') as string) || undefined;
             const generalRules = (formData.get('generalRules') as string) || '';
@@ -26,9 +29,8 @@ const CreateRuleSetPage = async () => {
             const helpRules = (formData.get('helpRules') as string) || '';
             const errorRules = (formData.get('errorRules') as string) || '';
             if (!name) return;
-            const sessionUser = await fetchUserDataFromSession();
             await MyPrismaClient().ruleSet.create({
-              data: { name, description, generalRules, successRules, helpRules, errorRules, createdById: sessionUser?.id },
+              data: { name, description, generalRules, successRules, helpRules, errorRules, createdById: user.id },
             });
             redirect('/admin/rule-sets');
           }}

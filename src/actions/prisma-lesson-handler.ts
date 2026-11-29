@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import MyPrismaClient from '@/utils/prisma-client';
 import type { StoryListEntry, StoryListEntryWithImage } from '@/types';

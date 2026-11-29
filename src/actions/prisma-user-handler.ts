@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import { User } from '@/types';
 import MyPrismaClient from '@/utils/prisma-client';

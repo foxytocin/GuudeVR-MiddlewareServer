@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import MyPrismaClient from './prisma-client';
 import { getServerSession } from 'next-auth/next';

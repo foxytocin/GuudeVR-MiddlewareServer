@@ -23,6 +23,19 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     };
 }
 
+// For server actions: they are public endpoints and must check the session themselves.
+export async function requireSessionUser(): Promise<SessionUser> {
+    const user = await getSessionUser();
+    if (!user) throw new Error('Nicht angemeldet');
+    return user;
+}
+
+export async function requireAdmin(): Promise<SessionUser> {
+    const user = await requireSessionUser();
+    if (!user.admin) throw new Error('Keine Berechtigung');
+    return user;
+}
+
 export const canCreateOrEditStories = (user: SessionUser | null) => Boolean(user && (user.admin || user.teacher));
 
 export const canEditStoryForUser = (storyUserId: number | null | undefined, user: SessionUser | null) => {
