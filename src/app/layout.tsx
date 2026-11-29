@@ -2,11 +2,12 @@ import '@/styles/global.css';
 
 import { Toaster } from 'react-hot-toast';
 import { Footer, Navigation } from '@/components';
-import { Bitter } from 'next/font/google';
+import { Bitter, Figtree } from 'next/font/google';
 import { fetchUserDataFromSession } from '@/utils/helper';
 import { Viewport } from 'next';
 
-const inter = Bitter({ subsets: ['latin'] });
+const display = Bitter({ subsets: ['latin'], variable: '--font-display' });
+const sans = Figtree({ subsets: ['latin', 'latin-ext'], variable: '--font-sans' });
 const DOMAIN_BASE = process.env.DOMAIN_BASE;
 
 export const metadata = {
@@ -56,7 +57,7 @@ export const metadata = {
 export const viewport: Viewport = {
     width: 'device-width',
     initialScale: 1,
-    themeColor: '#1f2937',
+    themeColor: '#070c18',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -64,8 +65,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
     return (
         <html lang="de">
-            <body className={`${inter.className} flex min-h-screen flex-col bg-slate-50`}>
-                <a href="#inhalt" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg">
+            <body className={`${display.variable} ${sans.variable} flex min-h-[100dvh] flex-col bg-slate-50 font-sans`}>
+                <a href="#inhalt" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg">
                     Zum Inhalt springen
                 </a>
                 <Navigation user={user} />

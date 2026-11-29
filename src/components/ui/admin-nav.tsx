@@ -22,7 +22,7 @@ export default function AdminNav() {
                     const active = item.href === '/admin' ? pathname === '/admin' : pathname === prefix || pathname.startsWith(`${prefix}/`);
                     return (
                         <li key={item.href}>
-                            <Link href={item.href} aria-current={active ? 'page' : undefined} className={`block whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium hover:no-underline ${active ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
+                            <Link href={item.href} aria-current={active ? 'page' : undefined} className={`block whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium hover:no-underline ${active ? 'border-sun-500 text-night-950' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
                                 {item.name}
                             </Link>
                         </li>
