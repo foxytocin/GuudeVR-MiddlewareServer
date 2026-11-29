@@ -186,7 +186,7 @@ export default function AdminSpeechTestPanel() {
 
             recorder.start();
             setSttRecording(true);
-            setSttStatus('Aufnahme laeuft...');
+            setSttStatus('Aufnahme läuft…');
         } catch (error: any) {
             stopRecordingStream();
             setSttRecording(false);
@@ -208,10 +208,10 @@ export default function AdminSpeechTestPanel() {
     };
 
     return (
-        <div className="mt-6 grid gap-6 rounded border border-gray-200 bg-gray-50 p-4 lg:grid-cols-2">
-            <section className="rounded bg-white p-4 shadow-sm">
-                <h2 className="text-lg font-semibold text-gray-900">TTS-Test</h2>
-                <p className="mt-1 text-sm text-gray-600">Sendet den eingegebenen Text an `/api/tts` und gibt die Antwort als Audio aus.</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+            <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <h3 className="text-base font-semibold text-slate-900">Sprachausgabe testen</h3>
+                <p className="mt-1 text-sm text-gray-600">Wandelt den Text mit den gespeicherten Einstellungen in Sprache um.</p>
                 <label className="mt-4 block text-sm font-medium text-gray-700" htmlFor="admin-tts-text">
                     Text
                 </label>
@@ -220,16 +220,16 @@ export default function AdminSpeechTestPanel() {
                     value={ttsText}
                     onChange={(event) => setTtsText(event.target.value)}
                     rows={4}
-                    className="mt-1 w-full rounded border border-gray-300 p-2"
+                    className="input"
                 />
-                <div className="mt-4 flex items-center gap-3">
+                <div className="mt-4 flex flex-wrap items-center gap-3">
                     <button
                         type="button"
                         onClick={handleTtsTest}
                         disabled={ttsLoading}
-                        className="cursor-pointer rounded bg-gray-700 px-4 py-2 text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="btn btn-secondary"
                     >
-                        {ttsLoading ? 'Teste TTS...' : 'TTS Endpoint testen'}
+                        {ttsLoading ? 'Wird getestet…' : 'Sprachausgabe testen'}
                     </button>
                 </div>
                 {ttsError && <p className="mt-3 text-sm text-red-700">{ttsError}</p>}
@@ -237,23 +237,23 @@ export default function AdminSpeechTestPanel() {
                 {ttsAudioUrl && <audio className="mt-4 w-full" controls src={ttsAudioUrl} />}
             </section>
 
-            <section className="rounded bg-white p-4 shadow-sm">
-                <h2 className="text-lg font-semibold text-gray-900">STT-Test</h2>
-                <p className="mt-1 text-sm text-gray-600">Nimmt Audio direkt im Browser auf, sendet es an `/api/transcribe` und zeigt die erkannte Transkription an.</p>
-                <div className="mt-4 flex items-center gap-3">
+            <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <h3 className="text-base font-semibold text-slate-900">Spracherkennung testen</h3>
+                <p className="mt-1 text-sm text-gray-600">Nimmt Ton im Browser auf und zeigt den erkannten Text.</p>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
                     <button
                         type="button"
                         onClick={startSttRecording}
                         disabled={sttRecording || sttLoading}
-                        className="cursor-pointer rounded bg-gray-700 px-4 py-2 text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="btn btn-secondary"
                     >
-                        {sttRecording ? 'Aufnahme laeuft...' : sttLoading ? 'Transkribiere...' : 'STT Aufnahme starten'}
+                        {sttRecording ? 'Aufnahme läuft…' : sttLoading ? 'Transkribiere…' : 'Aufnahme starten'}
                     </button>
                     <button
                         type="button"
                         onClick={stopSttRecording}
                         disabled={!sttRecording}
-                        className="cursor-pointer rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="btn btn-danger"
                     >
                         Aufnahme stoppen
                     </button>

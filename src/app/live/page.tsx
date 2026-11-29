@@ -29,6 +29,10 @@ const Dictaphone = () => {
     const [wordBuffer, setWordBuffer] = useState([]);
     const [language, setLanguage] = useState('en-US');
     const [delayMode, setDelayMode] = useState(false);
+    // Speech recognition only exists in the browser, so the server render must not depend on it.
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => setMounted(true), []);
 
     useEffect(() => {
         if (listening) {
@@ -182,13 +186,15 @@ const Dictaphone = () => {
         setRequestImage(false);
     };
 
+    if (!mounted) return null;
+
     if (!browserSupportsSpeechRecognition) {
-        return <span>Browser doesn't support speech recognition.</span>;
+        return <p className="page-narrow notice notice-error mt-6">Dieser Browser unterstützt keine Spracherkennung. Bitte verwende zum Beispiel Chrome oder Edge.</p>;
     }
 
     return (
         <>
-            <div className="w-full max-w-3xl mx-auto">
+            <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
                 {showFullscreen ? (
                     <div className="absolute w-screen h-screen top-0 left-0 z-40 overflow-hidden pointer-events-none">
                         <div className={`${requestImage ? 'opacity-100' : 'opacity-0'} duration-500 flex w-7 h-7 items-center justify-center z-30 top-2 left-2 animate-spin absolute text-white text-xl p-2 py-1 bg-black/70 rounded-full`}>
@@ -205,96 +211,56 @@ const Dictaphone = () => {
                     </div>
                 ) : (
                     <div>
-                        <h1 className="mb-2 text-xl">
-                            {/* Microphone: {listening ? 'ON' : 'OFF'}. Next image after {wordCount - transcript.split(' ').length + 1} words. */}
-                            Lecture Visualizer – Generating visuals for vocal presentations
-                        </h1>
-                        <div className="flex gap-1.5 mb-2 items-center">
+                        <h1 className="page-title">Live-Visualisierung</h1>
+                        <p className="mb-4 mt-1 text-sm text-slate-600">Erzeugt während eines Vortrags fortlaufend Bilder zum Gesprochenen.</p>
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
                             {!listening ? (
-                                <button
-                                    type="button"
-                                    className={'inline-flex rounded-lg bg-blue-600 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-blue-700 focus:ring focus:ring-blue-200 disabled:cursor-not-allowed disabled:bg-blue-300'}
-                                    onClick={() => SpeechRecognition.startListening({ continuous: true, language: language })}
-                                >
-                                    Start
+                                <button type="button" className="btn btn-primary" onClick={() => SpeechRecognition.startListening({ continuous: true, language: language })}>
+                                    Starten
                                 </button>
                             ) : (
-                                <button
-                                    type="button"
-                                    className={'inline-flex rounded-lg bg-red-600 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-red-700 focus:ring focus:ring-red-200 disabled:cursor-not-allowed disabled:bg-red-300'}
-                                    onClick={() => OnStoppButtonClicked()}
-                                >
-                                    Stop
+                                <button type="button" className="btn btn-danger" onClick={() => OnStoppButtonClicked()}>
+                                    Stoppen
                                 </button>
                             )}
-                            <button
-                                type="button"
-                                className={'inline-flex rounded-lg bg-blue-600 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-blue-700 focus:ring focus:ring-blue-200 disabled:cursor-not-allowed disabled:bg-blue-300'}
-                                onClick={() => ToggleFullscreenMode()}
-                            >
-                                Fullscreen
-                            </button>
-                            <button
-                                type="button"
-                                className={
-                                    analyzeMode
-                                        ? 'inline-flex rounded-lg bg-green-600 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-green-700 focus:ring focus:ring-green-200 disabled:cursor-not-allowed disabled:bg-green-300'
-                                        : 'inline-flex rounded-lg bg-red-600 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-red-700 focus:ring focus:ring-red-200 disabled:cursor-not-allowed disabled:bg-red-300'
-                                }
-                                onClick={() => ToggleAnalyzeMode()}
-                            >
-                                Analyse
-                            </button>
-                            <button
-                                type="button"
-                                className={
-                                    historyMode
-                                        ? 'inline-flex rounded-lg bg-green-600 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-green-700 focus:ring focus:ring-green-200 disabled:cursor-not-allowed disabled:bg-green-300'
-                                        : 'inline-flex rounded-lg bg-red-600 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-red-700 focus:ring focus:ring-red-200 disabled:cursor-not-allowed disabled:bg-red-300'
-                                }
-                                onClick={() => ToggleHistoryMode()}
-                            >
-                                History
+                            <button type="button" className="btn btn-secondary" onClick={() => ToggleFullscreenMode()}>
+                                Vollbild
                             </button>
                             {imageOneLoaded || imageTwoLoaded ? (
-                                <button
-                                    type="button"
-                                    className="inline-flex rounded-lg bg-blue-500 px-5 py-2.5 text-center text-sm font-medium text-white shadow-sm transition-all hover:bg-blue-700 focus:ringdisabled:cursor-not-allowed disabled:bg-blue-300"
-                                    onClick={() => setShowDetails(!showDetails)}
-                                >
+                                <button type="button" className="btn btn-secondary" aria-pressed={showDetails} onClick={() => setShowDetails(!showDetails)}>
                                     Details
                                 </button>
                             ) : (
                                 ''
                             )}
-                            <input
-                                className="inline-flex w-20 items-center appearance-none border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                id="number-input"
-                                type="number"
-                                placeholder="Enter a number"
-                                min={10}
-                                max={999}
-                                value={wordCount}
-                                onChange={handleChange}
-                            />
-
-                            <select className="inline-flex w-20 items-center appearance-none border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" value={language} onChange={(e) => handleLanguageChange(e)}>
-                                <option value={'de-DE'}>DE</option>
-                                <option value={'en-US'}>EN</option>
-                                <option value={'ro-RO'}>RO</option>
-                            </select>
                         </div>
-                        <div className="flex gap-1.5 mb-2 items-center">
-                            <input
-                                className="grow items-center appearance-none border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                id="text-input"
-                                type="text"
-                                placeholder="Enter additonal prompt information"
-                                value={styleInputWords}
-                                onChange={handleChangeStyleInput}
-                            />
+                        <div className="mb-3 flex flex-wrap items-end gap-4">
+                            <label className="label">
+                                Wörter je Bild
+                                <input className="input w-28" id="number-input" type="number" min={10} max={999} value={wordCount} onChange={handleChange} />
+                            </label>
+                            <label className="label">
+                                Sprache
+                                <select className="input w-28" value={language} onChange={(e) => handleLanguageChange(e)}>
+                                    <option value={'de-DE'}>Deutsch</option>
+                                    <option value={'en-US'}>Englisch</option>
+                                    <option value={'ro-RO'}>Rumänisch</option>
+                                </select>
+                            </label>
+                            <label className="flex items-center gap-2 py-2 text-sm">
+                                <input type="checkbox" className="h-4 w-4" checked={analyzeMode} onChange={() => ToggleAnalyzeMode()} />
+                                Kernaussage analysieren
+                            </label>
+                            <label className="flex items-center gap-2 py-2 text-sm">
+                                <input type="checkbox" className="h-4 w-4" checked={historyMode} onChange={() => ToggleHistoryMode()} />
+                                Verlauf einbeziehen
+                            </label>
                         </div>
-                        <p id="transcript-view-field" className="text-sm mt-2 mb-2">
+                        <label className="label mb-2">
+                            Zusätzliche Bildvorgaben (optional)
+                            <input className="input" id="text-input" type="text" value={styleInputWords} onChange={handleChangeStyleInput} />
+                        </label>
+                        <p id="transcript-view-field" className="text-sm mt-2 mb-2" aria-live="polite">
                             {transcriptedWords}
                         </p>
                     </div>

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-    title: `GuudeVR App Privacy Policy`,
+    title: `App Privacy Policy`,
     alternates: {
         canonical: '/app-privacy-policy',
     },

@@ -1,15 +1,14 @@
 'use client';
 
-import { useEffect, useState, type ReactEventHandler, type SyntheticEvent } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { StoryListEntryWithImage } from '@/types';
+import { Spinner } from '@/components/ui/spinner';
 
 type AdminStoryListProps = {
     stories: StoryListEntryWithImage[];
 };
-
-const transparentPixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
 
 export default function AdminStoryList({ stories }: AdminStoryListProps) {
     const router = useRouter();
@@ -25,6 +24,7 @@ export default function AdminStoryList({ stories }: AdminStoryListProps) {
     const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
     const [envRefreshMap, setEnvRefreshMap] = useState<Record<number, number>>({});
     const [failedEnvImages, setFailedEnvImages] = useState<Record<number, boolean>>({});
+    const [query, setQuery] = useState('');
 
     useEffect(() => {
         setItems(stories);
@@ -32,41 +32,16 @@ export default function AdminStoryList({ stories }: AdminStoryListProps) {
 
     const buildLogoSrc = (storyId: number) => {
         const bust = imageRefreshMap[storyId];
-        return bust ? `/api/stories/${storyId}/logo-image?cb=${bust}` : `/api/stories/${storyId}/logo-image`;
+        const base = `/api/stories/${storyId}/logo-image?fmt=webp&max=224&q=80`;
+        return bust ? `${base}&cb=${bust}` : base;
     };
     const buildEnvSrc = (storyId: number) => {
         const bust = envRefreshMap[storyId];
-        const base = `/api/stories/${storyId}/environment-image?fmt=jpeg&max=640&q=80`;
+        const base = `/api/stories/${storyId}/environment-preview?width=320`;
         return bust ? `${base}&cb=${bust}` : base;
     };
 
-    const handleLogoError = (storyId: number): ReactEventHandler<HTMLImageElement> => (event) => {
-        setFailedImages((prev) => ({ ...prev, [storyId]: true }));
-        event.currentTarget.src = transparentPixel;
-    };
-    const handleEnvError = (storyId: number): ReactEventHandler<HTMLImageElement> => (event) => {
-        setFailedEnvImages((prev) => ({ ...prev, [storyId]: true }));
-        event.currentTarget.src = transparentPixel;
-    };
-
-    const handleLogoLoad = (storyId: number) => (event: SyntheticEvent<HTMLImageElement>) => {
-        const img = event.currentTarget;
-        if (img.src === transparentPixel) return;
-        setFailedImages((prev) => {
-            if (!prev[storyId]) return prev;
-            const { [storyId]: _ignore, ...rest } = prev;
-            return rest;
-        });
-    };
-    const handleEnvLoad = (storyId: number) => (event: SyntheticEvent<HTMLImageElement>) => {
-        const img = event.currentTarget;
-        if (img.src === transparentPixel) return;
-        setFailedEnvImages((prev) => {
-            if (!prev[storyId]) return prev;
-            const { [storyId]: _ignore, ...rest } = prev;
-            return rest;
-        });
-    };
+    const markBroken = (setter: typeof setFailedImages, storyId: number) => () => setter((prev) => ({ ...prev, [storyId]: true }));
 
     const handleGenerateMissingLogos = async () => {
         if (isProcessingLogos) return;
@@ -164,58 +139,80 @@ export default function AdminStoryList({ stories }: AdminStoryListProps) {
     const remainingLogos = items.reduce((count, story) => count + (story.hasImage ? 0 : 1), 0);
     const remainingEnvs = items.reduce((count, story) => count + (story.hasEnvironment ? 0 : 1), 0);
 
+    const needle = query.trim().toLowerCase();
+    const visible = needle ? items.filter((story) => [story.title, story.subtitle, story.token].some((value) => String(value ?? '').toLowerCase().includes(needle))) : items;
+
     return (
-        <div className="bg-white p-6 sm:p-8 mt-6 rounded shadow-md w-full max-w-6xl overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 mb-4">
-                <div>
-                    <h2 className="text-xl font-semibold m-0">Stories</h2>
-                    <p className="text-sm text-slate-600 m-0">Verwalte alle Stories, sieh Vorschaubilder und prüfe fehlende Assets. Ohne Logo: {remainingLogos} · Ohne Umgebung: {remainingEnvs}</p>
+        <div className="card card-body">
+            <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="w-full lg:max-w-sm">
+                    <label htmlFor="admin-story-search" className="sr-only">
+                        Stories durchsuchen
+                    </label>
+                    <input id="admin-story-search" type="search" className="input mt-0" placeholder="Titel, Untertitel oder Token suchen" value={query} onChange={(e) => setQuery(e.target.value)} />
                 </div>
-                <div className="flex gap-2">
-                    <button onClick={handleGenerateMissingLogos} disabled={isProcessingLogos} className="self-start sm:self-auto bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-sm font-medium px-4 py-2 rounded transition">
-                        {isProcessingLogos ? 'Generiere Logos...' : 'Logo mit KI erstellen'}
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={handleGenerateMissingLogos} disabled={isProcessingLogos || remainingLogos === 0} className="btn btn-secondary">
+                        {isProcessingLogos && <Spinner />}
+                        {isProcessingLogos ? 'Erzeuge Logos…' : `Fehlende Logos erzeugen (${remainingLogos})`}
                     </button>
-                    <button onClick={handleGenerateMissingEnvironments} disabled={isProcessingEnvs} className="self-start sm:self-auto bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white text-sm font-medium px-4 py-2 rounded transition">
-                        {isProcessingEnvs ? 'Generiere Umgebungen...' : 'Umgebungsbilder mit KI erstellen'}
+                    <button type="button" onClick={handleGenerateMissingEnvironments} disabled={isProcessingEnvs || remainingEnvs === 0} className="btn btn-secondary">
+                        {isProcessingEnvs && <Spinner />}
+                        {isProcessingEnvs ? 'Erzeuge Umgebungen…' : `Fehlende Umgebungen erzeugen (${remainingEnvs})`}
                     </button>
                 </div>
             </div>
-            {error && <p className="text-sm text-red-600 mb-3 whitespace-pre-line">{error}</p>}
-            {isProcessingLogos && (
-                <p className="text-sm text-slate-600 mb-2">Logos: {progressLogos.processed}/{progressLogos.total} · Verbleibend: {Math.max(progressLogos.total - progressLogos.processed, 0)} · Erfolgreich: {progressLogos.successes} · Fehlgeschlagen: {progressLogos.failed}</p>
-            )}
-            {isProcessingEnvs && (
-                <p className="text-sm text-slate-600 mb-3">Umgebungen: {progressEnvs.processed}/{progressEnvs.total} · Verbleibend: {Math.max(progressEnvs.total - progressEnvs.processed, 0)} · Erfolgreich: {progressEnvs.successes} · Fehlgeschlagen: {progressEnvs.failed}</p>
-            )}
-            {summary && <p className="text-sm text-slate-600 mb-3">Erfolgreich: {summary.successes} / {summary.total}{summary.failed > 0 ? ` · Fehlgeschlagen: ${summary.failed}` : ''}</p>}
-            {infoMessage && <p className="text-sm text-slate-600 mb-3">{infoMessage}</p>}
-            <ul className="divide-y divide-slate-200">
-                {items.map((story) => (
-                    <li key={story.id} className="py-3 flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
-                        <div className="flex items-center gap-3 sm:gap-4 md:flex-1 min-w-0 w-full">
-                            <div className="w-24 h-16 sm:w-28 sm:h-20 rounded overflow-hidden bg-slate-200 flex items-center justify-center flex-shrink-0">
-                                <img src={buildLogoSrc(story.id)} alt={`${story.title} Logo`} loading="lazy" onError={handleLogoError(story.id)} onLoad={handleLogoLoad(story.id)} className={`w-full h-full object-cover ${failedImages[story.id] || !story.hasImage ? 'opacity-50' : ''}`} />
+            <div aria-live="polite">
+                {error && <p className="notice notice-error mb-3 whitespace-pre-line">{error}</p>}
+                {isProcessingLogos && (
+                    <p className="mb-2 text-sm text-slate-600">
+                        Logos: {progressLogos.processed} von {progressLogos.total} · fehlgeschlagen: {progressLogos.failed}
+                    </p>
+                )}
+                {isProcessingEnvs && (
+                    <p className="mb-3 text-sm text-slate-600">
+                        Umgebungen: {progressEnvs.processed} von {progressEnvs.total} · fehlgeschlagen: {progressEnvs.failed}
+                    </p>
+                )}
+                {summary && (
+                    <p className="mb-3 text-sm text-slate-600">
+                        Erfolgreich: {summary.successes} von {summary.total}
+                        {summary.failed > 0 ? ` · fehlgeschlagen: ${summary.failed}` : ''}
+                    </p>
+                )}
+                {infoMessage && <p className="mb-3 text-sm text-slate-600">{infoMessage}</p>}
+            </div>
+            <ul className="divide-y divide-slate-100">
+                {visible.map((story) => (
+                    <li key={story.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:gap-5">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                                {(story.hasImage || imageRefreshMap[story.id]) && !failedImages[story.id] && <img src={buildLogoSrc(story.id)} alt="" loading="lazy" onError={markBroken(setFailedImages, story.id)} className="h-full w-full object-cover" />}
                             </div>
-                            <div className="hidden sm:block w-36 h-20 rounded overflow-hidden bg-slate-200 flex items-center justify-center flex-shrink-0">
-                                <img src={buildEnvSrc(story.id)} alt={`${story.title} Umgebung`} loading="lazy" onError={handleEnvError(story.id)} onLoad={handleEnvLoad(story.id)} className={`w-full h-full object-cover ${failedEnvImages[story.id] || !story.hasEnvironment ? 'opacity-50' : ''}`} />
+                            <div className="hidden h-14 w-28 flex-shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:block">
+                                {(story.hasEnvironment || envRefreshMap[story.id]) && !failedEnvImages[story.id] && <img src={buildEnvSrc(story.id)} alt="" loading="lazy" onError={markBroken(setFailedEnvImages, story.id)} className="h-full w-full object-cover" />}
                             </div>
                             <div className="min-w-0">
-                                <div className="font-medium text-slate-900 truncate">{story.title}</div>
-                                <div className="text-xs text-slate-600 truncate">{story.subtitle}</div>
-                                <div className="text-xs text-slate-500 truncate">{story.description || 'Keine Beschreibung hinterlegt'}</div>
+                                <div className="truncate font-medium text-slate-900">{story.title}</div>
+                                <div className="truncate text-sm text-slate-600">{story.subtitle}</div>
+                                <div className="mt-1 flex flex-wrap gap-1.5">
+                                    <span className="token text-xs">{story.token}</span>
+                                    <span className={`badge ${story.hasImage ? 'badge-success' : 'badge-warning'}`}>{story.hasImage ? 'Logo vorhanden' : 'Logo fehlt'}</span>
+                                    <span className={`badge ${story.hasEnvironment ? 'badge-success' : 'badge-warning'}`}>{story.hasEnvironment ? 'Umgebung vorhanden' : 'Umgebung fehlt'}</span>
+                                </div>
                             </div>
                         </div>
-                        <div className="flex flex-wrap items-start justify-between md:justify-end md:flex-col md:items-end gap-2 text-xs sm:text-sm w-full md:w-auto">
-                            <span className="font-mono text-slate-700 text-sm break-words">{story.token}</span>
-                            <span className={`${story.hasImage ? 'text-green-600' : 'text-amber-600'}`}>{story.hasImage ? 'Logo vorhanden' : 'Kein Logo'}</span>
-                            <span className={`${story.hasEnvironment ? 'text-green-600' : 'text-amber-600'}`}>{story.hasEnvironment ? 'Umgebung vorhanden' : 'Keine Umgebung'}</span>
-                            <Link href={`/stories/${story.token}`} className="text-blue-600 hover:text-blue-700 hover:underline">
-                                Zur Detailansicht
+                        <div className="flex flex-wrap gap-2">
+                            <Link href={`/stories/${story.token}`} className="btn btn-secondary btn-sm" aria-label={`${story.title} öffnen`}>
+                                Öffnen
+                            </Link>
+                            <Link href={`/admin/stories/edit/${story.id}`} className="btn btn-secondary btn-sm" aria-label={`Regeln für ${story.title} zuordnen`}>
+                                Regeln zuordnen
                             </Link>
                         </div>
                     </li>
                 ))}
-                {items.length === 0 && <li className="py-4 text-sm text-slate-600">Keine Stories vorhanden.</li>}
+                {visible.length === 0 && <li className="py-4 text-sm text-slate-600">{needle ? 'Keine passende Story gefunden.' : 'Keine Stories vorhanden.'}</li>}
             </ul>
         </div>
     );

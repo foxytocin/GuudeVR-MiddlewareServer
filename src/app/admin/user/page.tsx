@@ -7,6 +7,9 @@ import { revalidatePath } from 'next/cache';
 import AdminPasswordResetModal from '@/components/admin-password-reset-modal';
 import AdminDeleteUserButton from '@/components/admin-delete-user-button';
 import { requireAdmin } from '@/utils/permissions';
+import PageHeader from '@/components/ui/page-header';
+
+export const metadata = { title: 'Benutzer' };
 
 export const dynamic = 'force-dynamic';
 
@@ -58,107 +61,89 @@ export default async function ManageUsersPage({
         redirect('/admin/user?status=password-reset');
     };
 
+    const notices: Record<string, string> = {
+        created: 'Benutzer wurde angelegt.',
+        deleted: 'Benutzer wurde gelöscht.',
+        'roles-updated': 'Rollen wurden gespeichert.',
+        'password-reset': 'Passwort wurde zurückgesetzt.',
+    };
+
     return (
-        <div className="w-full flex justify-center">
-            <div className="bg-white p-8 mt-2 mb-20 rounded shadow-md w-full max-w-6xl">
-
-                <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-2xl font-semibold">Manage Users</h1>
-                    <Link href="/admin/user/create" className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded hover:no-underline">
-                        Create User
+        <div className="page">
+            <PageHeader
+                title="Benutzer"
+                description="Admins verwalten alles. Lehrende können eigene Stories anlegen und bearbeiten."
+                actions={
+                    <Link href="/admin/user/create" className="btn btn-primary">
+                        Benutzer anlegen
                     </Link>
-                </div>
+                }
+            />
 
-                {status === 'deleted' && (
-                    <div className="mb-4 rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                        User wurde gelöscht.
-                    </div>
-                )}
-                {status === 'roles-updated' && (
-                    <div className="mb-4 rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                        Rollen wurden aktualisiert.
-                    </div>
-                )}
-                {status === 'password-reset' && (
-                    <div className="mb-4 rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                        Passwort wurde zurückgesetzt.
-                    </div>
-                )}
+            {status && notices[status] && (
+                <p className="notice notice-success mb-4" role="status">
+                    {notices[status]}
+                </p>
+            )}
 
-                <div className="overflow-x-auto">
-                    <table className="table-auto border-collapse w-full">
-                        <thead>
-                            <tr className="text-left bg-gray-50">
-                                <th className="px-4 py-2 border font-medium text-gray-700">Name / E-Mail</th>
-                                <th className="px-4 py-2 border font-medium text-gray-700">Rollen</th>
-                                <th className="px-4 py-2 border font-medium text-gray-700">Aktionen</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {users.map((user) => (
+            <div className="card overflow-hidden">
+                <table className="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name und E-Mail</th>
+                            <th>Rollen</th>
+                            <th>Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {users.map((user) => {
+                            const isSelf = currentUser.id === user.id;
+                            const displayName = [user.forename, user.surename].filter(Boolean).join(' ') || user.name;
+                            return (
                                 <tr key={user.id}>
-                                    <td className="border px-4 py-3">
-                                        <p className="font-medium text-gray-900">
-                                            {user.forename} {user.surename}
-                                            {currentUser.id === user.id && (
-                                                <span className="ml-2 text-xs text-gray-400">(Du)</span>
-                                            )}
+                                    <td>
+                                        <p className="font-medium text-slate-900">
+                                            {displayName}
+                                            {isSelf && <span className="badge ml-2">Du</span>}
                                         </p>
-                                        <p className="text-sm text-gray-500">{user.email}</p>
-                                        {user.name && (
-                                            <p className="text-xs text-gray-400">@{user.name}</p>
-                                        )}
+                                        <p className="break-all text-slate-600">{user.email}</p>
+                                        {user.name && <p className="text-xs text-slate-500">@{user.name}</p>}
                                     </td>
-                                    <td className="border px-4 py-3">
-                                        <form action={handleUpdateRoles} className="flex items-center gap-3 flex-wrap">
+                                    <td data-label="Rollen">
+                                        <form action={handleUpdateRoles} className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                             <input type="hidden" name="userId" value={user.id} />
-                                            <label className={`flex items-center gap-1.5 text-sm select-none ${currentUser.id === user.id ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
-                                                <input type="checkbox" name="admin" defaultChecked={user.admin} disabled={currentUser.id === user.id} className={currentUser.id === user.id ? 'cursor-not-allowed' : 'cursor-pointer'} />
+                                            <label className={`flex select-none items-center gap-1.5 ${isSelf ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`} title={isSelf ? 'Die eigene Admin-Rolle lässt sich nicht entfernen.' : undefined}>
+                                                <input type="checkbox" name="admin" defaultChecked={user.admin} disabled={isSelf} className="h-4 w-4" />
                                                 Admin
                                             </label>
-                                            <label className="flex items-center gap-1.5 text-sm cursor-pointer select-none">
-                                                <input type="checkbox" name="teacher" defaultChecked={user.teacher} className="cursor-pointer" />
-                                                Teacher
+                                            <label className="flex cursor-pointer select-none items-center gap-1.5">
+                                                <input type="checkbox" name="teacher" defaultChecked={user.teacher} className="h-4 w-4" />
+                                                Lehrende
                                             </label>
-                                            <button
-                                                type="submit"
-                                                className="cursor-pointer rounded bg-blue-100 px-3 py-1 text-blue-700 hover:bg-blue-200 text-sm"
-                                            >
+                                            <button type="submit" className="btn btn-secondary btn-sm" aria-label={`Rollen von ${displayName} speichern`}>
                                                 Speichern
                                             </button>
                                         </form>
                                     </td>
-                                    <td className="border px-4 py-3">
-                                        <div className="flex items-center gap-2">
-                                            {currentUser.id === user.id ? (
-                                                <Link
-                                                    href="/user/settings"
-                                                    className="rounded bg-gray-100 px-3 py-1 text-gray-700 hover:bg-gray-200 text-sm hover:no-underline"
-                                                >
-                                                    Profil
+                                    <td data-label="Aktionen">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {isSelf ? (
+                                                <Link href="/user/settings" className="btn btn-secondary btn-sm">
+                                                    Eigenes Profil
                                                 </Link>
                                             ) : (
                                                 <>
-                                                    <AdminPasswordResetModal
-                                                        action={handleResetPassword}
-                                                        userId={user.id}
-                                                        userName={(user.forename && user.surename) ? `${user.forename} ${user.surename}` : user.name}
-                                                    />
-                                                    <AdminDeleteUserButton
-                                                        action={handleDeleteUser}
-                                                        userId={user.id}
-                                                        userName={`${user.forename} ${user.surename}`}
-                                                    />
+                                                    <AdminPasswordResetModal action={handleResetPassword} userId={user.id} userName={displayName} />
+                                                    <AdminDeleteUserButton action={handleDeleteUser} userId={user.id} userName={displayName} />
                                                 </>
                                             )}
                                         </div>
                                     </td>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
+                            );
+                        })}
+                    </tbody>
+                </table>
             </div>
         </div>
     );

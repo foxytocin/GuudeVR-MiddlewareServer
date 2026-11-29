@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import { Modal } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 type RuleSetModel = {
     id: number;
@@ -71,7 +73,6 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
     const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
     const [pendingPayload, setPendingPayload] = useState<SavePayload | null>(null);
     const [copyName, setCopyName] = useState('');
-    const [processingAll, setProcessingAll] = useState(false);
     const [creatingCopy, setCreatingCopy] = useState(false);
     const [selectedId, setSelectedId] = useState<number>(ruleSet.id);
     const [storyAssignment, setStoryAssignment] = useState(returnStory ?? null);
@@ -113,7 +114,6 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
         setConfirmState(null);
         setPendingPayload(null);
         setCopyName('');
-        setProcessingAll(false);
         setCreatingCopy(false);
     }, [ruleSet]);
 
@@ -176,11 +176,11 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
             if (selectedId && selectedId !== ruleSet.id) {
                 const reassigned = await assignStoryRuleSetIfNeeded(selectedId);
                 if (!storyAssignment) {
-                    toast.success('RuleSet-Auswahl übernommen');
+                    toast.success('Regel-Set-Auswahl übernommen');
                 } else if (reassigned) {
-                    toast.success('Story wurde dem ausgewaehlten RuleSet zugeordnet');
+                    toast.success('Story wurde dem ausgewählten Regel-Set zugeordnet');
                 } else {
-                    toast.success('Keine Aenderung erforderlich');
+                    toast.success('Keine Änderung erforderlich');
                 }
                 navigateBack();
                 return;
@@ -198,9 +198,9 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
             if (!hasRuleSetChanges) {
                 reassigned = await assignStoryRuleSetIfNeeded(ruleSet.id);
                 if (reassigned) {
-                    toast.success('Story wurde dem ausgewaehlten RuleSet zugeordnet');
+                    toast.success('Story wurde dem ausgewählten Regel-Set zugeordnet');
                 } else {
-                    toast.success('Keine Aenderung erforderlich');
+                    toast.success('Keine Änderung erforderlich');
                 }
                 navigateBack();
                 return;
@@ -209,7 +209,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
             const usageRes = await fetch(`/api/rule-sets/${ruleSet.id}/usage`, { cache: 'no-store' });
             const usageJson = await usageRes.json().catch(() => ({}));
             if (!usageRes.ok) {
-                throw new Error(typeof usageJson?.error === 'string' ? usageJson.error : 'Verwendungspruefung fehlgeschlagen');
+                throw new Error(typeof usageJson?.error === 'string' ? usageJson.error : 'Verwendungsprüfung fehlgeschlagen');
             }
             const usageCount = Number.isFinite(Number(usageJson?.count)) ? Number(usageJson.count) : usedBy.length;
             const stories: StoryRef[] = Array.isArray(usageJson?.stories) ? usageJson.stories : usedBy;
@@ -225,7 +225,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
 
             await updateRuleSet(payload);
             reassigned = await assignStoryRuleSetIfNeeded(ruleSet.id);
-            toast.success(reassigned ? 'RuleSet gespeichert und Story zugeordnet' : 'RuleSet gespeichert');
+            toast.success(reassigned ? 'Regel-Set gespeichert und Story zugeordnet' : 'Regel-Set gespeichert');
             navigateBack();
         } catch (e: any) {
             const msg = typeof e?.message === 'string' ? e.message : 'Speichern fehlgeschlagen';
@@ -236,33 +236,12 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
         }
     }
 
-    async function handleApplyToAll() {
-        if (!pendingPayload) return;
-        setProcessingAll(true);
-        setError(null);
-        try {
-            await updateRuleSet(pendingPayload);
-            const reassigned = await assignStoryRuleSetIfNeeded(ruleSet.id);
-            toast.success(reassigned ? 'RuleSet aktualisiert und Story zugeordnet' : 'RuleSet fuer alle betroffenen Stories aktualisiert');
-            setConfirmState(null);
-            navigateBack();
-        } catch (e: any) {
-            const msg = typeof e?.message === 'string' ? e.message : 'Aktualisierung fehlgeschlagen';
-            setError(msg);
-            toast.error(msg);
-        } finally {
-            setProcessingAll(false);
-            setPendingPayload(null);
-            setSaving(false);
-        }
-    }
-
     async function handleCreateCopy() {
         if (!pendingPayload) return;
         const newName = copyName.trim();
         if (!newName) {
-            setError('Bitte gib einen Namen für das neue RuleSet ein.');
-            toast.error('Name für neues RuleSet fehlt');
+            setError('Bitte gib einen Namen für das neue Regel-Set ein.');
+            toast.error('Name für das neue Regel-Set fehlt');
             return;
         }
         setCreatingCopy(true);
@@ -289,7 +268,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
             }
             const newRuleSetId = Number(json?.id);
             if (!Number.isFinite(newRuleSetId)) {
-                throw new Error('Ungültige Antwort beim Erstellen des RuleSets');
+                throw new Error('Ungültige Antwort beim Erstellen des Regel-Sets');
             }
             const assigned = await assignStoryRuleSetIfNeeded(newRuleSetId);
             toast.success(assigned ? 'Kopie erstellt und Story zugeordnet' : 'Kopie erstellt');
@@ -297,8 +276,7 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
             setPendingPayload(null);
             navigateBack();
         } catch (e: any) {
-            // const msg = typeof e?.message === 'string' ? e.message : 'Erstellen fehlgeschlagen';
-            const msg = 'Ungültiger Name für RuleSet vergeben!';
+            const msg = 'Die Kopie konnte nicht erstellt werden. Ist der Name schon vergeben?';
 
             setError(msg);
             toast.error(msg);
@@ -308,12 +286,18 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
         }
     }
 
+    const closeConfirm = () => {
+        setConfirmState(null);
+        setPendingPayload(null);
+    };
+
     return (
-        <div className="space-y-4">
-            <div>
-                <label className="block text-sm font-medium text-gray-700">RuleSet auswählen</label>
+        <div className="space-y-5">
+            {isDefault && <p className="notice border-amber-200 bg-amber-50 text-amber-900">Das ist das Standard-Set. Änderungen wirken auf alle Stories, die es verwenden.</p>}
+            <label className="label">
+                Anderes Regel-Set öffnen
                 <select
-                    className="mt-1 block w-full border rounded px-3 py-2"
+                    className="input"
                     value={selectedId}
                     onChange={(e) => {
                         const nextId = Number(e.target.value);
@@ -331,84 +315,81 @@ export default function AdminRuleSetEditor({ ruleSet, usedBy, returnTo, isDefaul
                         </option>
                     ))}
                 </select>
-            </div>
-            <div>
-                <label className="block mt-8 text-sm font-medium text-gray-700">Beschreibung (optional)</label>
-                <input className="mt-1 block w-full border rounded px-3 py-2" value={description} onChange={(e) => setDescription(e.target.value)} />
-            </div>
-            <div>
-                <label className="block  mt-8 text-sm font-medium text-gray-700">Allgemeine Regeln</label>
-                <textarea ref={generalRef} className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden" rows={1} value={generalRules} onChange={(e) => setGeneralRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required></textarea>
-            </div>
-            <div>
-                <label className="block  mt-8 text-sm font-medium text-gray-700">Regeln (Success-Fall)</label>
-                <textarea ref={successRef} className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden" rows={1} value={successRules} onChange={(e) => setSuccessRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required></textarea>
-            </div>
-            <div>
-                <label className="block mt-8 text-sm font-medium text-gray-700">Regeln (Help-Fall)</label>
-                <textarea ref={helpRef} className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden" rows={1} value={helpRules} onChange={(e) => setHelpRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required></textarea>
-            </div>
-            <div>
-                <label className="block mt-8 text-sm font-medium text-gray-700">Regeln (Error-Fall)</label>
-                <textarea ref={errorRef} className="mt-1 block w-full border rounded px-3 py-2 font-mono resize-none overflow-hidden" rows={1} value={errorRules} onChange={(e) => setErrorRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required></textarea>
-            </div>
+            </label>
+            <label className="label">
+                Beschreibung (optional)
+                <input className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+            </label>
+            <label className="label">
+                Allgemeine Regeln
+                <textarea ref={generalRef} className="input resize-none overflow-hidden font-mono text-sm" rows={3} value={generalRules} onChange={(e) => setGeneralRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required />
+            </label>
+            <label className="label">
+                Regeln bei Erfolg
+                <textarea ref={successRef} className="input resize-none overflow-hidden font-mono text-sm" rows={3} value={successRules} onChange={(e) => setSuccessRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required />
+            </label>
+            <label className="label">
+                Regeln für Hilfestellungen
+                <textarea ref={helpRef} className="input resize-none overflow-hidden font-mono text-sm" rows={3} value={helpRules} onChange={(e) => setHelpRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required />
+            </label>
+            <label className="label">
+                Regeln bei Fehlern
+                <textarea ref={errorRef} className="input resize-none overflow-hidden font-mono text-sm" rows={3} value={errorRules} onChange={(e) => setErrorRules(e.target.value)} onInput={(e) => autoResize(e.currentTarget)} required />
+            </label>
 
-            {error && <div className="text-sm text-red-600">{error}</div>}
+            {error && (
+                <p className="notice notice-error" role="alert">
+                    {error}
+                </p>
+            )}
 
-            <div className="flex gap-2 pt-2">
-                <button type="button" onClick={handleSave} disabled={saving} className={`bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded ${saving ? 'opacity-70 cursor-wait' : ''}`}>
-                    {saving ? 'Speichern...' : 'Speichern'}
-                </button>
-                <button type="button" onClick={() => navigateBack()} className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded" disabled={saving}>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+                <button type="button" onClick={() => navigateBack()} className="btn btn-secondary mr-auto" disabled={saving}>
                     Abbrechen
                 </button>
+                <button type="button" onClick={handleSave} disabled={saving} className="btn btn-primary">
+                    {saving && !confirmState && <Spinner />}
+                    Speichern
+                </button>
             </div>
 
-            {confirmState && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center">
-                    <div className="absolute inset-0 bg-black/40" onClick={() => setConfirmState(null)} />
-                    <div className="relative z-10 w-full max-w-2xl bg-white rounded shadow-lg p-4">
-                        <div className="text-lg font-semibold mb-2">RuleSet wird mehrfach verwendet</div>
-                        <div className="text-sm text-amber-800 font-medium">Dieses RuleSet wird in {confirmState.usageCount} Stories verwendet.</div>
+            <Modal
+                open={!!confirmState}
+                onClose={closeConfirm}
+                title="Regel-Set wird mehrfach verwendet"
+                size="lg"
+                footer={
+                    <>
+                        <button type="button" onClick={closeConfirm} className="btn btn-secondary mr-auto" disabled={creatingCopy}>
+                            Abbrechen
+                        </button>
+                        <button type="button" onClick={handleCreateCopy} className="btn btn-primary" disabled={creatingCopy || !copyName.trim()}>
+                            {creatingCopy && <Spinner />}
+                            Kopie erstellen
+                        </button>
+                    </>
+                }
+            >
+                {confirmState && (
+                    <div className="space-y-3">
+                        <p>Dieses Regel-Set wird in {confirmState.usageCount} Stories verwendet. Speichere deine Änderungen deshalb als neues Set.</p>
                         {confirmState.stories && confirmState.stories.length > 0 && (
-                            <ul className="mt-2 text-sm text-amber-900 list-disc list-inside max-h-48 overflow-auto pr-2">
+                            <ul className="max-h-40 list-inside list-disc overflow-auto text-slate-600">
                                 {confirmState.stories.slice(0, 6).map((story) => (
                                     <li key={story.id}>
                                         {story.title} ({story.token})
                                     </li>
                                 ))}
-                                {confirmState.stories.length > 6 && <li>...und weitere</li>}
+                                {confirmState.stories.length > 6 && <li>… und weitere</li>}
                             </ul>
                         )}
-                        <div className="mt-3 text-sm text-amber-900">Moechtest du die Aenderungen auf alle diese Stories anwenden oder ein neues RuleSet mit den Aenderungen erstellen?</div>
-                        <div className="mt-3 flex gap-2">
-                            {/* <button type="button" onClick={handleApplyToAll} className={`px-3 py-2 rounded text-white ${processingAll ? 'bg-amber-400 cursor-wait' : 'bg-amber-600 hover:bg-amber-700'}`} disabled={processingAll || creatingCopy}>
-                                Für alle anwenden
-                            </button> */}
-                            <div className="flex-1">
-                                {/* <input value={copyName} onChange={(e) => setCopyName(e.target.value)} placeholder="Hier RuleSet Name eingeben" className="w-full border rounded px-3 py-2" /> */}
-                                <input onChange={(e) => setCopyName(e.target.value)} required placeholder="Hier RuleSet Name eingeben" className="w-full border rounded px-3 py-2" />
-                            </div>
-                            <button type="button" onClick={handleCreateCopy} className={`px-3 py-2 rounded text-white ${creatingCopy ? 'bg-blue-400 cursor-wait' : 'bg-blue-600 hover:bg-blue-700'}`} disabled={processingAll || creatingCopy}>
-                                Kopie erstellen
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setConfirmState(null);
-                                    setPendingPayload(null);
-                                }}
-                                className="px-3 py-2 rounded bg-gray-200 hover:bg-gray-300 text-gray-800"
-                                disabled={processingAll || creatingCopy}
-                            >
-                                Abbrechen
-                            </button>
-                        </div>
+                        <label className="label">
+                            Name der Kopie
+                            <input value={copyName} onChange={(e) => setCopyName(e.target.value)} required className="input" />
+                        </label>
                     </div>
-                </div>
-            )}
-
-            {isDefault && <p className="text-xs text-amber-700">Hinweis: Aenderungen am Default-Set wirken auf alle verknuepften Stories.</p>}
+                )}
+            </Modal>
         </div>
     );
 }

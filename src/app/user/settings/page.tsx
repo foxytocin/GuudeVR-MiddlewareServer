@@ -1,4 +1,4 @@
-import { CancleButton } from '@/components/buttons.component';
+import PageHeader from '@/components/ui/page-header';
 import { fetchUserDataFromSession } from '@/utils/helper';
 import { updateUser, changeOwnPassword } from '@/actions/prisma-user-handler';
 import { revalidatePath } from 'next/cache';
@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { requireSessionUser } from '@/utils/permissions';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Mein Profil' };
 
 export default async function UpdateUserForm({ searchParams }: { searchParams: Promise<{ pwStatus?: string }> }) {
     const userData = await fetchUserDataFromSession();
@@ -50,89 +51,81 @@ export default async function UpdateUserForm({ searchParams }: { searchParams: P
         redirect('/user/settings?pwStatus=success');
     };
 
+    const passwordNotices: Record<string, { ok: boolean; text: string }> = {
+        success: { ok: true, text: 'Passwort wurde geändert.' },
+        'wrong-password': { ok: false, text: 'Das alte Passwort ist falsch.' },
+        mismatch: { ok: false, text: 'Die neuen Passwörter stimmen nicht überein.' },
+        error: { ok: false, text: 'Das Passwort konnte nicht geändert werden.' },
+    };
+    const passwordNotice = pwStatus ? passwordNotices[pwStatus] : undefined;
+
     return (
-        <>
-            <div className="w-full flex justify-center">
-                <div className="bg-white p-8 mt-2 mb-2 rounded shadow-md w-full max-w-2xl">
-                    <h1 className="text-2xl font-semibold mb-6">Update Profile</h1>
-                    <form action={handleSubmit}>
-                        <div className="flex w-full gap-2">
-                            <div className="mb-4 w-1/2">
-                                <label htmlFor="forename" className="block text-sm font-medium text-gray-700">
-                                    Forename
-                                </label>
-                                <input name="forename" required defaultValue={userData.forename} className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                            </div>
-                            <div className="mb-4 w-1/2">
-                                <label htmlFor="surename" className="block text-sm font-medium text-gray-700">
-                                    Surename
-                                </label>
-                                <input name="surename" required defaultValue={userData.surename} className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                            </div>
-                        </div>
-                        <div className="mb-4">
-                            <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                                Email
-                            </label>
-                            <input name="email" disabled={true} defaultValue={userData.email} className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                        </div>
-                        <div className="flex w-full gap-2">
-                            <div className="mb-4 w-2/3">
-                                <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-                                    Nickname
-                                </label>
-                                <input name="name" required defaultValue={userData.name} className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                            </div>
-                            <div className="mb-4 w-1/3">
-                                <label htmlFor="fuelsId" className="block text-sm font-medium text-gray-700">
-                                    guudeID*
-                                </label>
-                                <input name="fuelsId" defaultValue={userData.fuelsId} placeholder="XXXXXX" minLength={6} maxLength={6} className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                            </div>
-                        </div>
-                        <button type="submit" className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 cursor-pointer">
-                            Update
-                        </button>
-                        <CancleButton redirectUrl={`/`} buttonTitle={'Cancel'} buttonColor={'red'} />
-                    </form>
-                    <p className="text-sm font-light mt-4">* optional to connect account with GuudeVR-Application</p>
-                </div>
-            </div>
+        <div className="page-narrow space-y-6">
+            <PageHeader title="Mein Profil" />
 
-            <div className="w-full flex justify-center">
-                <div className="bg-white p-8 mt-2 mb-10 rounded shadow-md w-full max-w-2xl">
-                    <h1 className="text-2xl font-semibold mb-6">Passwort ändern</h1>
+            <section className="card card-body" aria-labelledby="profile-title">
+                <h2 id="profile-title" className="section-title mb-4">
+                    Angaben
+                </h2>
+                <form action={handleSubmit} className="space-y-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="label">
+                            Vorname
+                            <input name="forename" autoComplete="given-name" required defaultValue={userData.forename} className="input" />
+                        </label>
+                        <label className="label">
+                            Nachname
+                            <input name="surename" autoComplete="family-name" required defaultValue={userData.surename} className="input" />
+                        </label>
+                    </div>
+                    <label className="label">
+                        E-Mail
+                        <input name="email" disabled defaultValue={userData.email} className="input" />
+                    </label>
+                    <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+                        <label className="label">
+                            Spitzname
+                            <input name="name" autoComplete="nickname" required defaultValue={userData.name} className="input" />
+                        </label>
+                        <label className="label">
+                            guudeID (optional)
+                            <input name="fuelsId" defaultValue={userData.fuelsId} placeholder="XXXXXX" minLength={6} maxLength={6} className="input" />
+                        </label>
+                    </div>
+                    <p className="hint">Mit der guudeID verbindest du dein Konto mit der GuudeVR-Anwendung.</p>
+                    <button type="submit" className="btn btn-primary">
+                        Angaben speichern
+                    </button>
+                </form>
+            </section>
 
-                    {pwStatus === 'success' && <div className="mb-4 rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">Passwort wurde erfolgreich geändert.</div>}
-                    {pwStatus === 'wrong-password' && <div className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Das alte Passwort ist falsch.</div>}
-                    {pwStatus === 'mismatch' && <div className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Die neuen Passwörter stimmen nicht überein.</div>}
-                    {pwStatus === 'error' && <div className="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Fehler beim Ändern des Passworts.</div>}
-
-                    <form action={handlePasswordChange}>
-                        <div className="mb-4">
-                            <label htmlFor="oldPassword" className="block text-sm font-medium text-gray-700">
-                                Altes Passwort
-                            </label>
-                            <input name="oldPassword" type="password" required className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                        </div>
-                        <div className="mb-4">
-                            <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700">
-                                Neues Passwort
-                            </label>
-                            <input name="newPassword" type="password" required className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                        </div>
-                        <div className="mb-4">
-                            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
-                                Neues Passwort bestätigen
-                            </label>
-                            <input name="confirmPassword" type="password" required className="mt-1 p-2 border border-gray-300 rounded w-full" />
-                        </div>
-                        <button type="submit" className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 cursor-pointer">
-                            Passwort speichern
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </>
+            <section className="card card-body" aria-labelledby="password-title">
+                <h2 id="password-title" className="section-title mb-4">
+                    Passwort ändern
+                </h2>
+                {passwordNotice && (
+                    <p className={`notice mb-4 ${passwordNotice.ok ? 'notice-success' : 'notice-error'}`} role="status">
+                        {passwordNotice.text}
+                    </p>
+                )}
+                <form action={handlePasswordChange} className="space-y-4">
+                    <label className="label">
+                        Altes Passwort
+                        <input name="oldPassword" type="password" autoComplete="current-password" required className="input" />
+                    </label>
+                    <label className="label">
+                        Neues Passwort
+                        <input name="newPassword" type="password" autoComplete="new-password" required className="input" />
+                    </label>
+                    <label className="label">
+                        Neues Passwort wiederholen
+                        <input name="confirmPassword" type="password" autoComplete="new-password" required className="input" />
+                    </label>
+                    <button type="submit" className="btn btn-primary">
+                        Passwort speichern
+                    </button>
+                </form>
+            </section>
+        </div>
     );
 }

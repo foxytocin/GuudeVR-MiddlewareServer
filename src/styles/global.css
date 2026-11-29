@@ -131,3 +131,128 @@ ol li + li {
 .modal-fade-in {
     animation: modalFadeUp 200ms ease-out;
 }
+
+/* ------------------------------------------------------------------ */
+/* Shared building blocks                                              */
+/* ------------------------------------------------------------------ */
+@layer components {
+    .page {
+        @apply mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8;
+    }
+    .page-narrow {
+        @apply mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-8;
+    }
+    .page-title {
+        @apply text-2xl font-semibold leading-tight text-slate-900 sm:text-3xl;
+        text-wrap: balance;
+    }
+    .section-title {
+        @apply text-lg font-semibold text-slate-900 sm:text-xl;
+    }
+    .card {
+        @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    }
+    .card-body {
+        @apply p-4 sm:p-6;
+    }
+
+    .btn {
+        @apply inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0;
+    }
+    .btn:hover {
+        text-decoration: none;
+    }
+    .btn-primary {
+        @apply bg-blue-700 text-white enabled:hover:bg-blue-800;
+    }
+    a.btn-primary:hover {
+        @apply bg-blue-800;
+    }
+    .btn-secondary {
+        @apply border-slate-300 bg-white text-slate-700 enabled:hover:bg-slate-100;
+    }
+    a.btn-secondary:hover {
+        @apply bg-slate-100;
+    }
+    .btn-danger {
+        @apply bg-red-700 text-white enabled:hover:bg-red-800;
+    }
+    .btn-danger-quiet {
+        @apply border-slate-300 bg-white text-red-700 enabled:hover:border-red-300 enabled:hover:bg-red-50;
+    }
+    .btn-sm {
+        @apply px-3 py-1.5 text-xs;
+    }
+
+    .label {
+        @apply block text-sm font-medium text-slate-700;
+    }
+    .input {
+        @apply mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100 disabled:text-slate-500 read-only:bg-slate-100;
+    }
+    .hint {
+        @apply mt-1 text-xs text-slate-500;
+    }
+
+    .badge {
+        @apply inline-flex w-fit items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600;
+    }
+    .badge-warning {
+        @apply bg-amber-100 text-amber-800;
+    }
+    .badge-success {
+        @apply bg-emerald-100 text-emerald-800;
+    }
+    .token {
+        @apply inline-flex w-fit items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-sm font-semibold tracking-wider text-blue-900;
+    }
+
+    .notice {
+        @apply rounded-lg border px-4 py-3 text-sm;
+    }
+    .notice-success {
+        @apply border-emerald-200 bg-emerald-50 text-emerald-800;
+    }
+    .notice-error {
+        @apply border-red-200 bg-red-50 text-red-800;
+    }
+
+    /* Tables turn into stacked cards on small screens. Cells carry data-label for their column name. */
+    .data-table {
+        @apply w-full text-left text-sm;
+    }
+    .data-table th {
+        @apply border-b border-slate-200 bg-slate-50 px-4 py-3 font-semibold text-slate-700;
+    }
+    .data-table td {
+        @apply border-b border-slate-100 px-4 py-3 align-middle text-slate-800;
+    }
+    .data-table tbody tr:last-child td {
+        @apply border-b-0;
+    }
+    @media (max-width: 767px) {
+        .data-table thead {
+            @apply sr-only;
+        }
+        .data-table,
+        .data-table tbody,
+        .data-table tr,
+        .data-table td {
+            display: block;
+            width: 100%;
+        }
+        .data-table tr {
+            @apply border-b border-slate-200 py-2;
+        }
+        .data-table tbody tr:last-child {
+            @apply border-b-0;
+        }
+        .data-table td {
+            @apply border-b-0 py-1.5;
+        }
+        .data-table td[data-label]::before {
+            content: attr(data-label);
+            @apply mb-0.5 block text-xs font-medium text-slate-500;
+        }
+    }
+}

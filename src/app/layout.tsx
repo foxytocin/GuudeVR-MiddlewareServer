@@ -11,8 +11,8 @@ const DOMAIN_BASE = process.env.DOMAIN_BASE;
 
 export const metadata = {
     metadataBase: new URL(DOMAIN_BASE),
-    title: 'GuudeVR',
-    description: 'Middleware Server',
+    title: { default: 'GuudeVR', template: '%s · GuudeVR' },
+    description: 'Story-Editor für GuudeVR, die VR-Anwendung zum Sprachenlernen mit KI',
     keywords: 'guudevr, vr, virtual reality',
     alternates: {
         canonical: '/',
@@ -22,7 +22,7 @@ export const metadata = {
     authors: [{ name: 'Andreas Fuchs', url: 'https://anfuchs.de' }],
     openGraph: {
         title: 'GuudeVR',
-        description: 'MiddlewareServer',
+        description: 'Story-Editor für GuudeVR, die VR-Anwendung zum Sprachenlernen mit KI',
         // url: data.url,
         siteName: 'GuudeVR',
         locale: 'de_DE',
@@ -56,25 +56,21 @@ export const metadata = {
 export const viewport: Viewport = {
     width: 'device-width',
     initialScale: 1,
-    themeColor: 'rgb(var(--background-start-rgb)',
+    themeColor: '#1f2937',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-    const production = process.env.NEXT_PUBLIC_PRODUCTION_SERVER === 'true';
     const user = await fetchUserDataFromSession();
 
     return (
         <html lang="de">
-            <body className={inter.className}>
+            <body className={`${inter.className} flex min-h-screen flex-col bg-slate-50`}>
+                <a href="#inhalt" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg">
+                    Zum Inhalt springen
+                </a>
                 <Navigation user={user} />
-                <Toaster />
-                <main
-                    className={
-                        production
-                            ? 'main-wrapper px-2 sm:px-6 py-3 sm:py-4 mt-14 pb-20 sm:pb-24'
-                            : 'main-wrapper px-2 sm:px-6 py-3 sm:py-4 mt-20 pb-20 sm:pb-24'
-                    }
-                >
+                <Toaster position="bottom-center" toastOptions={{ duration: 5000 }} />
+                <main id="inhalt" className="flex flex-1 flex-col pt-16">
                     {children}
                 </main>
                 <Footer />

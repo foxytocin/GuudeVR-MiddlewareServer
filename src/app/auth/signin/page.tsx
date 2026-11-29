@@ -1,36 +1,28 @@
 'use client';
 
 import { signIn } from 'next-auth/react';
-import { CancleButton } from '@/components/buttons.component';
 import Image from 'next/image';
+import Link from 'next/link';
+import { useState } from 'react';
 import GuudeVRImage from '@/images/background.jpeg';
-import { toast } from 'react-hot-toast';
-import { useRef } from 'react';
+import { Spinner } from '@/components/ui/spinner';
+
+// Only ever redirect within this site, whatever the callbackUrl parameter says.
+function redirectTarget(): string {
+    const callbackUrl = new URLSearchParams(window.location.search).get('callbackUrl');
+    if (!callbackUrl) return '/stories';
+    try {
+        const url = new URL(callbackUrl, window.location.origin);
+        if (url.origin !== window.location.origin || url.pathname === '/' || url.pathname.startsWith('//')) return '/stories';
+        return `${url.pathname}${url.search}`;
+    } catch {
+        return '/stories';
+    }
+}
 
 export default function SignIn() {
-    const formRef = useRef<HTMLFormElement>(null);
-
-    function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key !== 'Enter') {
-            return;
-        }
-
-        const form = formRef.current;
-        if (!form) {
-            return;
-        }
-
-        const formData = new FormData(form);
-        const email = formData.get('email')?.toString() ?? '';
-        const password = formData.get('password')?.toString() ?? '';
-
-        if (!email || !password) {
-            return;
-        }
-
-        e.preventDefault();
-        form.requestSubmit();
-    }
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -39,51 +31,57 @@ export default function SignIn() {
         const email = formData.get('email')?.toString() ?? '';
         const password = formData.get('password')?.toString() ?? '';
 
-        if (!email || !password) {
-            return;
-        }
+        if (!email || !password) return;
 
-        const response = await signIn('credentials', {
-            redirect: false,
-            email: email,
-            password: password,
-        });
-
-        if (response.error) {
-            // Handle error (e.g. show error message)
-            toast.error("No, that's not right!");
-        } else {
-            // If no error, redirect to the desired page
-            // toast.success('Successfully logged in!');
-            window.location.href = '/stories';
+        setBusy(true);
+        setError(null);
+        try {
+            const response = await signIn('credentials', { redirect: false, email, password });
+            if (!response || response.error) {
+                setError('E-Mail oder Passwort ist falsch.');
+                setBusy(false);
+                return;
+            }
+            window.location.href = redirectTarget();
+        } catch {
+            setError('Die Anmeldung ist gerade nicht möglich. Bitte versuche es erneut.');
+            setBusy(false);
         }
     }
 
     return (
-        <div className="w-full flex justify-center">
-            <div className="bg-white p-8 mt-2 mb-20 rounded fixed shadow-md w-full max-w-sm">
-                <h1 className="text-2xl font-semibold mb-6">Login</h1>
-                <form ref={formRef} onSubmit={handleSubmit}>
-                    <div className="mb-4">
-                        <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                            Email
+        <div className="relative -mb-12 flex flex-1 items-center justify-center overflow-hidden px-4 py-16">
+            <Image className="-z-10 object-cover" src={GuudeVRImage} alt="" fill sizes="100vw" priority />
+            <div className="card card-body w-full max-w-sm shadow-2xl">
+                <h1 className="page-title mb-6">Anmelden</h1>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div>
+                        <label htmlFor="email" className="label">
+                            E-Mail
                         </label>
-                        <input id="email" name="email" type="email" required className="mt-1 p-2 border border-gray-300 rounded w-full" onKeyDown={handleEnterKey} />
+                        <input id="email" name="email" type="email" autoComplete="username" required className="input" aria-describedby={error ? 'signin-error' : undefined} />
                     </div>
-                    <div className="mb-4">
-                        <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+                    <div>
+                        <label htmlFor="password" className="label">
                             Passwort
                         </label>
-                        <input id="password" name="password" type="password" required className="mt-1 p-2 border border-gray-300 rounded w-full" onKeyDown={handleEnterKey} />
+                        <input id="password" name="password" type="password" autoComplete="current-password" required className="input" aria-describedby={error ? 'signin-error' : undefined} />
                     </div>
-                    <button type="submit" className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 cursor-pointer">
-                        Login
-                    </button>
-                    <CancleButton redirectUrl={`/admin/user`} buttonTitle={'Abbrechen'} buttonColor={'red'} />
+                    {error && (
+                        <p id="signin-error" role="alert" className="notice notice-error">
+                            {error}
+                        </p>
+                    )}
+                    <div className="flex items-center justify-between pt-2">
+                        <button type="submit" className="btn btn-primary" disabled={busy}>
+                            {busy && <Spinner />}
+                            Anmelden
+                        </button>
+                        <Link href="/" className="btn btn-secondary">
+                            Abbrechen
+                        </Link>
+                    </div>
                 </form>
-            </div>
-            <div className="fixed top-12 left-0 right-0 -z-20">
-                <Image className="object-cover min-w-screen min-h-screen" src={GuudeVRImage} alt="fuelsME - Immersive Spaces for Creativity: Smart Working Environments" />
             </div>
         </div>
     );

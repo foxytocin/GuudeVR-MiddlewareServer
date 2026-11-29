@@ -1,9 +1,14 @@
-﻿import { notFound, redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { fetchUserDataFromSession, hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import AdminRuleSetEditor from '@/components/admin-rule-set-editor';
 import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 import { ensureRuleSetEditor } from '@/utils/permissions';
+import Link from 'next/link';
+import PageHeader from '@/components/ui/page-header';
+import ConfirmSubmitButton from '@/components/ui/confirm-submit-button';
+
+export const metadata = { title: 'Regel-Set bearbeiten' };
 
 const EditRuleSetPage = async ({
     params,
@@ -70,47 +75,44 @@ const EditRuleSetPage = async ({
     };
 
     return (
-        <div className="w-full flex justify-center">
-            <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-4xl">
-                <h1 className="text-2xl font-semibold mb-2">Regel-Set bearbeiten: {ruleSet.name}</h1>
+        <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+            <PageHeader title={ruleSet.name} description={usedBy.length === 0 ? 'Wird von keiner Story verwendet.' : usedBy.length === 1 ? 'Wird von 1 Story verwendet.' : `Wird von ${usedBy.length} Stories verwendet.`} back={returnTo ? { href: returnTo, label: 'Zurück zur Story' } : { href: '/admin/rule-sets', label: 'Regel-Sets' }} />
 
-                <div className="mb-4 text-sm text-slate-700">
-                    <span className="font-medium">Verwendet von:</span> {usedBy.length} Stories
-                    {usedBy.length > 0 && (
-                        <ul className="mt-1 list-disc list-inside text-slate-600">
-                            {usedBy.slice(0, 6).map((s) => (
-                                <li key={s.id}>
-                                    {s.title} ({s.token})
-                                </li>
-                            ))}
-                            {usedBy.length > 6 && <li>…und weitere</li>}
-                        </ul>
-                    )}
-                </div>
+            {usedBy.length > 0 && (
+                <ul className="mb-6 flex flex-wrap gap-2">
+                    {usedBy.slice(0, 8).map((s) => (
+                        <li key={s.id}>
+                            <Link href={`/stories/${s.token}`} className="badge hover:bg-slate-200">
+                                {s.title} ({s.token})
+                            </Link>
+                        </li>
+                    ))}
+                    {usedBy.length > 8 && <li className="badge">und {usedBy.length - 8} weitere</li>}
+                </ul>
+            )}
 
+            <div className="card card-body">
                 <AdminRuleSetEditor ruleSet={ruleSetForClient} usedBy={usedBy} returnTo={returnTo} isDefault={isDefault} ruleSets={allRuleSets} returnStory={returnStory} />
-
-                {!isDefault && (
-                    <form
-                        className="mt-6"
-                        action={async () => {
-                            'use server';
-                            const guard = await ensureRuleSetEditor(idNum);
-                            if ('response' in guard) throw new Error('Keine Berechtigung');
-                            const count = await MyPrismaClient().story.count({ where: { ruleSetId: idNum } });
-                            if (count === 0) {
-                                await MyPrismaClient().ruleSet.delete({ where: { id: idNum } });
-                                redirect('/admin/rule-sets');
-                            }
-                        }}
-                    >
-                        <button type="submit" className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded" disabled={false}>
-                            Löschen
-                        </button>
-                        <p className="text-xs text-gray-500 mt-1">Nur möglich, wenn kein Story das Set nutzt.</p>
-                    </form>
-                )}
             </div>
+
+            {!isDefault && (
+                <form
+                    className="mt-6 flex flex-wrap items-center gap-3"
+                    action={async () => {
+                        'use server';
+                        const guard = await ensureRuleSetEditor(idNum);
+                        if ('response' in guard) throw new Error('Keine Berechtigung');
+                        const count = await MyPrismaClient().story.count({ where: { ruleSetId: idNum } });
+                        if (count === 0) {
+                            await MyPrismaClient().ruleSet.delete({ where: { id: idNum } });
+                            redirect('/admin/rule-sets');
+                        }
+                    }}
+                >
+                    <ConfirmSubmitButton label="Regel-Set löschen" title="Regel-Set löschen" message={`Soll „${ruleSet.name}“ wirklich gelöscht werden?`} className="btn btn-danger-quiet btn-sm" disabled={usedBy.length > 0} />
+                    {usedBy.length > 0 && <p className="text-xs text-slate-500">Löschen geht erst, wenn keine Story das Set verwendet.</p>}
+                </form>
+            )}
         </div>
     );
 };

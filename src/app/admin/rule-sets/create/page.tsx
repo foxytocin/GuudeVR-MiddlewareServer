@@ -2,8 +2,11 @@ import { redirect } from 'next/navigation';
 import { hasStoryEditorRole } from '@/utils/helper';
 import MyPrismaClient from '@/utils/prisma-client';
 import Link from 'next/link';
+import PageHeader from '@/components/ui/page-header';
 import { DEFAULT_RULESET_NAME } from '@/utils/ruleset-default';
 import { canCreateOrEditStories, requireSessionUser } from '@/utils/permissions';
+
+export const metadata = { title: 'Neues Regel-Set' };
 
 const CreateRuleSetPage = async () => {
   const canEdit = await hasStoryEditorRole();
@@ -13,11 +16,10 @@ const CreateRuleSetPage = async () => {
     .catch((): null => null);
   const defaults = defaultSet || { generalRules: '', successRules: '', helpRules: '', errorRules: '' } as any;
   return (
-    <div className="w-full flex justify-center">
-      <div className="bg-white p-8 mt-2 rounded shadow-md w-full max-w-4xl">
-        <h1 className="text-2xl font-semibold mb-6">Neues Regel-Set</h1>
+    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+        <PageHeader title="Neues Regel-Set" description="Die Felder sind mit den Standardregeln vorausgefüllt." back={{ href: '/admin/rule-sets', label: 'Regel-Sets' }} />
         <form
-          className="space-y-4"
+          className="card card-body space-y-4"
           action={async (formData: FormData) => {
             'use server';
             const user = await requireSessionUser();
@@ -35,36 +37,39 @@ const CreateRuleSetPage = async () => {
             redirect('/admin/rule-sets');
           }}
         >
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Name</label>
-            <input name="name" className="mt-1 block w-full border rounded px-3 py-2" required />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Beschreibung (optional)</label>
-            <input name="description" className="mt-1 block w-full border rounded px-3 py-2" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Allgemeine Regeln</label>
-            <textarea name="generalRules" rows={6} className="mt-1 block w-full border rounded px-3 py-2 font-mono" required defaultValue={defaults.generalRules}></textarea>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Regeln (Success-Fall)</label>
-            <textarea name="successRules" rows={6} className="mt-1 block w-full border rounded px-3 py-2 font-mono" required defaultValue={defaults.successRules}></textarea>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Regeln (Help-Fall)</label>
-            <textarea name="helpRules" rows={6} className="mt-1 block w-full border rounded px-3 py-2 font-mono" required defaultValue={defaults.helpRules}></textarea>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Regeln (Error-Fall)</label>
-            <textarea name="errorRules" rows={6} className="mt-1 block w-full border rounded px-3 py-2 font-mono" required defaultValue={defaults.errorRules}></textarea>
-          </div>
-          <div className="flex gap-2 pt-2">
-            <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">Erstellen</button>
-            <Link href="/admin/rule-sets" className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded">Abbrechen</Link>
-          </div>
+                <label className="label">
+                    Name
+                    <input name="name" className="input" required />
+                </label>
+                <label className="label">
+                    Beschreibung (optional)
+                    <input name="description" className="input" />
+                </label>
+                <label className="label">
+                    Allgemeine Regeln
+                    <textarea name="generalRules" rows={8} className="input font-mono text-sm" required defaultValue={defaults.generalRules} />
+                </label>
+                <label className="label">
+                    Regeln bei Erfolg
+                    <textarea name="successRules" rows={8} className="input font-mono text-sm" required defaultValue={defaults.successRules} />
+                </label>
+                <label className="label">
+                    Regeln für Hilfestellungen
+                    <textarea name="helpRules" rows={8} className="input font-mono text-sm" required defaultValue={defaults.helpRules} />
+                </label>
+                <label className="label">
+                    Regeln bei Fehlern
+                    <textarea name="errorRules" rows={8} className="input font-mono text-sm" required defaultValue={defaults.errorRules} />
+                </label>
+                <div className="flex justify-between border-t border-slate-100 pt-4">
+                    <Link href="/admin/rule-sets" className="btn btn-secondary">
+                        Abbrechen
+                    </Link>
+                    <button type="submit" className="btn btn-primary">
+                        Regel-Set anlegen
+                    </button>
+                </div>
         </form>
-      </div>
     </div>
   );
 };
