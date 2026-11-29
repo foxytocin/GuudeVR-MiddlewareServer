@@ -31,7 +31,7 @@ export async function compressBuffer(
     maxHeight = 1024,
   } = opts;
 
-  let img = sharp(input, { failOnError: false });
+  let img = sharp(input, { failOn: 'none' });
   img = img.resize({ width: maxWidth, height: maxHeight, fit: 'inside', withoutEnlargement: true });
 
   if (target === 'webp') {
@@ -54,7 +54,7 @@ export async function compressForLegacyPng(
 ): Promise<Buffer> {
   const { quality = 60, maxWidth = 1024, maxHeight = 1024 } = opts;
   const input = Buffer.from(base64, 'base64');
-  const out = await sharp(input, { failOnError: false })
+  const out = await sharp(input, { failOn: 'none' })
     .resize({ width: maxWidth, height: maxHeight, fit: 'inside', withoutEnlargement: true })
     .png({ quality, compressionLevel: 9, palette: true, effort: 10 })
     .toBuffer();
